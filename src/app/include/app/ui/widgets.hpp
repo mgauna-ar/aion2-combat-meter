@@ -140,7 +140,8 @@ void pill(const char* text, uint32_t color);
 /// row width. Call straight after TableNextRow(); it leaves the cursor in column 0.
 void row_progress_bar(float fraction, uint32_t color);
 
-/// Big-number tile: label, value, subtitle, icon, and an accent underline.
+/// Big-number tile: a caption label, the value in the display font, a subtitle, an
+/// icon, and an accent underline.
 void stat_tile(const char* id, float width, const char* icon, const char* label,
                const char* value, uint32_t value_color, const char* subtitle, uint32_t accent);
 
@@ -175,6 +176,8 @@ void empty_state(const char* icon, const char* title, const char* hint);
 /// Sliding switch. Same contract as ImGui::Checkbox: returns true on the frame the
 /// value changed. `id` is a "##"-style identifier; the label belongs to setting_row.
 bool toggle(const char* id, bool* value);
+/// The size toggle() takes, for placing one beside a caption.
+[[nodiscard]] ImVec2 toggle_size();
 
 /// A switch as a pill with its label inside, lit while on: for a set of on/off
 /// choices too many for a row each. Same contract as toggle(). The label's "##" part
@@ -221,6 +224,20 @@ bool menu_item(const char* icon, const std::string& label, bool danger = false, 
 ///     end_setting_row();
 void begin_setting_row(const char* label, const char* help = nullptr);
 void end_setting_row();
+
+/// Inside a setting row, before its control: puts the cursor so an item `width` by
+/// `height` (already scaled) ends at the control column's right edge, centred on the
+/// label block, which is the label's own line when it has no help text.
+void setting_row_right(float width, float height);
+
+/// A value in a setting row's control column, right-aligned: a figure, not a control.
+void setting_value(const char* text, uint32_t color);
+
+/// A key combination ("Ctrl+Alt+L") as a run of key caps, in the caption font.
+void keycaps(const char* combo);
+/// Width and height keycaps() take, to place them (setting_row_right).
+[[nodiscard]] float keycaps_width(const char* combo);
+[[nodiscard]] float keycaps_height();
 
 /// A row whose control is a toggle. Returns true when it changed.
 bool setting_toggle(const char* label, const char* help, bool* value);

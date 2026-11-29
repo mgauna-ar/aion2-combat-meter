@@ -40,7 +40,8 @@ constexpr uint32_t BorderSubtle = rgb(0x1A, 0x21, 0x30);
 constexpr uint32_t TextPrimary = rgb(0xF3, 0xF4, 0xF6);
 constexpr uint32_t TextBody = rgb(0xC9, 0xD1, 0xDE);
 constexpr uint32_t TextMuted = rgb(0x9C, 0xA3, 0xAF);
-constexpr uint32_t TextDim = rgb(0x6B, 0x72, 0x80);
+/// Help text, captions and table headers: 4.5:1 or more on every surface above.
+constexpr uint32_t TextDim = rgb(0x82, 0x8A, 0x9A);
 constexpr uint32_t TextFaint = rgb(0x4B, 0x55, 0x63);
 constexpr uint32_t White = rgb(0xFF, 0xFF, 0xFF);
 
@@ -48,6 +49,9 @@ constexpr uint32_t White = rgb(0xFF, 0xFF, 0xFF);
 constexpr uint32_t Accent = rgb(0x3B, 0x82, 0xF6);
 constexpr uint32_t AccentHover = rgb(0x60, 0xA5, 0xFA);
 constexpr uint32_t AccentDeep = rgb(0x1D, 0x4E, 0xD8);
+/// A slider fill's bright end: white text over it still reads at 4.7:1, where it
+/// drops to 3.4:1 over Accent.
+constexpr uint32_t AccentStrong = rgb(0x25, 0x63, 0xEB);
 
 // Semantic.
 constexpr uint32_t Success = rgb(0x10, 0xB9, 0x81);
@@ -74,6 +78,9 @@ constexpr uint32_t Heal = rgb(0x34, 0xD3, 0x99);
 /// Layout constants in unscaled (96 DPI) pixels. Read them through m() so every
 /// call site picks up the DPI scale the same way.
 namespace metrics {
+constexpr float FontPx = 16.0f;  // body text, regular and bold
+constexpr float CaptionPx = 13.0f;  // caps labels, table headers, key caps
+constexpr float DisplayPx = 22.0f;  // page titles and the figures of stat tiles and summaries
 constexpr float Gutter = 12.0f;  // between siblings in a row or grid
 constexpr float PagePad = 18.0f;  // page edge to content
 constexpr float CardPad = 14.0f;  // card edge to content
@@ -109,16 +116,28 @@ void set_ui_scale(float scale);
 /// An unscaled pixel constant (a metrics:: value, or a one-off) at the current DPI.
 [[nodiscard]] inline float m(float px) { return px * ui_scale(); }
 
-/// The bold font for headers and figures; null until the fonts are loaded.
+/// The bold font for headers and names; null until the fonts are loaded.
 void set_bold_font(ImFont* font);
 [[nodiscard]] ImFont* bold_font();
+
+/// The small font for caps labels, table headers and key caps (metrics::CaptionPx);
+/// null until the fonts are loaded.
+void set_caption_font(ImFont* font);
+[[nodiscard]] ImFont* caption_font();
+
+/// The large bold font for page titles and the figures the eye should land on
+/// (metrics::DisplayPx); null until the fonts are loaded.
+void set_display_font(ImFont* font);
+[[nodiscard]] ImFont* display_font();
 
 /// A class's colour (display_format.hpp's, packed), at `alpha`.
 [[nodiscard]] uint32_t class_color_u32(game::AionClass cls, float alpha = 1.0f);
 
-/// Loads the window's fonts, regular and bold, each with the icon glyphs merged
-/// in, at 16 px times `dpi_scale`, and applies the theme. A font file that does
-/// not load falls back to ImGui's own. Call once, right after CreateContext().
+/// Loads the window's fonts, each with the icon glyphs merged in, at its metrics
+/// size times `dpi_scale`: regular and bold (FontPx), the caption (CaptionPx,
+/// regular) and the display font (DisplayPx, bold). Then applies the theme. A font
+/// file that does not load falls back to ImGui's own, and a size that has none
+/// falls back to the body font. Call once, right after CreateContext().
 void setup_fonts_and_theme(const std::string& regular_ttf, const std::string& bold_ttf, float dpi_scale);
 
 } // namespace aion2::app::ui

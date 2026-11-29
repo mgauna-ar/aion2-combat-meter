@@ -30,7 +30,7 @@ void set_enabled(const AppFrameInput& in, AppActions& out, plugins::PluginId id,
 
 /// The caption and the switch. Measured against the longer caption, so the slot
 /// does not change width as the switch flips.
-float header_action_width() { return ImGui::CalcTextSize("Disabled").x + m(8.0f) + ImGui::GetFrameHeight() * 1.52f; }
+float header_action_width() { return ImGui::CalcTextSize("Disabled").x + m(8.0f) + toggle_size().x; }
 
 } // namespace
 
@@ -61,7 +61,7 @@ void render_plugin_header(const AppFrameInput& in, AppActions& out, plugins::Plu
     begin_page_header(icon, d.name, subtitle, in.settings != nullptr ? header_action_width() : 0.0f);
     if (in.settings != nullptr) {
         // The caption centred against the switch, which is taller than a line of text.
-        const float switch_h = ImGui::GetFrameHeight() * 0.82f;
+        const float switch_h = toggle_size().y;
         const float switch_y = ImGui::GetCursorPosY();
         ImGui::SetCursorPosY(switch_y + std::max((switch_h - ImGui::GetTextLineHeight()) * 0.5f, 0.0f));
         text_colored_u32(enabled ? colors::TextMuted : colors::TextDim, enabled ? "Enabled" : "Disabled");

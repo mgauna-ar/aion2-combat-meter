@@ -14,6 +14,8 @@ namespace {
 
 float g_ui_scale = 1.0f;
 ImFont* g_bold_font = nullptr;
+ImFont* g_caption_font = nullptr;
+ImFont* g_display_font = nullptr;
 
 #ifdef HAVE_IMGUI
 /// An IM_COL32 token as the float colour ImGuiStyle stores.
@@ -33,6 +35,14 @@ float ui_scale() { return g_ui_scale; }
 void set_bold_font(ImFont* font) { g_bold_font = font; }
 
 ImFont* bold_font() { return g_bold_font; }
+
+void set_caption_font(ImFont* font) { g_caption_font = font; }
+
+ImFont* caption_font() { return g_caption_font; }
+
+void set_display_font(ImFont* font) { g_display_font = font; }
+
+ImFont* display_font() { return g_display_font; }
 
 uint32_t class_color_u32(game::AionClass cls, float alpha) {
     const Rgb c = class_color(cls);
@@ -103,11 +113,14 @@ void apply_slate_theme() {
     c[ImGuiCol_ResizeGrip] = v4(colors::with_alpha(colors::BorderStrong, 0.25f));
     c[ImGuiCol_ResizeGripHovered] = v4(colors::with_alpha(colors::Accent, 0.67f));
     c[ImGuiCol_ResizeGripActive] = v4(colors::with_alpha(colors::Accent, 0.95f));
+    // The selected tab is an accent underline (render_tabs), not a fill. ImGui draws
+    // the bar's separator in TabActive too, so the theme's value is the separator's
+    // and render_tabs makes it clear for the tabs themselves.
     c[ImGuiCol_Tab] = v4(colors::with_alpha(colors::Canvas, 0.0f));
-    c[ImGuiCol_TabHovered] = v4(colors::with_alpha(colors::Accent, 0.22f));
-    c[ImGuiCol_TabActive] = v4(colors::with_alpha(colors::Accent, 0.16f));
+    c[ImGuiCol_TabHovered] = v4(colors::with_alpha(colors::White, 0.05f));
+    c[ImGuiCol_TabActive] = v4(colors::Border);
     c[ImGuiCol_TabUnfocused] = v4(colors::with_alpha(colors::Canvas, 0.0f));
-    c[ImGuiCol_TabUnfocusedActive] = v4(colors::with_alpha(colors::Accent, 0.10f));
+    c[ImGuiCol_TabUnfocusedActive] = v4(colors::Border);
     c[ImGuiCol_TableHeaderBg] = v4(colors::with_alpha(colors::SurfaceLow, 0.0f));
     c[ImGuiCol_TableBorderStrong] = v4(colors::Border);
     c[ImGuiCol_TableBorderLight] = v4(colors::with_alpha(colors::Border, 0.40f));
@@ -121,17 +134,29 @@ void apply_slate_theme() {
 void setup_fonts_and_theme(const std::string& regular_ttf, const std::string& bold_ttf, float dpi_scale) {
 #ifdef HAVE_IMGUI
     ImGuiIO& io = ImGui::GetIO();
-    const float size = std::round(16.0f * dpi_scale);
+    const float size = std::round(metrics::FontPx * dpi_scale);
     ImFontConfig cfg;
     cfg.OversampleH = 2;
-    if (regular_ttf.empty() || io.Fonts->AddFontFromFileTTF(regular_ttf.c_str(), size, &cfg) == nullptr) {
-        io.Fonts->AddFontDefault();
+    // One font of `ttf` at `px`, with the icons merged into it (they merge into the
+    // font added last, so each font that shows them gets its own pass). Null when the
+    // file does not load.
+    const auto add = [&](const std::string& ttf, float px) -> ImFont* {
+        ImFont* font = ttf.empty() ? nullptr : io.Fonts->AddFontFromFileTTF(ttf.c_str(), px, &cfg);
+        if (font != nullptr) load_icon_font(px);
+        return font;
+    };
+    ImFont* regular = add(regular_ttf, size);
+    if (regular == nullptr) {
+        // ImGui's own font comes at one size, with no bold, caption or display one.
+        regular = io.Fonts->AddFontDefault();
+        load_icon_font(size);
     }
-    // Icons merge into the font added last, so each font that shows them gets its own pass.
-    load_icon_font(size);
-    ImFont* bold = bold_ttf.empty() ? nullptr : io.Fonts->AddFontFromFileTTF(bold_ttf.c_str(), size, &cfg);
-    if (bold != nullptr) load_icon_font(size);
-    set_bold_font(bold != nullptr ? bold : io.Fonts->Fonts[0]);
+    ImFont* bold = add(bold_ttf, size);
+    set_bold_font(bold != nullptr ? bold : regular);
+    ImFont* caption = add(regular_ttf, std::round(metrics::CaptionPx * dpi_scale));
+    set_caption_font(caption != nullptr ? caption : regular);
+    ImFont* display = add(bold_ttf, std::round(metrics::DisplayPx * dpi_scale));
+    set_display_font(display != nullptr ? display : bold_font());
     // Class emblems and skill icons, a text line tall, in the same texture as the text;
     // the app's mark too, the size of the sidebar's chip it stands in for.
     build_atlas_with_icons(*io.Fonts, size, std::round(metrics::ChipSizeLg * dpi_scale));

@@ -29,10 +29,15 @@ struct Column {
 };
 
 /// A ranking or breakdown table: columns, the header row with each column's
-/// tooltip, scrolling with the header frozen. A table narrower than its columns
+/// tooltip, scrolling with the header frozen. The header's captions are in the
+/// caption font, over a hairline across the table. A table narrower than its columns
 /// drops the least important ones (by priority) rather than scroll sideways; only
 /// one too narrow even for those scrolls. False when nothing is to be drawn.
 bool begin_table(const char* id, const Column* cols, int count, float height);
+
+/// The header row's height, its captions with the cells' padding: for a table sized
+/// to its rows, whose own rows are a text line high.
+[[nodiscard]] float table_header_height();
 
 /// A cell's text; nothing for a column dropped for width.
 void cell(int column, uint32_t color, const std::string& text);

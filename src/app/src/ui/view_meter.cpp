@@ -116,7 +116,7 @@ namespace {
 /// that fits never scrolls.
 float fit_table_h(size_t rows) {
     const float row_h = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
-    return static_cast<float>(rows + 1) * row_h + m(6.0f);
+    return table_header_height() + static_cast<float>(rows) * row_h + m(6.0f);
 }
 
 } // namespace
@@ -748,7 +748,9 @@ void day_header(const std::string& label, bool first) {
     if (!first) ImGui::Dummy(ImVec2(0.0f, m(2.0f)));
     std::string caps = label;
     for (char& c : caps) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    ImGui::PushFont(caption_font());
     text_dim("%s", caps.c_str());
+    ImGui::PopFont();
 }
 
 /// The list's caption and its buttons, on one line: Clear, or, while fights are
@@ -766,14 +768,19 @@ void caption_row(const std::vector<meter::HistoryEntry>& history, AppViewState& 
     const float icon_w = ImGui::GetFrameHeight();
     const float gap = m(6.0f);
     const float unpick_w = picked > 0 ? gap + icon_w : 0.0f;
-    const bool spelled = ImGui::CalcTextSize(caption.c_str()).x + m(10.0f) + button_width(main_text, ButtonSize::Fit) +
-                             unpick_w <=
+    // The caption is a caps label, in the caption font.
+    ImGui::PushFont(caption_font());
+    const ImVec2 caption_size = ImGui::CalcTextSize(caption.c_str());
+    ImGui::PopFont();
+    const bool spelled = caption_size.x + m(10.0f) + button_width(main_text, ButtonSize::Fit) + unpick_w <=
                          ImGui::GetContentRegionAvail().x;
     const float main_w = spelled ? button_width(main_text, ButtonSize::Fit) : icon_w;
     const float row_h = spelled ? m(metrics::ButtonH) : icon_w;
     const float start_y = ImGui::GetCursorPosY();
-    ImGui::SetCursorPosY(start_y + (row_h - ImGui::GetTextLineHeight()) * 0.5f);
+    ImGui::SetCursorPosY(start_y + (row_h - caption_size.y) * 0.5f);
+    ImGui::PushFont(caption_font());
     text_colored_u32(picked > 0 ? colors::AccentHover : colors::TextDim, "%s", caption.c_str());
+    ImGui::PopFont();
     if (!has_main) {
         ImGui::SetCursorPosY(start_y + row_h);
         return;
@@ -975,9 +982,17 @@ void top_bar(const Shown& shown, const std::vector<meter::HistoryEntry>& history
     }
     ImGui::Dummy(ImVec2(0.0f, m(2.0f)));
 
-    // Label-over-value pairs that wrap to the next line rather than run off the card.
+    // Label-over-value pairs that wrap to the next line rather than run off the card:
+    // a caption close over its figure, in the display font.
     const float row_y = ImGui::GetCursorPosY();
     const float stat_w = m(92.0f);
+    const float label_gap = m(3.0f);
+    ImGui::PushFont(caption_font());
+    const float label_h = ImGui::GetTextLineHeight();
+    ImGui::PopFont();
+    ImGui::PushFont(display_font());
+    const float stat_h = label_h + label_gap + ImGui::GetTextLineHeight();
+    ImGui::PopFont();
     float line_top = row_y;
     bool first = true;
     const auto stat = [&](const char* label, const std::string& value, uint32_t color, const char* tip) {
@@ -985,8 +1000,12 @@ void top_bar(const Shown& shown, const std::vector<meter::HistoryEntry>& history
         first = false;
         ImGui::BeginGroup();
         ImGui::SetCursorPosY(line_top);
+        ImGui::PushFont(caption_font());
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, label_gap));
         text_dim("%s", label);
-        ImGui::PushFont(bold_font());
+        ImGui::PopStyleVar();
+        ImGui::PopFont();
+        ImGui::PushFont(display_font());
         text_colored_u32(color, "%s", value.c_str());
         ImGui::PopFont();
         ImGui::EndGroup();
@@ -1024,7 +1043,8 @@ void top_bar(const Shown& shown, const std::vector<meter::HistoryEntry>& history
     if (saved) actions_w += m(10.0f) + button_width(keep_label, ButtonSize::Fit) + m(6.0f) + icon_w;
     if (same_line_if_room(actions_w, metrics::Gutter)) {
         right_align(actions_w);
-        ImGui::SetCursorPosY(line_top + m(3.0f));
+        // Centred on the figures' row.
+        ImGui::SetCursorPosY(line_top + std::max((stat_h - m(metrics::ButtonH)) * 0.5f, 0.0f));
     }
     const float actions_y = ImGui::GetCursorPosY();
     ImGui::SetCursorPosY(actions_y + (m(metrics::ButtonH) - pill_height()) * 0.5f);

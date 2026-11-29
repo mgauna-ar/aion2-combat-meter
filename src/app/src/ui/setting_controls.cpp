@@ -82,12 +82,17 @@ bool filled_slider(const char* id, const T* value, T min, T max, Slide slide) {
     const float fill_x = frame_min.x + (frame_max.x - frame_min.x) * fraction_of(*value, min, max);
     if (fill_x - frame_min.x >= 1.0f) {
         // The frame's own shape, cut at the value: rounded at the left, square where
-        // it ends. No bright edge there: it would run through the text.
+        // it ends. No bright edge there: it would run through the text. The fill goes
+        // from the deep accent to a brighter one at the value, and stops short of the
+        // plain accent, over which the white value would drop under 4.5:1.
+        const float alpha = active ? 1.0f : hovered ? 0.92f : 0.85f;
         dl->PushClipRect(frame_min, ImVec2(fill_x, frame_max.y), true);
-        dl->AddRectFilled(
-            frame_min, frame_max,
-            ImGui::GetColorU32(colors::with_alpha(colors::Accent, active ? 0.55f : hovered ? 0.45f : 0.35f)),
-            rounding);
+        const int first = dl->VtxBuffer.Size;
+        dl->AddRectFilled(frame_min, frame_max, ImGui::GetColorU32(colors::with_alpha(colors::AccentStrong, alpha)),
+                          rounding);
+        ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, first, dl->VtxBuffer.Size, frame_min,
+                                                      ImVec2(fill_x, frame_min.y), colors::AccentDeep,
+                                                      colors::AccentStrong);
         dl->PopClipRect();
     }
     splitter.Merge(dl);
@@ -140,10 +145,12 @@ bool slider_row(const char* label, const char* help, T* value, T min, T max, T d
     return changed;
 }
 
-/// A dim caption between two runs of rows in one card.
+/// A dim caption between two runs of rows in one card, in the caption font.
 void sub_label(const char* text) {
     ImGui::Dummy(ImVec2(0.0f, m(4.0f)));
+    ImGui::PushFont(caption_font());
     text_colored_u32(colors::TextDim, "%s", text);
+    ImGui::PopFont();
     ImGui::Dummy(ImVec2(0.0f, m(2.0f)));
 }
 

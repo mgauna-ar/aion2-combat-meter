@@ -16,11 +16,15 @@ namespace aion2::app::chrome {
 
 namespace {
 
-/// The bold font: the atlas's second, where build_overlay_fonts put one.
-ImFont* bold_font() {
+/// build_overlay_fonts' slots. With ImGui's own font alone, every one is it.
+enum FontSlot { kRegular = 0, kBold = 1, kCaption = 2, kDisplay = 3 };
+
+ImFont* slot_font(FontSlot slot) {
     const ImFontAtlas* atlas = ImGui::GetIO().Fonts;
-    return atlas->Fonts.Size > 1 ? atlas->Fonts[1] : ImGui::GetFont();
+    return atlas->Fonts.Size > slot ? atlas->Fonts[slot] : ImGui::GetFont();
 }
+
+ImFont* bold_font() { return slot_font(kBold); }
 
 float button_width(const char* label) {
     return ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2.0f;
@@ -51,16 +55,27 @@ Rgb lighten(Rgb c, float t) noexcept {
 bool build_overlay_fonts(const std::string& regular_ttf, const std::string& bold_ttf, float font_px, float icon_px) {
     ImFontAtlas& atlas = *ImGui::GetIO().Fonts;
     atlas.Clear();
-    const float size = std::round(font_px);
     ImFontConfig cfg;
     cfg.OversampleH = 2;
-    const bool regular = !regular_ttf.empty() && atlas.AddFontFromFileTTF(regular_ttf.c_str(), size, &cfg) != nullptr;
-    if (!regular) atlas.AddFontDefault();
-    // The icons merge into the font added last. ImGui's own font is 13 px, whatever
-    // the size asked for.
-    ui::load_icon_font(regular ? size : 13.0f);
-    if (regular && !bold_ttf.empty() && atlas.AddFontFromFileTTF(bold_ttf.c_str(), size, &cfg) != nullptr) {
-        ui::load_icon_font(size);
+    // A font of `ttf` at `px`, the icons merged into it (they merge into the font
+    // added last); false when the file does not load.
+    const auto add = [&](const std::string& ttf, float px) {
+        if (ttf.empty() || atlas.AddFontFromFileTTF(ttf.c_str(), px, &cfg) == nullptr) return false;
+        ui::load_icon_font(px);
+        return true;
+    };
+    const float size = std::round(font_px);
+    const bool regular = add(regular_ttf, size);
+    if (!regular) {
+        // ImGui's own font is 13 px, whatever the size asked for, and has no other.
+        atlas.AddFontDefault();
+        ui::load_icon_font(13.0f);
+    } else {
+        // Every slot filled, so a missing bold font never shifts the ones after it.
+        if (!add(bold_ttf, size)) add(regular_ttf, size);
+        add(regular_ttf, std::round(font_px * kCaptionScale));
+        const float display = std::round(font_px * kDisplayScale);
+        if (!add(bold_ttf, display)) add(regular_ttf, display);
     }
     build_atlas_with_icons(atlas, icon_px);
     return regular;
@@ -74,6 +89,19 @@ float bold_text_width(const std::string& s) {
 BoldScope::BoldScope() { ImGui::PushFont(bold_font()); }
 
 BoldScope::~BoldScope() { ImGui::PopFont(); }
+
+CaptionScope::CaptionScope() { ImGui::PushFont(slot_font(kCaption)); }
+
+CaptionScope::~CaptionScope() { ImGui::PopFont(); }
+
+DisplayScope::DisplayScope() { ImGui::PushFont(slot_font(kDisplay)); }
+
+DisplayScope::~DisplayScope() { ImGui::PopFont(); }
+
+float font_ascent() {
+    const ImFont* font = ImGui::GetFont();
+    return font->FontSize > 0.0f ? font->Ascent * ImGui::GetFontSize() / font->FontSize : 0.0f;
+}
 
 void text_right(ImDrawList* dl, float x_right, float y, ImU32 col, const std::string& s) {
     const ImVec2 size = ImGui::CalcTextSize(s.c_str());
@@ -159,6 +187,7 @@ void hairline() {
 }
 
 void section_title(const std::string& title, float scale) {
+    const CaptionScope caption;
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x;
     ImGui::TextColored(rgba(colors::TextDim), "%s", title.c_str());
@@ -178,9 +207,14 @@ void finish_header(const HeaderButtons& b, OverlayActions& out) {
     const float buttons_w = button_width(app_label) + button_width(lock_label) + spacing;
     const float buttons_x = ImGui::GetWindowContentRegionMax().x - buttons_w;
     if (b.interactive && buttons_x > text_end_x + ImGui::GetStyle().ItemSpacing.x) {
+        // Centred on a title line taller than theirs. SameLine goes back to the line's top.
+        const float drop = std::max((b.line_height - ImGui::GetTextLineHeight()) * 0.5f, 0.0f);
         ImGui::SameLine(buttons_x);
+        const float line_y = ImGui::GetCursorPosY();
+        ImGui::SetCursorPosY(line_y + drop);
         if (icon_button(app_label, b.app_tooltip)) out.open_app = true;
         ImGui::SameLine(0.0f, spacing);
+        ImGui::SetCursorPosY(line_y + drop);
         if (icon_button(lock_label, b.lock_tooltip)) out.lock = true;
     }
     out.drag_area =

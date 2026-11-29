@@ -31,6 +31,9 @@ int g_card_depth = 0;
 float g_row_control_x = 0.0f;
 float g_row_control_w = 0.0f;
 bool  g_row_open = false;
+/// Where the row's label block starts, and how tall it is without the spacing under it.
+float g_row_y = 0.0f;
+float g_row_block_h = 0.0f;
 
 void draw_shadow(ImDrawList* dl, const ImVec2& p_min, const ImVec2& p_max, float rounding) {
     // Three offset rects rather than a real blur: cheap, and enough to lift a card
@@ -293,52 +296,57 @@ void section_header(const char* icon, const char* label, uint32_t accent) {
     end_section_header();
 }
 
-namespace {
-/// Set by begin_page_header() so its end knows whether the action slot was put
-/// on the title's line or pushed onto one of its own.
-bool g_header_action_wrapped = false;
-} // namespace
-
 void begin_page_header(const char* icon, const char* title, const char* subtitle,
                        float action_width) {
     const float chip = metrics::ChipSizeLg;
     const float start_y = ImGui::GetCursorPosY();
+    // The title block: the title in the display font, the subtitle close under it.
+    // The chip is centred on the block, the action on the title's line.
+    ImGui::PushFont(display_font());
+    const float title_h = ImGui::GetTextLineHeight();
+    ImGui::PopFont();
+    const float title_gap = m(4.0f);
+    const float block_h = title_h + title_gap + ImGui::GetTextLineHeight();
+    // Anchors the line at the block's top. SameLine returns every later item there.
+    ImGui::Dummy(ImVec2(0.0f, 0.0f));
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::SetCursorPosY(start_y + std::max((block_h - m(chip)) * 0.5f, 0.0f));
     icon_chip(icon, colors::Accent, chip);
 
     ImGui::SameLine(0.0f, m(12.0f));
+    ImGui::SetCursorPosY(start_y);
     ImGui::BeginGroup();
-    ImGui::SetCursorPosY(start_y + m(2.0f));
-    ImGui::PushFont(bold_font());
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, title_gap));
+    ImGui::PushFont(display_font());
     text_colored_u32(colors::TextPrimary, "%s", title);
     ImGui::PopFont();
+    ImGui::PopStyleVar();
     text_dim("%s", subtitle);
     ImGui::EndGroup();
 
-    if (action_width <= 0.0f) {
-        g_header_action_wrapped = false;
-        return;
-    }
+    if (action_width <= 0.0f) return;
 
     // Keeping the action beside a title that already fills the row is what makes
     // the two overlap on a narrow window, so below the threshold it wraps.
     ImGui::SameLine();
     const float room = ImGui::GetContentRegionAvail().x;
-    g_header_action_wrapped = room < action_width + m(metrics::Gutter) ||
-                              ImGui::GetWindowSize().x < m(metrics::HeaderActionMinW);
-    if (g_header_action_wrapped) {
+    const bool wrapped = room < action_width + m(metrics::Gutter) ||
+                         ImGui::GetWindowSize().x < m(metrics::HeaderActionMinW);
+    if (wrapped) {
         ImGui::NewLine();
         ImGui::Dummy(ImVec2(0.0f, m(2.0f)));
     } else {
         right_align(action_width);
-        ImGui::SetCursorPosY(start_y + m(3.0f));
+        // A frame-tall action centred on the title's line, never above the block.
+        ImGui::SetCursorPosY(start_y + std::max((title_h - ImGui::GetFrameHeight()) * 0.5f, 0.0f));
     }
 }
 
 void end_page_header() {
-    if (!g_header_action_wrapped) {
-        ImGui::NewLine();
-    }
-    g_header_action_wrapped = false;
+    // The action's last item has already ended the line, and a NewLine after it added
+    // a blank line under the header of every page with an action: a band Dashboard
+    // and Settings did not have.
+    if (ImGui::GetCurrentWindow()->DC.IsSameLine) ImGui::NewLine();
 }
 
 void page_header(const char* icon, const char* title, const char* subtitle) {
@@ -413,11 +421,19 @@ void stat_tile(const char* id, float width, const char* icon, const char* label,
     const ImVec2 card_min = ImGui::GetWindowPos();
 
     // The text column stops short of the icon drawn in the corner below.
-    const float icon_w = ImGui::CalcTextSize(icon).x + m(20.0f);
+    const ImVec2 glyph = ImGui::CalcTextSize(icon);
+    const float icon_w = glyph.x + m(20.0f);
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() +
                            std::max(ImGui::GetContentRegionAvail().x - icon_w, m(60.0f)));
+    // The label as a caption, close over the figure, which is what the tile is for.
+    const float label_top = ImGui::GetCursorScreenPos().y;
+    ImGui::PushFont(caption_font());
+    const float label_h = ImGui::GetTextLineHeight();
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, m(3.0f)));
     text_colored_u32(colors::TextDim, "%s", label);
-    ImGui::PushFont(bold_font());
+    ImGui::PopStyleVar();
+    ImGui::PopFont();
+    ImGui::PushFont(display_font());
     text_colored_u32(value_color, "%s", value);
     ImGui::PopFont();
     ImGui::PopTextWrapPos();
@@ -434,10 +450,9 @@ void stat_tile(const char* id, float width, const char* icon, const char* label,
     const ImVec2 card_max = ImVec2(card_min.x + ImGui::GetWindowSize().x,
                                    card_min.y + ImGui::GetWindowSize().y);
 
-    // Icon sits in the top-right corner, out of the text flow.
+    // Icon sits in the top-right corner, out of the text flow, on the label's line.
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec2 glyph = ImGui::CalcTextSize(icon);
-    dl->AddText(ImVec2(card_max.x - glyph.x - m(12.0f), card_min.y + m(11.0f)),
+    dl->AddText(ImVec2(card_max.x - glyph.x - m(12.0f), label_top + (label_h - glyph.y) * 0.5f),
                 colors::with_alpha(accent, 0.55f), icon);
     // Accent underline, fading out to the right.
     dl->AddRectFilledMultiColor(ImVec2(card_min.x, card_max.y - m(2.0f)), card_max,
@@ -525,9 +540,15 @@ void empty_state(const char* icon, const char* title, const char* hint) {
 
 // ---------------------------------------------------------------- inputs ----
 
-bool toggle(const char* id, bool* value) {
+ImVec2 toggle_size() {
     const float height = ImGui::GetFrameHeight() * 0.82f;
-    const float width = height * 1.85f;
+    return ImVec2(height * 1.85f, height);
+}
+
+bool toggle(const char* id, bool* value) {
+    const ImVec2 size = toggle_size();
+    const float height = size.y;
+    const float width = size.x;
     const float radius = height * 0.5f;
 
     const ImVec2 p = ImGui::GetCursorScreenPos();
@@ -679,6 +700,9 @@ void begin_setting_row(const char* label, const char* help) {
     ImGui::PopTextWrapPos();
     ImGui::EndGroup();
     const float label_h = ImGui::GetCursorPosY() - start_y;
+    g_row_y = start_y;
+    // The label's own height: the cursor has moved past it by the item spacing too.
+    g_row_block_h = label_h - ImGui::GetStyle().ItemSpacing.y;
 
     // Control column is fixed-width and vertically centered against the label block,
     // so rows line up no matter how long the help text runs.
@@ -704,12 +728,91 @@ void end_setting_row() {
     ImGui::Dummy(ImVec2(0.0f, m(3.0f)));
 }
 
+void setting_row_right(float width, float height) {
+    if (!g_row_open) return;
+    ImGui::SetCursorPosX(g_row_control_x + g_row_control_w - width);
+    // Centred on the label block: on its line when it is one, so a value or a switch
+    // beside a lone label reads on the label's own line.
+    ImGui::SetCursorPosY(g_row_y + (g_row_block_h - height) * 0.5f);
+}
+
+void setting_value(const char* text, uint32_t color) {
+    const ImVec2 size = ImGui::CalcTextSize(text);
+    setting_row_right(size.x, size.y);
+    text_colored_u32(color, "%s", text);
+}
+
+namespace {
+
+/// Padding inside a key cap, and the gap between two.
+constexpr float kKeyPadX = 6.0f;
+constexpr float kKeyPadY = 3.0f;
+constexpr float kKeyGap = 4.0f;
+
+/// Calls `key` with each key of `combo` ("Ctrl+Alt+L" is Ctrl, Alt and L).
+template <typename Key>
+void for_each_key(const char* combo, Key&& key) {
+    const std::string_view all = combo != nullptr ? combo : "";
+    size_t start = 0;
+    while (start < all.size()) {
+        const size_t plus = all.find('+', start);
+        const size_t end = plus == std::string_view::npos ? all.size() : plus;
+        if (end > start) key(all.substr(start, end - start));
+        start = end + 1;
+    }
+}
+
+} // namespace
+
+float keycaps_height() {
+    ImGui::PushFont(caption_font());
+    const float h = ImGui::GetTextLineHeight() + m(kKeyPadY) * 2.0f + m(1.0f);
+    ImGui::PopFont();
+    return h;
+}
+
+float keycaps_width(const char* combo) {
+    ImGui::PushFont(caption_font());
+    float width = 0.0f;
+    int keys = 0;
+    for_each_key(combo, [&](std::string_view key) {
+        width += ImGui::CalcTextSize(key.data(), key.data() + key.size()).x + m(kKeyPadX) * 2.0f;
+        ++keys;
+    });
+    ImGui::PopFont();
+    return width + m(kKeyGap) * static_cast<float>(std::max(keys - 1, 0));
+}
+
+void keycaps(const char* combo) {
+    const float width = keycaps_width(combo);
+    const float height = keycaps_height();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float rounding = m(4.0f);
+    ImGui::PushFont(caption_font());
+    float x = p.x;
+    for_each_key(combo, [&](std::string_view key) {
+        const ImVec2 text = ImGui::CalcTextSize(key.data(), key.data() + key.size());
+        const ImVec2 cap_max(x + text.x + m(kKeyPadX) * 2.0f, p.y + height);
+        // The edge, then the face a pixel in and two up from the bottom: a key's lip.
+        dl->AddRectFilled(ImVec2(x, p.y), cap_max, colors::BorderStrong, rounding);
+        dl->AddRectFilled(ImVec2(x + m(1.0f), p.y + m(1.0f)), ImVec2(cap_max.x - m(1.0f), cap_max.y - m(2.0f)),
+                          colors::SurfaceRaised, rounding - m(1.0f));
+        dl->AddText(ImVec2(x + m(kKeyPadX), p.y + m(kKeyPadY)), colors::TextBody, key.data(),
+                    key.data() + key.size());
+        x = cap_max.x + m(kKeyGap);
+    });
+    ImGui::PopFont();
+    ImGui::Dummy(ImVec2(width, height));
+}
+
 bool setting_toggle(const char* label, const char* help, bool* value) {
     begin_setting_row(label, help);
     char id[64];
     std::snprintf(id, sizeof(id), "##tgl_%s", label);
     // The toggle is narrower than the control column, so it is pushed to its right edge.
-    ImGui::SetCursorPosX(g_row_control_x + g_row_control_w - ImGui::GetFrameHeight() * 1.52f);
+    const ImVec2 size = toggle_size();
+    setting_row_right(size.x, size.y);
     const bool changed = toggle(id, value);
     end_setting_row();
     return changed;
