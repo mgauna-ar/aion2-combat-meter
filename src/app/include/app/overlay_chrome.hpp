@@ -22,14 +22,21 @@ namespace aion2::app::chrome {
 [[nodiscard]] Rgb lighten(Rgb c, float t) noexcept;
 
 /// An overlay's fonts and icons, into the current context's atlas, which it clears
-/// first: the regular font, a bold one as font 1, the Lucide glyphs (ui/icons.hpp)
-/// merged into both, then the game's icons at `icon_px` (build_atlas_with_icons).
-/// - An empty or unreadable `regular_ttf` falls back to ImGui's own font, and the
-///   result is false: the caller scales that one with FontGlobalScale.
-/// - Without `bold_ttf`, bold text draws in the regular font.
+/// first, in fixed slots: 0 the regular font at `font_px`, 1 the bold one, 2 the
+/// caption (regular, kCaptionScale of it), 3 the display font (bold, kDisplayScale of
+/// it). The Lucide glyphs (ui/icons.hpp) are merged into each, then the game's icons
+/// go in at `icon_px` (build_atlas_with_icons).
+/// - An empty or unreadable `regular_ttf` falls back to ImGui's own font, alone, and
+///   the result is false: the caller scales that one with FontGlobalScale, and every
+///   scope below draws in it.
+/// - Without `bold_ttf`, the bold and display slots hold the regular font.
 /// The window (overlay_window.cpp) and the screenshot tool both build theirs here,
 /// so a picture shows what the window draws.
 bool build_overlay_fonts(const std::string& regular_ttf, const std::string& bold_ttf, float font_px, float icon_px);
+
+/// The caption and display fonts' sizes against the regular one.
+inline constexpr float kCaptionScale = 0.8f;
+inline constexpr float kDisplayScale = 1.25f;
 
 /// Bold text for as long as it lives: figures and names the eye should land on.
 class BoldScope {
@@ -39,6 +46,28 @@ public:
     BoldScope(const BoldScope&) = delete;
     BoldScope& operator=(const BoldScope&) = delete;
 };
+
+/// Caption text for as long as it lives: column headers and section titles.
+class CaptionScope {
+public:
+    CaptionScope();
+    ~CaptionScope();
+    CaptionScope(const CaptionScope&) = delete;
+    CaptionScope& operator=(const CaptionScope&) = delete;
+};
+
+/// Display text for as long as it lives: the few figures a header leads with.
+class DisplayScope {
+public:
+    DisplayScope();
+    ~DisplayScope();
+    DisplayScope(const DisplayScope&) = delete;
+    DisplayScope& operator=(const DisplayScope&) = delete;
+};
+
+/// The current font's ascent at the size it draws: what puts text of two sizes on one
+/// baseline.
+[[nodiscard]] float font_ascent();
 
 /// How wide `s` is in the bold font, for laying a line out before it is drawn.
 [[nodiscard]] float bold_text_width(const std::string& s);
@@ -75,7 +104,7 @@ void end();
 void dot(Rgb color, float scale, float alpha = 1.0f);
 /// A one-pixel rule across the content width.
 void hairline();
-/// A dim caption with a rule running from it to the right edge.
+/// A dim caption, in the caption font, with a rule running from it to the right edge.
 void section_title(const std::string& title, float scale);
 
 /// The header's buttons, after the caller drew its title on the current line: the
@@ -88,6 +117,9 @@ struct HeaderButtons {
     bool interactive{true};
     const char* app_tooltip{""};
     const char* lock_tooltip{""};
+    /// The title line's height when it is taller than a text line (display text), so
+    /// the buttons sit centred on it; 0 for a plain line.
+    float line_height{0.0f};
 };
 void finish_header(const HeaderButtons& buttons, OverlayActions& out);
 

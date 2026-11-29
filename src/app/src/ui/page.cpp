@@ -48,11 +48,38 @@ void render_tabs(const char* id, const PageTab* tabs, size_t count, int select) 
     const bool fits = with_icons || tabs_width(tabs, count, false) <= avail;
     if (!ImGui::BeginTabBar(id, fits ? ImGuiTabBarFlags_None : ImGuiTabBarFlags_FittingPolicyScroll)) return;
 
+    const ImGuiTabBar* bar = ImGui::GetCurrentTabBar();
     for (size_t i = 0; i < count; ++i) {
         char label[128];
         tab_label(label, sizeof(label), tabs[i], with_icons);
         const ImGuiTabItemFlags flags = static_cast<int>(i) == select ? ImGuiTabItemFlags_SetSelected : 0;
-        if (ImGui::BeginTabItem(label, nullptr, flags)) {
+        // The open tab's label is lit and the others are muted, so it has to be known
+        // before the tab draws. The bar takes its next selection as it lays itself out,
+        // in the first tab's call; until then the next one is the one to go by. A new
+        // bar opens its first tab.
+        const ImGuiID open_id = bar->NextSelectedTabId != 0 ? bar->NextSelectedTabId : bar->SelectedTabId;
+        const bool open = open_id != 0 ? open_id == ImGui::GetID(label) : i == 0;
+        // The tabs have no fill: the open one is underlined below. TabActive is also the
+        // bar's separator, drawn by BeginTabBar in the theme's colour, so it is cleared
+        // for the tabs alone.
+        ImGui::PushStyleColor(ImGuiCol_Text, v4(open ? colors::TextPrimary : colors::TextMuted));
+        ImGui::PushStyleColor(ImGuiCol_TabActive, v4(colors::with_alpha(colors::Canvas, 0.0f)));
+        ImGui::PushStyleColor(ImGuiCol_TabUnfocusedActive, v4(colors::with_alpha(colors::Canvas, 0.0f)));
+        const bool visible = ImGui::BeginTabItem(label, nullptr, flags);
+        ImGui::PopStyleColor(3);
+        if (visible) {
+            // The item is the tab itself. Clipped to where the bar shows tabs, as a
+            // scrolling bar clips them.
+            const ImVec2 tab_min = ImGui::GetItemRectMin();
+            const ImVec2 tab_max = ImGui::GetItemRectMax();
+            const float inset = m(4.0f);
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            dl->PushClipRect(ImVec2(bar->ScrollingRectMinX, bar->BarRect.Min.y),
+                             ImVec2(bar->ScrollingRectMaxX, bar->BarRect.Max.y), true);
+            dl->AddRectFilled(ImVec2(tab_min.x + inset, tab_max.y - m(2.0f)), ImVec2(tab_max.x - inset, tab_max.y),
+                              colors::Accent, m(1.0f));
+            dl->PopClipRect();
+
             ImGui::Dummy(ImVec2(0.0f, m(4.0f)));
             tabs[i].body();
             ImGui::EndTabItem();

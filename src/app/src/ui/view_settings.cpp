@@ -75,7 +75,8 @@ void hotkeys_card() {
     };
     for (const auto& r : rows) {
         begin_setting_row(r.what, nullptr);
-        text_colored_u32(colors::TextPrimary, "%s", r.keys);
+        setting_row_right(keycaps_width(r.keys), keycaps_height());
+        keycaps(r.keys);
         end_setting_row();
     }
     end_settings_card();

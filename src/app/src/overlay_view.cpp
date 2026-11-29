@@ -63,17 +63,20 @@ void draw_rows(const meter::FightSummary& f, const OverlaySettings& s, float sca
     const float name_x = origin.x + rank_w + emblem + 6.0f * scale;
     const float pad = 6.0f * scale;
 
-    // The captions.
+    // The captions, in the caption font: the rows are what the eye is for.
     float y = origin.y;
-    const ImU32 dim = u32(colors::TextDim, 0.85f);
-    dl->AddText(ImVec2(origin.x + pad, y), dim, "#");
-    dl->AddText(ImVec2(name_x, y), dim, "Player");
     float x = origin.x + rank_w + name_w;
-    for (const auto& c : cols) {
-        x += c.width;
-        text_right(dl, x - pad, y, dim, c.header);
+    {
+        const chrome::CaptionScope caption;
+        const ImU32 dim = u32(colors::TextDim, 0.85f);
+        dl->AddText(ImVec2(origin.x + pad, y), dim, "#");
+        dl->AddText(ImVec2(name_x, y), dim, "Player");
+        for (const auto& c : cols) {
+            x += c.width;
+            text_right(dl, x - pad, y, dim, c.header);
+        }
+        y += ImGui::GetTextLineHeight() + 4.0f * scale;
     }
-    y += line + 4.0f * scale;
 
     const double top = f.combatants.empty() ? 1.0 : std::max(f.combatants.front().dps, 1.0);
     // A row's figures, one a column, and the stretches of its bar its text covers;
@@ -310,22 +313,46 @@ OverlayActions draw_overlay(const OverlayFrameInput& in) {
         const meter::FightSummary* fight =
             in.snapshot != nullptr && in.snapshot->fight.id != 0 ? &in.snapshot->fight : nullptr;
 
-        // Header: status, timer, totals; buttons on the right.
+        // Header: status, timer, totals; buttons on the right. The timer and the DPS
+        // lead in the display font; the status and the total keep their size, on the
+        // same baseline.
         const char* status = status_label(in.snapshot, fight);
+        const float line_top = ImGui::GetCursorPosY();
+        float line_h = ImGui::GetTextLineHeight();
+        float drop = 0.0f;
+        if (fight != nullptr) {
+            float body_ascent = 0.0f;
+            {
+                const chrome::BoldScope bold;
+                body_ascent = chrome::font_ascent();
+            }
+            const chrome::DisplayScope display;
+            line_h = ImGui::GetTextLineHeight();
+            drop = std::max(chrome::font_ascent() - body_ascent, 0.0f);
+        }
+        // Anchors the line at its top, where SameLine brings every item back to.
+        ImGui::Dummy(ImVec2(0.0f, 0.0f));
+        ImGui::SameLine(0.0f, 0.0f);
+        ImGui::SetCursorPosY(line_top + drop);
         chrome::dot(status_color(status), scale);
         ImGui::SameLine(0.0f, 5.0f * scale);
+        ImGui::SetCursorPosY(line_top + drop);
         {
             const chrome::BoldScope bold;
             ImGui::TextColored(rgba(status_color(status)), "%s", status);
-            if (fight != nullptr) {
-                ImGui::SameLine();
-                ImGui::TextUnformatted(common::clock_duration(fight->duration_s).c_str());
-                ImGui::SameLine();
-                ImGui::TextColored(rgba(colors::Dps), "%s DPS", format_rate(fight->total_dps).c_str());
-            }
         }
         if (fight != nullptr) {
+            {
+                const chrome::DisplayScope display;
+                ImGui::SameLine();
+                ImGui::SetCursorPosY(line_top);
+                ImGui::TextUnformatted(common::clock_duration(fight->duration_s).c_str());
+                ImGui::SameLine();
+                ImGui::SetCursorPosY(line_top);
+                ImGui::TextColored(rgba(colors::Dps), "%s DPS", format_rate(fight->total_dps).c_str());
+            }
             ImGui::SameLine();
+            ImGui::SetCursorPosY(line_top + drop);
             ImGui::TextColored(rgba(colors::TextDim), "%s", format_amount(fight->total_damage).c_str());
         }
         chrome::HeaderButtons buttons;
@@ -333,6 +360,7 @@ OverlayActions draw_overlay(const OverlayFrameInput& in) {
         buttons.interactive = interactive;
         buttons.app_tooltip = "Open the app: saved fights, skills and settings.";
         buttons.lock_tooltip = "Click-through and fixed in place. Ctrl+Alt+L unlocks.";
+        buttons.line_height = line_h;
         chrome::finish_header(buttons, out);
 
         const float footer_h = ImGui::GetTextLineHeightWithSpacing();

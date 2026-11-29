@@ -22,7 +22,7 @@ namespace {
 /// A settings row whose control column holds a value, not a control.
 void info_row(const char* label, const std::string& value, uint32_t color = colors::TextPrimary) {
     begin_setting_row(label, nullptr);
-    text_colored_u32(color, "%s", value.c_str());
+    setting_value(value.c_str(), color);
     end_setting_row();
 }
 
@@ -169,8 +169,18 @@ void plugins_card(const AppFrameInput& in, AppViewState& state) {
         const bool on = in.settings != nullptr && in.settings->plugins.enabled(d.id);
         ImGui::PushID(static_cast<int>(d.id));
         begin_setting_row(d.name, d.description);
-        pill(on ? "On" : "Off", on ? colors::Success : colors::TextDim);
-        ImGui::SameLine(0.0f, m(8.0f));
+        // The state and the way to the page, as one pair at the column's right edge,
+        // the pill centred on the button.
+        const char* state_label = on ? "On" : "Off";
+        const float gap = m(8.0f);
+        const float button_w = button_width(plugin_icon(d.id), ButtonSize::Icon);
+        setting_row_right(pill_width(state_label) + gap + button_w, ImGui::GetFrameHeight());
+        const float pair_y = ImGui::GetCursorPosY();
+        ImGui::SetCursorPosY(pair_y + (ImGui::GetFrameHeight() - pill_height()) * 0.5f);
+        pill(state_label, on ? colors::Success : colors::TextDim);
+        // SameLine goes back to the row's top, not the pill's.
+        ImGui::SameLine(0.0f, gap);
+        ImGui::SetCursorPosY(pair_y);
         if (button(plugin_icon(d.id), ButtonKind::Secondary, ButtonSize::Icon)) state.page = plugin_page(d.id);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Open %s", d.name);
         end_setting_row();

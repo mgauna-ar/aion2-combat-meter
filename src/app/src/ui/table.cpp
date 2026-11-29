@@ -6,6 +6,7 @@
 #include "game/skill_names.hpp"
 
 #ifdef HAVE_IMGUI
+#include "imgui_internal.h"
 #include <algorithm>
 #include <cinttypes>
 #include <cstdio>
@@ -49,14 +50,36 @@ bool begin_table(const char* id, const Column* cols, int count, float height) {
     }
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    // The captions, dim and small. A hovered one's tooltip waits until they are done,
+    // so it reads in the body's font and colour.
+    const char* tip = nullptr;
+    ImGui::PushFont(caption_font());
     ImGui::PushStyleColor(ImGuiCol_Text, v4(colors::TextDim));
     for (int i = 0; i < count; ++i) {
         if (!ImGui::TableSetColumnIndex(i)) continue;
         ImGui::TableHeader(cols[i].name);
-        if (cols[i].tip != nullptr && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", cols[i].tip);
+        if (cols[i].tip != nullptr && ImGui::IsItemHovered()) tip = cols[i].tip;
     }
     ImGui::PopStyleColor();
+    ImGui::PopFont();
+    // A hairline under them, across the table: from inside the last header cell, with
+    // the clip widened to the table as row_progress_bar does.
+    if (ImGuiTable* table = ImGui::GetCurrentTable(); table != nullptr) {
+        const float y = table->RowPosY1 + table_header_height();
+        ImGui::PushClipRect(table->InnerClipRect.Min, table->InnerClipRect.Max, false);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(table->InnerClipRect.Min.x, y - m(1.0f)),
+                                                  ImVec2(table->InnerClipRect.Max.x, y), colors::BorderStrong);
+        ImGui::PopClipRect();
+    }
+    if (tip != nullptr) ImGui::SetTooltip("%s", tip);
     return true;
+}
+
+float table_header_height() {
+    ImGui::PushFont(caption_font());
+    const float h = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
+    ImGui::PopFont();
+    return h;
 }
 
 void cell(int column, uint32_t color, const std::string& text) {
