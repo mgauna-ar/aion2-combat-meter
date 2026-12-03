@@ -176,7 +176,7 @@ build/check-ui/flags: FORCE
 # keeps each header self-contained. One stamp per header, as check-ui.
 HEADERS = $(shell find include src/common/include src/capture/include src/protocol/include \
                        src/game/include plugins/combat_meter/include plugins/auras/include \
-                       plugins/ping/include plugins/combat_power/include \
+                       plugins/ping/include plugins/combat_power/include plugins/pvp/include \
                        src/pipeline/include src/app/include tests \
                        -name '*.hpp' 2>/dev/null)
 HEADER_CHECK_STAMPS = $(patsubst %.hpp,build/check-headers/%.ok,$(HEADERS))

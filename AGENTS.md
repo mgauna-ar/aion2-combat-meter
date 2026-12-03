@@ -1125,8 +1125,9 @@ capture, one tray and one updater, around them.
   recording, files. A plugin's figures belong on its own page.
 - **A new plugin** gets a descriptor in the table and its switch in `PluginSwitches`, a
   directory under `plugins/` with its `AGENTS.md` and `README.md`, its layer in the
-  Makefile's `layer_inc` and in CMake, its member in `Pipeline`, its page, and its keys
-  in its own config section.
+  Makefile's `layer_inc` and in CMake, its include directory in the Makefile's
+  `HEADERS` (the header check), its member in `Pipeline`, its page, and its keys in
+  its own config section.
 
 ---
 
