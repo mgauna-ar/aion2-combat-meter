@@ -340,6 +340,42 @@ TEST_CASE(Pvp, AnExchangeIsTheMapsAndTheConnections) {
     TEST_ASSERT(s.t.snapshot().empty());
 }
 
+TEST_CASE(Pvp, AFightOnTheMapStartsOverWithTheNextMap) {
+    Session s = open_world();
+    // None yet at the start.
+    TEST_ASSERT_FALSE(s.t.snapshot().fought_on_map);
+    // A heal on an ally is no fight.
+    s.feed(hit(kMe, kAlly, kTemplarSkill, 1'000), 5);
+    TEST_ASSERT_FALSE(s.t.snapshot().fought_on_map);
+    // A hit an enemy lands is.
+    s.feed(hit(kFoe, kMe, kCombustion, 2'000), 10);
+    TEST_ASSERT(s.t.snapshot().fought_on_map);
+    // The same map again (a return to life, in the captures) is no change, nor is a
+    // reset.
+    s.feed(proto::MapLoad{2, kMap}, 12);
+    s.t.reset(at(12.5));
+    TEST_ASSERT(s.t.snapshot().fought_on_map);
+    // Another map over the same connection starts it over, and a hit dealt there
+    // counts.
+    s.feed(proto::MapLoad{3, 21}, 20);
+    TEST_ASSERT_FALSE(s.t.snapshot().fought_on_map);
+    s.feed(player(kFoe, "Zikel", 2), 20.5);
+    s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 25);
+    TEST_ASSERT(s.t.snapshot().fought_on_map);
+    // So does a newer connection, and a record alone counts: a death to a killer
+    // out of view.
+    s.connection = 3;
+    s.feed(proto::MapLoad{1, kMap}, 30);
+    TEST_ASSERT_FALSE(s.t.snapshot().fought_on_map);
+    s.feed(own(), 30.1);
+    s.feed(notice(kMe, kOtherFoe, kCombustion, "Triniel"), 35);
+    TEST_ASSERT_EQ(s.t.snapshot().deaths, 1u);
+    TEST_ASSERT(s.t.snapshot().fought_on_map);
+    // Switched off, the plugin forgets it.
+    s.t.clear();
+    TEST_ASSERT_FALSE(s.t.snapshot().fought_on_map);
+}
+
 TEST_CASE(Pvp, ResetStartsTheSessionOverAndKeepsTheTotals) {
     Session s = open_world();
     s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 10);

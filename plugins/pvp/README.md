@@ -26,9 +26,11 @@ A fifth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize)
   - what it earned or cost: ranking points (RP) over Abyss Points (AP);
   - KILL, ASSIST or DEATH over the damage: dealt to them on a kill or an assist, taken
     from them on a death. A kill is tinted green, an assist blue, a death red.
-- **Hiding it:** locked, it can hide while the game is not in front, and until the
+- **Hiding it:** locked, it can hide while the game is not in front; until the
   session's first kill, death, assist or damage against another player ("Hide until
-  something happens"). It has no "Only in dungeons": the Abyss, where most PvP is,
+  something happens"); and from the start and each change of map until you next
+  fight another player there ("Hide after a map change"). Coming back to life on the
+  same map is no change. It has no "Only in dungeons": the Abyss, where most PvP is,
   is no dungeon.
 
 ![The PvP page: the plugin's switch; tiles for the kills, deaths and assists with the K/D, the ranking points gained and the total now, the Abyss Points gained and the total against the season's cap, and the damage dealt and taken; and the session's records with their time, result, player, Abyss rank, gear score, combat power, killing skill, damage and points](../../docs/images/app-pvp.png)
@@ -127,6 +129,7 @@ and saves as you go.
 | `feed_rows` | 4 | The most records listed, 1 to 10, as the window's height allows. |
 | `hide_when_game_unfocused` | false | Hide it while neither the game nor the meter's window is in front, and while the game is not running. Applies only while locked. |
 | `hide_when_empty` | false | Hide it until the session's first kill, death, assist or damage against another player. Applies only while locked. |
+| `hide_after_map_change` | false | Hide it from the start and from each change of map until you next fight another player there: a hit either way, a kill, a death or an assist. Coming back to life on the same map is no change. Applies only while locked. |
 
 ## For developers
 

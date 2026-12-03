@@ -133,6 +133,17 @@ player's name and legion). Read so:
   (`show_feed`, `feed_rows`), whether its points column is drawn (a row it lists has
   points), how the damage bar splits, and `empty` (no record and no damage), which
   `hide_when_empty` reads through `OverlayConditions::pvp_empty`.
+- **`hide_after_map_change`** reads `PvpSnapshot::fought_on_map`, through
+  `OverlayConditions::pvp_fought_on_map`: whether the local player fought another
+  player since the map last changed.
+  - **A fight** is a hit an exchange counts, either way, or a record. A hit on an
+    ally is none.
+  - **A change** is the book's `new_map` or `forgot_all` (`follow_book`), and the
+    start; `clear()` forgets it too.
+  - **A reload of the same map is none, nor is a reset.** In both captures of a
+    death in the Abyss, the return to life came as a load of the same map over the
+    same connection, 3.5 and 5.6 s after the death; so did a teleport within the
+    town (the War Mode capture).
 - **Only whole rows are drawn:** one the window's bottom would cut is left out.
 - **Figures:** `format_points` (+5,289, -1,000), `format_power_short` for the combat
   power (204k), the gear score whole (3,169 GS).

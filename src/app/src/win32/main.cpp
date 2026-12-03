@@ -527,6 +527,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         conditions.pvp_empty = settings.plugins.pvp && settings.pvp.hide_when_empty &&
                                app::pvp_layout(snapshot != nullptr ? snapshot->pvp : pvp::PvpSnapshot{}, settings.pvp)
                                    .empty;
+        conditions.pvp_fought_on_map = snapshot != nullptr && snapshot->pvp.fought_on_map;
         if (const bool shown = app::overlay_shown(settings, conditions); shown != window.visible()) {
             window.set_visible(shown);
         }

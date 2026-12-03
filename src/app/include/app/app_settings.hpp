@@ -239,6 +239,9 @@ struct PvpSettings {
     /// While locked, hidden until the session has something to show: a kill, a
     /// death, an assist or damage exchanged with another player.
     bool hide_when_empty{false};
+    /// While locked, hidden from each change of map, and from the start, until the
+    /// local player next fights another player there (PvpSnapshot::fought_on_map).
+    bool hide_after_map_change{false};
 };
 
 /// The feed's range on the overlay: the latest record alone to what the window's
@@ -389,7 +392,7 @@ inline constexpr std::array<config::ConfigKey<PowerSettings>, 17> kPowerKeys{{
     config::field<PowerSettings, &PowerSettings::hide_when_empty>("hide_when_empty"),
 }};
 
-inline constexpr std::array<config::ConfigKey<PvpSettings>, 14> kPvpKeys{{
+inline constexpr std::array<config::ConfigKey<PvpSettings>, 15> kPvpKeys{{
     config::field<PvpSettings, &PvpSettings::locked>("locked"),
     config::field<PvpSettings, &PvpSettings::background_opacity>("background_opacity"),
     config::field<PvpSettings, &PvpSettings::opacity>("opacity"),
@@ -404,6 +407,7 @@ inline constexpr std::array<config::ConfigKey<PvpSettings>, 14> kPvpKeys{{
     config::field<PvpSettings, &PvpSettings::feed_rows>("feed_rows"),
     config::field<PvpSettings, &PvpSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
     config::field<PvpSettings, &PvpSettings::hide_when_empty>("hide_when_empty"),
+    config::field<PvpSettings, &PvpSettings::hide_after_map_change>("hide_after_map_change"),
 }};
 
 /// The ping thresholds' range, in ms. The red one is never under the amber one.

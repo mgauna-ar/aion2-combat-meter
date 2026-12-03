@@ -59,10 +59,12 @@ void PvpTracker::on_event(const proto::ParsedEvent& event) {
 }
 
 void PvpTracker::follow_book(const game::BookChange& change) {
-    // Ids are the map's, and so is an exchange: on the next map, the two start over.
+    // Ids are the map's, and so is an exchange: on the next map, the two start over,
+    // and the map has seen no fight yet.
     if (change.forgot_all || change.new_map) {
         m_owner.clear();
         m_exchanges.clear();
+        m_fought_on_map = false;
     }
 }
 
@@ -121,6 +123,7 @@ void PvpTracker::on_hit(EntityId actor, EntityId target, uint32_t skill, uint64_
         x->hit_them_at = ts;
         x->hit_them_skill = skill;
         m_dealt += amount;
+        m_fought_on_map = true;
     } else if (target == local && by != local) {
         if (!m_book.hostile(by)) return;
         Exchange* x = exchange_with(by);
@@ -134,6 +137,7 @@ void PvpTracker::on_hit(EntityId actor, EntityId target, uint32_t skill, uint64_
             x->who = opponent_of(*m_book.find(by));
         }
         m_taken += amount;
+        m_fought_on_map = true;
     }
 }
 
@@ -233,6 +237,7 @@ void PvpTracker::add(PvpRecord record) {
         case PvpKind::Assist: ++m_assists; break;
     }
     ++m_records_made;
+    m_fought_on_map = true;
     m_feed.push_front(std::move(record));
     if (m_feed.size() > kMaxRecords) m_feed.pop_back();
 }
@@ -311,6 +316,7 @@ PvpSnapshot PvpTracker::snapshot() const {
     s.feed.assign(m_feed.begin(), m_feed.end());
     s.session_start = m_session_start;
     s.map_id = m_book.map_id();
+    s.fought_on_map = m_fought_on_map;
     return s;
 }
 
