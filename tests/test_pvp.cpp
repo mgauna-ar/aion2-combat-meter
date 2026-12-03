@@ -305,19 +305,41 @@ TEST_CASE(Pvp, PointsGoToTheOldestRecordWithoutThem) {
     TEST_ASSERT_EQ(s.t.snapshot().ranking_points_gained, int64_t{300});
 }
 
-TEST_CASE(Pvp, PointsWithNoTotalBeforeThemPairWithNothing) {
+TEST_CASE(Pvp, AChangeBeforeAnyTotalIsOfASizeNotKnown) {
+    // Started mid-map: no own record has given the totals.
     Session s;
     s.feed(proto::MapLoad{1, kMap}, 0);
     s.feed(own(), 0.1);
     s.feed(player(kFoe, "Zikel", 2), 1);
+    // A monster's change, with no record: the first Abyss Points, and nothing more.
+    s.feed(proto::AbyssPoints{409'150, 3'500'000}, 5);
     s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 10);
     s.feed(notice(kFoe, kMe, kTemplarSkill, "Ariel"), 11);
-    // The first total of the session: no change to pair.
+    // The kill's: the first ranking points, a second Abyss Points.
     s.feed(proto::RankingPoints{1'300'000}, 11);
-    const PvpSnapshot snap = s.t.snapshot();
+    s.feed(proto::AbyssPoints{409'152, 3'500'000}, 11);
+    PvpSnapshot snap = s.t.snapshot();
     TEST_ASSERT_FALSE(snap.feed[0].has_ranking_points);
+    TEST_ASSERT(snap.feed[0].ranking_points_unknown);
+    TEST_ASSERT(snap.feed[0].has_abyss_points);
+    TEST_ASSERT_EQ(snap.feed[0].abyss_points, int64_t{2});
+    TEST_ASSERT_FALSE(snap.feed[0].abyss_points_unknown);
+    TEST_ASSERT_EQ(snap.ranking_points_gained, int64_t{0});
     TEST_ASSERT(snap.has_ranking_points);
     TEST_ASSERT_EQ(snap.ranking_points, uint64_t{1'300'000});
+    // A second change in the same instant is not that record's.
+    s.feed(proto::RankingPoints{1'300'050}, 11.2);
+    TEST_ASSERT_FALSE(s.t.snapshot().feed[0].has_ranking_points);
+    // From then on, each change has a total to go from.
+    s.feed(player(kOtherFoe, "Triniel", 2), 20);
+    s.feed(hit(kMe, kOtherFoe, kTemplarSkill, 1'000), 30);
+    s.feed(notice(kOtherFoe, kMe, kTemplarSkill, "Ariel"), 31);
+    s.feed(proto::RankingPoints{1'305'339}, 31);
+    snap = s.t.snapshot();
+    TEST_ASSERT(snap.feed[0].has_ranking_points);
+    TEST_ASSERT_EQ(snap.feed[0].ranking_points, int64_t{5'289});
+    TEST_ASSERT_FALSE(snap.feed[0].ranking_points_unknown);
+    TEST_ASSERT_EQ(snap.ranking_points_gained, int64_t{5'289});
 }
 
 TEST_CASE(Pvp, AnExchangeIsTheMapsAndTheConnections) {
@@ -506,6 +528,10 @@ TEST_CASE(PvpView, TheLayoutCutsTheFeedAndSplitsTheDamage) {
     s.feed[1].has_abyss_points = false;
     s.feed[5].has_ranking_points = true;
     TEST_ASSERT_FALSE(app::pvp_layout(s, settings).points_column);
+    // A change of a size not known (the meter started mid-map) shows there, as "?".
+    s.feed[2].ranking_points_unknown = true;
+    TEST_ASSERT(app::pvp_layout(s, settings).points_column);
+    s.feed[2].ranking_points_unknown = false;
 
     settings.show_points = false;
     s.feed[0].has_ranking_points = true;

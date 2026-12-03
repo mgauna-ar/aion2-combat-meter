@@ -66,6 +66,11 @@ struct PvpRecord {
     int64_t ranking_points{0};
     bool has_abyss_points{false};
     int64_t abyss_points{0};
+    /// A change came with it before the total it changed was known (the plugin
+    /// started mid-map: the game sends the totals only as the local player enters a
+    /// map and after a change), so how much it earned or cost is not known.
+    bool ranking_points_unknown{false};
+    bool abyss_points_unknown{false};
 
     bool operator==(const PvpRecord&) const = default;
 };
@@ -135,7 +140,8 @@ struct PvpSnapshot {
  *   enter a map. A change goes to the oldest record of the kPointsWindow before it
  *   that has none of that kind yet: the notice comes first, the points in the same
  *   instant in every capture. A change with no record (a monster, points spent)
- *   only moves the total.
+ *   only moves the total. A first total, with no total before it, marks the record
+ *   it came with as changed by as much as is not known.
  * - **The session** is since the plugin started or was last reset: reset() zeroes
  *   the tally and the feed, and keeps the book, the exchanges and the totals.
  *   Nothing is saved: switched off, the plugin forgets everything.

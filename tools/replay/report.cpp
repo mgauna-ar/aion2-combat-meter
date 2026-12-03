@@ -225,8 +225,10 @@ void Report::note_unnamed(const proto::ParsedEvent& pe, const meter::CombatantRe
 
 void Report::print_pvp(const pvp::PvpPlugin& plugin) const {
     const pvp::PvpSnapshot s = plugin.snapshot();
-    const auto points = [](bool has, int64_t value) {
-        return has ? (value >= 0 ? "+" : "") + std::to_string(value) : std::string("-");
+    // "?": a change came with the record before the total was known.
+    const auto points = [](bool has, int64_t value, bool unknown = false) {
+        if (has) return (value >= 0 ? "+" : "") + std::to_string(value);
+        return std::string(unknown ? "?" : "-");
     };
     const auto kind = [](pvp::PvpKind k) {
         switch (k) {
@@ -247,8 +249,8 @@ void Report::print_pvp(const pvp::PvpPlugin& plugin) const {
         }
         if (o.item_level != 0) std::printf(" il %u", o.item_level);
         std::printf("  %s (%u)  damage %" PRIu64 "  rp %s  ap %s\n", game::skill_label(r->skill).c_str(), r->skill,
-                    r->damage, points(r->has_ranking_points, r->ranking_points).c_str(),
-                    points(r->has_abyss_points, r->abyss_points).c_str());
+                    r->damage, points(r->has_ranking_points, r->ranking_points, r->ranking_points_unknown).c_str(),
+                    points(r->has_abyss_points, r->abyss_points, r->abyss_points_unknown).c_str());
     }
     if (plugin.tracker().records_made() > s.feed.size()) {
         std::printf("  (the first %" PRIu64 " records left the feed)\n", plugin.tracker().records_made() - s.feed.size());

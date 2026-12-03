@@ -269,6 +269,53 @@ TEST_CASE(Pipeline, TheMeterBackOnIsWhereTheGameIs) {
     TEST_ASSERT_FALSE(meter::worth_saving(f, dungeons_only));
 }
 
+TEST_CASE(Pipeline, ThePvpSwitchedOnMidMapKnowsTheTotals) {
+    // In the Abyss, the PvP plugin switched on after the local player's record came.
+    // The first change it sees, a death's, still has a total to go from: it used to
+    // be taken for the first total, and the death showed no points.
+    constexpr uint64_t kFoe = 1700;
+    constexpr uint32_t kCombustion = 16042450;
+    std::vector<std::pair<double, Bytes>> script;
+    for (int i = 0; i <= 30 * 20; ++i) script.emplace_back(i * 0.05, heartbeat(kStartMs + static_cast<uint64_t>(i) * 50));
+    script.emplace_back(0.001, opcode_frame(proto::opcode::MapLoad, map_load_body(1, 20)));
+    script.emplace_back(0.002, opcode_frame(proto::opcode::OwnCharacter,
+                                            own_player_body(kMe, "Ariel", 9, kTownX, kTownY, kTownZ, 1, true, {}, 0,
+                                                            1'298'955)));
+    script.emplace_back(0.003, opcode_frame(proto::opcode::AbyssPoints, abyss_points_body(409'152, 3'500'000)));
+    // A monster's, while the plugin is off.
+    script.emplace_back(5.0, opcode_frame(proto::opcode::RankingPoints, ranking_points_body(1'298'963)));
+    // The local player's own values, every second in game, name them all the same.
+    script.emplace_back(15.0, opcode_frame(proto::opcode::RemainingHp, self_values_body(kMe)));
+    script.emplace_back(20.0, opcode_frame(proto::opcode::KillNotice, kill_notice_body(kMe, kCombustion, kFoe, "Zikel")));
+    script.emplace_back(20.0, opcode_frame(proto::opcode::RankingPoints, ranking_points_body(1'297'963)));
+    std::stable_sort(script.begin(), script.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    SessionWriter w;
+    for (const auto& [t, frame] : script) w.at(t, frame);
+
+    PipelineOptions options;
+    options.plugins.pvp = false;
+    Pipeline p(options);
+    const Micros on_at = kStartMs * kMicrosPerMilli + from_seconds(10.0);
+    Micros switched = 0;
+    (void)replay(w.finish(), p, [&](Micros ts) {
+        if (switched != 0 || ts < on_at) return;
+        TEST_ASSERT(p.snapshot(ts).pvp == pvp::PvpSnapshot{});
+        p.set_plugins(aion2::plugins::ALL_ON, ts);
+        switched = ts;
+    });
+    TEST_ASSERT(switched != 0);
+    const pvp::PvpSnapshot s = p.snapshot(kStartMs * kMicrosPerMilli + from_seconds(30.0)).pvp;
+    TEST_ASSERT_EQ(s.deaths, 1u);
+    TEST_ASSERT(s.feed[0].has_ranking_points);
+    TEST_ASSERT_EQ(s.feed[0].ranking_points, int64_t{-1'000});
+    TEST_ASSERT_EQ(s.ranking_points_gained, int64_t{-1'000});
+    TEST_ASSERT(s.has_abyss_points);
+    TEST_ASSERT_EQ(s.abyss_points, uint64_t{409'152});
+    TEST_ASSERT_EQ(s.map_id, 20u);
+    // Its session starts as it was switched on, not with what it was handed.
+    TEST_ASSERT_EQ(s.session_start, switched);
+}
+
 TEST_CASE(Pipeline, ThePingPluginReadsThePongsAgainstTheCounter) {
     // Thirty seconds of heartbeats, each arriving 200 ms after its server time, and
     // a pong at 5, 15 and 25 s: 80 ms, then 90, then 100.

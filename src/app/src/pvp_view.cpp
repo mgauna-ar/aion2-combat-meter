@@ -72,7 +72,8 @@ PvpLayout pvp_layout(const pvp::PvpSnapshot& p, const PvpSettings& s) {
         layout.rows.assign(p.feed.begin(), p.feed.begin() + static_cast<std::ptrdiff_t>(n));
     }
     layout.points_column = layout.points && std::any_of(layout.rows.begin(), layout.rows.end(), [](const pvp::PvpRecord& r) {
-                               return r.has_ranking_points || r.has_abyss_points;
+                               return r.has_ranking_points || r.has_abyss_points || r.ranking_points_unknown ||
+                                      r.abyss_points_unknown;
                            });
     return layout;
 }
@@ -262,9 +263,13 @@ FeedColumns feed_columns(const PvpLayout& layout) {
         if (!layout.points_column) continue;
         if (r.has_ranking_points) {
             c.points = std::max(c.points, chrome::bold_text_width(format_points(r.ranking_points) + " RP"));
+        } else if (r.ranking_points_unknown) {
+            c.points = std::max(c.points, chrome::bold_text_width(kUnknownPoints + std::string(" RP")));
         }
         if (r.has_abyss_points) {
             c.points = std::max(c.points, ImGui::CalcTextSize((format_points(r.abyss_points) + " AP").c_str()).x);
+        } else if (r.abyss_points_unknown) {
+            c.points = std::max(c.points, ImGui::CalcTextSize((kUnknownPoints + std::string(" AP")).c_str()).x);
         }
     }
     return c;
@@ -322,9 +327,14 @@ void draw_record(const pvp::PvpRecord& r, const PvpLayout& layout, const FeedCol
             const chrome::BoldScope bold;
             chrome::text_right(dl, middle_end, y1, u32(ranking_color(r.ranking_points)),
                                format_points(r.ranking_points) + " RP");
+        } else if (r.ranking_points_unknown) {
+            const chrome::BoldScope bold;
+            chrome::text_right(dl, middle_end, y1, u32(colors::TextDim), kUnknownPoints + std::string(" RP"));
         }
         if (r.has_abyss_points) {
             chrome::text_right(dl, middle_end, y2, u32(abyss_color(r.abyss_points)), format_points(r.abyss_points) + " AP");
+        } else if (r.abyss_points_unknown) {
+            chrome::text_right(dl, middle_end, y2, u32(colors::TextDim), kUnknownPoints + std::string(" AP"));
         }
         middle_end -= cols.points + pad;
     }

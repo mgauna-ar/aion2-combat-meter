@@ -111,7 +111,8 @@ public:
     /// Switches plugins on and off at capture time `now`. The meter switched off ends
     /// its live fight first; the auras, the ping, the combat power and the PvP switched
     /// off forget what they knew, since they will miss what happens meanwhile. The
-    /// meter switched back on is handed where it is (keep_for_meter).
+    /// meter switched back on is handed where it is (keep_for_meter), and the PvP
+    /// where it is and the local player's totals (keep_for_pvp).
     void set_plugins(const aion2::plugins::PluginSwitches& on, Micros now);
     [[nodiscard]] const aion2::plugins::PluginSwitches& plugin_switches() const noexcept { return m_plugins; }
 
@@ -147,6 +148,9 @@ private:
     /// While the meter is off: keeps `e` if it says where the meter is, for when
     /// it comes back on.
     void keep_for_meter(const proto::ParsedEvent& e);
+    /// While the PvP plugin is off: keeps `e` if it says where the local player is,
+    /// or their ranking points or Abyss Points, for when it is switched on.
+    void keep_for_pvp(const proto::ParsedEvent& e);
     [[nodiscard]] meter::CaptureQuality capture_totals() const;
 
     StreamDemux m_demux;
@@ -168,6 +172,10 @@ private:
     /// back on, it gets them, so it does not take the open world for the dungeon
     /// it was switched off in, or count strangers there as its party.
     std::vector<proto::ParsedEvent> m_kept_for_meter;
+    /// The same for the PvP plugin, and the last 73 e2 and ab ff: switched on, it
+    /// knows the local player's totals, and prices the first change it sees. The
+    /// game sends them only as the local player enters a map and after a change.
+    std::vector<proto::ParsedEvent> m_kept_for_pvp;
     std::function<void(const proto::Frame&, FrameOutcome)> m_frame_observer;
     std::function<void(const proto::ParsedEvent&)> m_event_observer;
 };

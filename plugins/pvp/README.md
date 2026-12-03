@@ -89,8 +89,11 @@ sent or looked up.
 - **A record the game paid nothing for** shows "-": the arena's kills paid none in the
   captures.
 - **Your totals** come with each change. As you enter a map your ranking points come
-  with your own record, and your Abyss Points with their cap. A meter started mid-map
-  says so on the page until one does.
+  with your own record, and your Abyss Points with their cap. Nothing else sends
+  them, so a meter started mid-map says so on the page until one does. If that
+  first change came with a kill, a death or an assist, the record shows "?" for it:
+  how much it earned or cost is not known. Switching the plugin on while the app
+  runs loses nothing: it gets the totals the app saw before.
 - **The session's points** are the sum of its records' points, so the figures at the
   top and the records under them agree.
 
@@ -134,6 +137,7 @@ and saves as you go.
 ## For developers
 
 The rules are in this plugin's [`AGENTS.md`](AGENTS.md). `aion2meter-replay --pvp`
-prints each record as the plugin made it, with its points, then the session's tally;
+prints each record as the plugin made it, with its points ("?" for a change that came
+before any total), then the session's tally;
 `--events` prints each death the game announced (`killed`), each change of ranking
 points (`rp`) and Abyss Points (`ap`), and `rank`, `level` and `il` on player records.

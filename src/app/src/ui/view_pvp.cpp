@@ -175,9 +175,13 @@ void session_tab(const pvp::PvpSnapshot& p, AppActions& out) {
             cell(7, colors::TextPrimary, r.damage != 0 ? format_amount(r.damage) : std::string("-"));
             if (r.damage != 0 && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", format_grouped(r.damage).c_str());
             cell(8, r.has_ranking_points ? ranking_color(r.ranking_points) : colors::TextDim,
-                 r.has_ranking_points ? format_points(r.ranking_points) : std::string("-"));
+                 r.has_ranking_points       ? format_points(r.ranking_points)
+                 : r.ranking_points_unknown ? std::string(kUnknownPoints)
+                                            : std::string("-"));
             cell(9, r.has_abyss_points && r.abyss_points > 0 ? colors::AccentHover : colors::TextDim,
-                 r.has_abyss_points ? format_points(r.abyss_points) : std::string("-"));
+                 r.has_abyss_points       ? format_points(r.abyss_points)
+                 : r.abyss_points_unknown ? std::string(kUnknownPoints)
+                                          : std::string("-"));
             cell(10, colors::TextMuted, r.opponent.legion.empty() ? std::string("-") : r.opponent.legion);
             cell(11, colors::TextDim, r.map_id != 0 ? game::map_label(r.map_id) : std::string("-"));
         }
