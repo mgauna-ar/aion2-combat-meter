@@ -1,12 +1,13 @@
 # 🎯 Combat Power
 
 **The combat power of the player you are fighting, and of the strongest players on the
-map with you, in an overlay of their own.** One of the meter's five plugins (the
-others are the [Combat Meter](../combat_meter/README.md), [Auras](../auras/README.md),
-[Ping](../ping/README.md) and [PvP](../pvp/README.md)). Off until you switch it on, at the top right of the app
-window's **Combat Power** page; switching it on shows its overlay.
+map with you, with their Abyss rank and gear score, in an overlay of their own.** One
+of the meter's five plugins (the others are the [Combat Meter](../combat_meter/README.md),
+[Auras](../auras/README.md), [Ping](../ping/README.md) and [PvP](../pvp/README.md)).
+Off until you switch it on, at the top right of the app window's **Combat Power**
+page; switching it on shows its overlay.
 
-![The combat power overlay in an arena: two opponents with their class emblems and combat power, the one being fought marked](../../docs/images/overlay-combat-power.png)
+![The combat power overlay in an arena: two opponents with their class emblems, Abyss rank and combat power, the one being fought marked](../../docs/images/overlay-combat-power.png)
 
 ## The overlay
 
@@ -16,6 +17,15 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
   figures (135k for 134,667; the app's page gives it whole). An arena's opponents
   show as the match loads, before the first hit. The bars compare each player with
   the strongest.
+- **Their Abyss rank and gear score** (a switch on the page, on unless you turn it
+  off): the rank in gold after the name, and the gear score (their item level,
+  "2,700 GS") before the combat power, where the row has room. The rank comes
+  first: at the overlay's default width each row has its rank, a long one cut
+  short, and the gear scores join them, in a column, once the overlay is wide
+  enough for every rank whole beside them. A player whose record carried neither
+  shows neither.
+
+![The combat power overlay widened: each opponent's Abyss rank in gold after their name, and their gear score before their combat power](../../docs/images/overlay-combat-power-wide.png)
 - **Your target** is the player you last used a skill on, for half a minute after it.
   In the list, their row carries a red stripe and a bold name. Hitting an enemy makes
   them your target too; a heal that lands on an ally (a passive's, a spirit's) does
@@ -39,7 +49,7 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
   badge right of the bars; it fades when it is more than 5 s old (see below). The bars
   still compare combat power. See below for what the distance is measured from.
 
-![The combat power overlay sorted by distance: an enemy 38 metres away in red at the top, then the two nearest players of your own faction, and nine more counted](../../docs/images/overlay-combat-power-distance.png)
+![The combat power overlay sorted by distance: an enemy 38 metres away in red at the top, then the two nearest players of your own faction, each with their Abyss rank, and nine more counted](../../docs/images/overlay-combat-power-distance.png)
 - **Only enemies** (a switch on the page, off unless you turn it on) lists enemies
   alone: every one in view, near or far, the ones within 200 m first, a dead one
   dimmed until they leave. Your target still shows, whoever they are, on a line of
@@ -51,13 +61,27 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
 - **A class emblem** appears once that player has used a skill: the game does not say
   the class, their skills do.
 - **"-"** means that player's record carried no figure the plugin could read.
-- **Not shown:** your own combat power. The game does not send you yours the way it
-  sends everyone else's.
+- **Not shown:** your own combat power, rank and gear score. The game does not send
+  you yours the way it sends everyone else's.
 - **Hiding it:** locked, it can hide while the game is not in front, and outside
   dungeons, by its own settings. An arena is not a dungeon, so leave "Only in
   dungeons" off if you want it there.
 
-![The Combat Power page: the plugin's switch, the target, the strongest player and how many are in view, what the overlay shows, and where the figure comes from](../../docs/images/app-combat-power.png)
+## The page
+
+![The Combat Power page: the plugin's switch; tiles for the target, the strongest player and how many are in view; and the players in view, each with their Abyss rank, gear score and combat power](../../docs/images/app-combat-power.png)
+
+- **The tiles:** your target's combat power, the strongest player's (sorted by
+  distance, the nearest player and how far they are), and how many players are in
+  view, the enemies among them counted.
+- **Players:** the players the overlay would list, in its order and with its "Only
+  enemies", up to 12 whatever its own list shows, your target first when the list
+  leaves them out. Each has their Abyss rank, gear score and combat power whole, and
+  their distance while the overlay shows distances. An enemy's name is red, your
+  target's bold, a dead player's dimmed. A narrow window drops the columns that
+  matter least first: the distance, then the gear score, then the rank.
+- **Settings:** what the overlay shows, its look and position, and where the figure
+  comes from.
 
 ## Where the figure comes from, and how exact it is
 
@@ -71,6 +95,12 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
 - **Checked against public character pages:** of four players of one capture, two
   matched their page to the point; the other two were within 0.3% and 25% (a
   level-11 character, levelling) of pages read some hours later.
+- **The Abyss rank and gear score come in the same record.** The rank is one of the
+  season's 19, from Trainee to Supreme Commander, named from the season's published
+  list, which the figure in the record matched in count and order; no capture has
+  yet been checked against a rank shown in game. The gear score is the item level
+  the record carries: an arena opponent's matched their public page to the point.
+  The [PvP](../pvp/README.md) plugin reads both the same way.
 - **Players already beside you when the meter starts** are not known until the game
   sends them again: start the meter before you log in or queue.
 - **Switched off**, it forgets what it knew.
@@ -148,6 +178,7 @@ and saves as you go.
 | `enemies_first` | true | Enemies (Who counts as an enemy, above) lead the list while within 200 m. Off, the list is the strongest (or the nearest) of everyone. Their names are red either way. |
 | `only_enemies` | false | List only enemies, near or far, alive or dead. Your target shows whoever they are. |
 | `sort_by_distance` | false | List the nearest players first, each with its distance, instead of the strongest. |
+| `show_rank_and_gear_score` | true | Each player's Abyss rank after their name and gear score before their combat power, where the row has room: the rank first, the gear scores once every rank fits whole beside them. |
 | `list_max_players` | 8 | The most players listed, 1 to 12. With more on the map, these are the strongest (the nearest, with `sort_by_distance`), and a count of the rest follows. |
 | `hide_when_game_unfocused` | false | Hide it while neither the game nor the meter's window is in front, and while the game is not running. Applies only while locked. |
 | `show_in_dungeons_only` | false | Show it only in a dungeon (as the meter overlay's setting of that name): an arena or a battlefield is one, Chaotic Reshanta is not. Applies only while locked. |
@@ -156,4 +187,5 @@ and saves as you go.
 ## For developers
 
 The rules are in this plugin's [`AGENTS.md`](AGENTS.md). `aion2meter-replay --events`
-prints `cp N` on every player record that carried a combat power.
+prints `cp N` on every player record that carried a combat power, and `rank N` and
+`level N il N` where it carried a rank and an item level.

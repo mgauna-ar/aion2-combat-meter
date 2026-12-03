@@ -82,6 +82,11 @@ float table_header_height() {
     return h;
 }
 
+float fit_table_height(size_t rows) {
+    const float row_h = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
+    return table_header_height() + static_cast<float>(rows) * row_h + m(6.0f);
+}
+
 void cell(int column, uint32_t color, const std::string& text) {
     if (!ImGui::TableSetColumnIndex(column)) return;
     text_colored_u32(color, "%s", text.c_str());
@@ -111,8 +116,14 @@ void effect_cell(int column, uint32_t buff_id, uint32_t source_skill, uint32_t c
 }
 
 void player_cell(int column, const std::string& name, game::AionClass cls) {
+    player_cell(column, name, cls, class_or(cls, colors::TextBody), false);
+}
+
+void player_cell(int column, const std::string& name, game::AionClass cls, uint32_t color, bool bold) {
     if (!ImGui::TableSetColumnIndex(column)) return;
-    icon_text(class_icon(cls), class_or(cls, colors::TextBody), name);
+    if (bold) ImGui::PushFont(bold_font());
+    icon_text(class_icon(cls), color, name);
+    if (bold) ImGui::PopFont();
 }
 
 uint32_t row_color_u32(const meter::CombatantTotals& c) {

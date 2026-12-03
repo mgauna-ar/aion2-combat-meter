@@ -44,8 +44,29 @@ std::string format_distance(float metres) {
     return (whole == 0 ? std::string("0") : format_power(whole)) + " m";
 }
 
+std::string format_gear_score(uint32_t item_level) {
+    return item_level == 0 ? std::string() : format_power(item_level) + " GS";
+}
+
+RowExtras RowExtras::fit(const std::vector<RowWidths>& rows, float gap, float least_rank) {
+    RowExtras out;
+    float column = 0.0f;
+    for (const RowWidths& r : rows) column = std::max(column, r.gear_score);
+    out.gear_scores = column > 0.0f && std::all_of(rows.begin(), rows.end(), [&](const RowWidths& r) {
+        return r.gear_score <= 0.0f || r.name + (r.rank > 0.0f ? gap + r.rank : 0.0f) + gap + column <= r.room;
+    });
+    out.ranks.reserve(rows.size());
+    for (const RowWidths& r : rows) {
+        // Up to the column, whether this row has a gear score in it or not.
+        const float room = r.room - r.name - gap - (out.gear_scores ? column + gap : 0.0f);
+        out.ranks.push_back(r.rank > 0.0f && room > least_rank ? std::min(r.rank, room) : 0.0f);
+    }
+    return out;
+}
+
 PowerLayout power_layout(const combat_power::PowerSnapshot& power, const PowerSettings& settings) {
     PowerLayout layout;
+    layout.rank_and_gear_score = settings.show_rank_and_gear_score;
     layout.distances = settings.sort_by_distance && power.has_local_position;
     layout.stale = layout.distances && power.local_position_stale;
     // An order by distance from where the local player stood a while ago is no
@@ -75,6 +96,7 @@ PowerLayout power_layout(const combat_power::PowerSnapshot& power, const PowerSe
 
 #include "app/game_icons.hpp"
 #include "app/overlay_chrome.hpp"
+#include "game/abyss_ranks.hpp"
 #include "game/classes.hpp"
 
 namespace aion2::app {
@@ -84,107 +106,206 @@ using chrome::u32;
 
 namespace {
 
-/// One player's row across the content width: a bar against the strongest, the
-/// class emblem, the name, and the combat power at the right edge, with the
-/// distance in a column right of the bar where the layout draws distances.
-void draw_row(const combat_power::PowerRow& row, const PowerLayout& layout, bool target, float scale) {
-    const uint32_t top = layout.top;
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float line = ImGui::GetTextLineHeight();
-    const float row_h = line + 8.0f * scale;
-    const float pad = 6.0f * scale;
-    const float emblem = line + 2.0f * scale;
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float width = ImGui::GetContentRegionAvail().x;
-    ImGui::Dummy(ImVec2(width, row_h));
-    if (width <= 0.0f) return;
+/// A row laid out across the content width, from its left edge, before anything is
+/// drawn: every row is, so the gear scores make one column or none (RowExtras::fit).
+struct RowPlan {
+    const combat_power::PowerRow* row{nullptr};
+    bool target{false};
+    /// The name as drawn: a class with no emblem (the Brawler) keeps its letters.
+    std::string label;
+    /// Their rank's name and gear score; "" for one not known, or with the layout's
+    /// rank_and_gear_score off.
+    std::string rank;
+    std::string gear_score;
+    std::string power;
+    /// The distance's badge, right of the bar; "" for none.
+    std::string distance;
+    int icon{kNoIcon};
+    /// The bar's width: the row's, less the distance's column and its gap.
+    float bar{0.0f};
+    float name_x{0.0f};
+    /// The whole name in the font it is drawn in (the target's bold), the rank in the
+    /// caption font, the gear score and the combat power (bold).
+    float label_w{0.0f};
+    float rank_w{0.0f};
+    float gear_score_w{0.0f};
+    float power_w{0.0f};
+};
 
-    // A dead player's text fades: listed until they leave view, a threat no more.
-    const float fade = row.dead ? 0.45f : 1.0f;
+/// The bounds a row's text is laid out in, in pixels at `scale`.
+struct RowMetrics {
+    float line;
+    float row_h;
+    float pad;
+    float gap;
+    float emblem;
+
+    explicit RowMetrics(float scale)
+        : line(ImGui::GetTextLineHeight()), row_h(line + 8.0f * scale), pad(6.0f * scale), gap(6.0f * scale),
+          emblem(line + 2.0f * scale) {}
+};
+
+RowPlan plan_row(const combat_power::PowerRow& row, const PowerLayout& layout, bool target, float width,
+                 float scale) {
+    const RowMetrics m(scale);
+    RowPlan plan;
+    plan.row = &row;
+    plan.target = target;
     // The distance has a column of its own, right of the bar, on the window's dark
     // ground where it reads plainly: as wide as a town's farthest, so the rows line
     // up. A "?", faded, while the local player's position is too old to measure
     // from: a number there would be a guess drawn as a fact.
-    float bar_width = width;
+    plan.bar = width;
     if (layout.distances) {
         const std::string distance = layout.stale ? std::string("?") : format_distance(row.distance_m);
-        const float text_w = ImGui::CalcTextSize(distance.c_str()).x;
         const float inner = 6.0f * scale;
-        const float column = std::max(ImGui::CalcTextSize("999 m").x, text_w) + 2.0f * inner;
-        const float gap = 6.0f * scale;
-        if (width - column - gap > 8.0f * line) {
-            bar_width = width - column - gap;
-            // A yellow badge as tall as the bar: a colour of its own, apart from the
-            // names (white, an enemy's red) and the figures.
-            const float alpha = (layout.stale ? 0.55f : 1.0f) * fade;
-            const ImVec2 box_min(origin.x + width - column, origin.y);
-            const ImVec2 box_max(origin.x + width, origin.y + row_h);
-            const float rounding = 4.0f * scale;
-            dl->AddRectFilled(box_min, box_max, u32(colors::Warn, 0.10f * alpha), rounding);
-            dl->AddRect(box_min, box_max, u32(colors::Warn, 0.80f * alpha), rounding, 0, 1.25f * scale);
-            const float dy = origin.y + (row_h - line) * 0.5f - 0.5f * scale;
-            dl->AddText(ImVec2(box_min.x + (column - text_w) * 0.5f, dy), u32(chrome::lighten(colors::Warn, 0.15f), alpha),
-                        distance.c_str());
+        const float column =
+            std::max(ImGui::CalcTextSize("999 m").x, ImGui::CalcTextSize(distance.c_str()).x) + 2.0f * inner;
+        if (width - column - m.gap > 8.0f * m.line) {
+            plan.bar = width - column - m.gap;
+            plan.distance = distance;
         }
+    }
+    plan.icon = class_icon(row.cls);
+    plan.name_x = plan.icon != kNoIcon ? m.pad + m.emblem + m.pad : m.pad;
+    plan.label = row.name;
+    if (plan.icon == kNoIcon && row.cls != game::AionClass::Unknown) {
+        plan.label = std::string(game::class_short(row.cls)) + " " + plan.label;
+    }
+    plan.label_w = target ? chrome::bold_text_width(plan.label) : ImGui::CalcTextSize(plan.label.c_str()).x;
+    plan.power = format_power_short(row.combat_power);
+    plan.power_w = chrome::bold_text_width(plan.power);
+    if (layout.rank_and_gear_score) {
+        plan.rank = std::string(game::abyss_rank_name(row.abyss_rank));
+        plan.gear_score = format_gear_score(row.item_level);
+        if (!plan.rank.empty()) {
+            const chrome::CaptionScope caption;
+            plan.rank_w = ImGui::CalcTextSize(plan.rank.c_str()).x;
+        }
+        if (!plan.gear_score.empty()) plan.gear_score_w = ImGui::CalcTextSize(plan.gear_score.c_str()).x;
+    }
+    return plan;
+}
+
+/// The widths the rows share, so their figures line up: the widest combat power,
+/// and the column of gear scores left of it (RowExtras::fit), from the rows' plans.
+struct RowColumns {
+    float power{0.0f};
+    float gear_score{0.0f};
+    RowExtras extras;
+};
+
+RowColumns row_columns(const std::vector<RowPlan>& plans, float scale) {
+    const RowMetrics m(scale);
+    RowColumns c;
+    for (const RowPlan& plan : plans) c.power = std::max(c.power, plan.power_w);
+    std::vector<RowWidths> widths;
+    widths.reserve(plans.size());
+    for (const RowPlan& plan : plans) {
+        // From the name to the gap before the combat power's column.
+        const float room = plan.bar - m.pad - c.power - m.pad - plan.name_x;
+        widths.push_back(RowWidths{room, plan.label_w, plan.rank_w, plan.gear_score_w});
+        c.gear_score = std::max(c.gear_score, plan.gear_score_w);
+    }
+    float least_rank = 0.0f;
+    {
+        const chrome::CaptionScope caption;
+        least_rank = 4.0f * ImGui::CalcTextSize("...").x;
+    }
+    c.extras = RowExtras::fit(widths, m.gap, least_rank);
+    return c;
+}
+
+/// One player's row across the content width, as planned: a bar against the
+/// strongest, the class emblem, the name and their Abyss rank, their gear score and
+/// their combat power at the right edge, and the distance's badge right of the bar.
+/// `rank` is the width the rank is cut to (0 for none).
+void draw_row(const RowPlan& plan, const PowerLayout& layout, const RowColumns& cols, float rank, float scale) {
+    const combat_power::PowerRow& row = *plan.row;
+    const RowMetrics m(scale);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x;
+    ImGui::Dummy(ImVec2(width, m.row_h));
+    if (width <= 0.0f) return;
+
+    // A dead player's text fades: listed until they leave view, a threat no more.
+    const float fade = row.dead ? 0.45f : 1.0f;
+    const float ty = origin.y + (m.row_h - m.line) * 0.5f - 0.5f * scale;
+    if (!plan.distance.empty()) {
+        // A yellow badge as tall as the bar: a colour of its own, apart from the
+        // names (white, an enemy's red) and the figures.
+        const float alpha = (layout.stale ? 0.55f : 1.0f) * fade;
+        const ImVec2 box_min(origin.x + plan.bar + m.gap, origin.y);
+        const ImVec2 box_max(origin.x + width, origin.y + m.row_h);
+        const float rounding = 4.0f * scale;
+        dl->AddRectFilled(box_min, box_max, u32(colors::Warn, 0.10f * alpha), rounding);
+        dl->AddRect(box_min, box_max, u32(colors::Warn, 0.80f * alpha), rounding, 0, 1.25f * scale);
+        const float text_w = ImGui::CalcTextSize(plan.distance.c_str()).x;
+        dl->AddText(ImVec2(box_min.x + (box_max.x - box_min.x - text_w) * 0.5f, ty),
+                    u32(chrome::lighten(colors::Warn, 0.15f), alpha), plan.distance.c_str());
     }
     const ImVec2 row_min = origin;
-    const ImVec2 row_max(origin.x + bar_width, origin.y + row_h);
-    const float fraction =
-        top != 0 ? std::clamp(static_cast<float>(row.combat_power) / static_cast<float>(top), 0.0f, 1.0f) : 0.0f;
+    const ImVec2 row_max(origin.x + plan.bar, origin.y + m.row_h);
+    const float fraction = layout.top != 0 ? std::clamp(static_cast<float>(row.combat_power) /
+                                                            static_cast<float>(layout.top),
+                                                        0.0f, 1.0f)
+                                           : 0.0f;
     // The text, laid out before the bar: its edge keeps clear of it.
-    const float ty = origin.y + (row_h - line) * 0.5f - 0.5f * scale;
-    const int icon = class_icon(row.cls);
-    const float emblem_x = origin.x + pad;
-    const float name_x = icon != kNoIcon ? emblem_x + emblem + pad : emblem_x;
-    // A class with no emblem (the Brawler) keeps its letters.
-    std::string label = row.name;
-    if (icon == kNoIcon && row.cls != game::AionClass::Unknown) {
-        label = std::string(game::class_short(row.cls)) + " " + label;
-    }
-    const std::string power = format_power_short(row.combat_power);
-    float power_w = 0.0f;
-    {
-        const chrome::BoldScope bold;
-        power_w = ImGui::CalcTextSize(power.c_str()).x;
-    }
-    // The target's name in bold, cut to fit in the font it is drawn in.
-    const float name_w = row_max.x - pad - power_w - pad - name_x;
+    const float emblem_x = origin.x + m.pad;
+    const float name_x = origin.x + plan.name_x;
+    const float power_x = row_max.x - m.pad - plan.power_w;
+    // The name cut to its own figure, in the font it is drawn in: the target's bold.
+    const float room = power_x - m.pad - name_x;
     std::string name;
-    float name_text_w = 0.0f;
-    if (name_w > 0.0f) {
-        const auto measure = [&] {
-            name = chrome::fit(label, name_w);
-            name_text_w = ImGui::CalcTextSize(name.c_str()).x;
-        };
-        if (target) {
+    float name_w = 0.0f;
+    if (room > 0.0f) {
+        if (plan.target) {
             const chrome::BoldScope bold;
-            measure();
+            name = chrome::fit(plan.label, room);
+            name_w = ImGui::CalcTextSize(name.c_str()).x;
         } else {
-            measure();
+            name = chrome::fit(plan.label, room);
+            name_w = ImGui::CalcTextSize(name.c_str()).x;
         }
     }
+    // The rank in gold caption type after the name; the gear score dim, right-aligned
+    // in the column left of the widest figure, where the rows' line up.
+    const float rank_x = name_x + name_w + m.gap;
+    const float gear_end = row_max.x - m.pad - cols.power - m.pad;
+    const bool gear_score = cols.extras.gear_scores && !plan.gear_score.empty();
     const chrome::BarText text[] = {
-        {emblem_x, icon != kNoIcon ? emblem_x + emblem : emblem_x},
-        {name_x, name_x + name_text_w},
-        {row_max.x - pad - power_w, row_max.x - pad},
+        {emblem_x, plan.icon != kNoIcon ? emblem_x + m.emblem : emblem_x},
+        {name_x, name_x + name_w},
+        {rank_x, rank_x + rank},
+        {gear_end - (gear_score ? plan.gear_score_w : 0.0f), gear_end},
+        {power_x, row_max.x - m.pad},
     };
 
     chrome::draw_bar(dl, row_min, row_max, fraction, class_color(row.cls), scale, {}, text);
     // The target's row: a stripe down its left edge.
-    if (target) {
+    if (plan.target) {
         dl->AddRectFilled(row_min, ImVec2(row_min.x + 3.0f * scale, row_max.y), u32(colors::Live), 3.0f * scale,
                           ImDrawFlags_RoundCornersLeft);
     }
 
-    if (icon != kNoIcon) draw_icon(dl, icon, emblem_x, origin.y + (row_h - emblem) * 0.5f, emblem);
+    if (plan.icon != kNoIcon) draw_icon(dl, plan.icon, emblem_x, origin.y + (m.row_h - m.emblem) * 0.5f, m.emblem);
     {
         const chrome::BoldScope bold;
-        chrome::text_right(dl, row_max.x - pad, ty, u32(row.combat_power != 0 ? colors::Text : colors::TextDim, fade), power);
+        chrome::text_right(dl, row_max.x - m.pad, ty, u32(row.combat_power != 0 ? colors::Text : colors::TextDim, fade),
+                           plan.power);
+    }
+    if (gear_score) chrome::text_right(dl, gear_end, ty, u32(colors::Text, 0.62f * fade), plan.gear_score);
+    if (rank > 0.0f) {
+        const float drop = chrome::caption_drop();
+        const chrome::CaptionScope caption;
+        const std::string cut = chrome::fit(plan.rank, rank);
+        dl->AddText(ImVec2(rank_x, ty + drop), u32(chrome::lighten(colors::Warn, 0.10f), fade), cut.c_str());
     }
     if (name.empty()) return;
     // An enemy's name is red, lightened to read over a class's bar.
     const Rgb name_color = row.hostile ? chrome::lighten(colors::Live, 0.25f) : colors::Text;
-    if (target) {
+    if (plan.target) {
         const chrome::BoldScope bold;
         dl->AddText(ImVec2(name_x, ty), u32(name_color, fade), name.c_str());
     } else {
@@ -217,12 +338,17 @@ OverlayActions draw_power(const PowerFrameInput& in) {
         const combat_power::PowerSnapshot& power = in.snapshot != nullptr ? in.snapshot->power : none;
         const PowerLayout layout = power_layout(power, s);
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(chrome::item_spacing(scale).x, 3.0f * scale));
-        if (layout.target_line.id != 0) {
-            draw_row(layout.target_line, layout, true, scale);
-        }
+        // Every row planned before any is drawn: the gear scores make one column or
+        // none, and the figures line up.
+        const float width = ImGui::GetContentRegionAvail().x;
+        std::vector<RowPlan> plans;
+        plans.reserve(layout.rows.size() + 1);
+        if (layout.target_line.id != 0) plans.push_back(plan_row(layout.target_line, layout, true, width, scale));
         for (const combat_power::PowerRow& row : layout.rows) {
-            draw_row(row, layout, row.id == layout.target, scale);
+            plans.push_back(plan_row(row, layout, row.id == layout.target, width, scale));
         }
+        const RowColumns cols = row_columns(plans, scale);
+        for (size_t i = 0; i < plans.size(); ++i) draw_row(plans[i], layout, cols, cols.extras.ranks[i], scale);
         ImGui::PopStyleVar();
         if (layout.more != 0) {
             ImGui::TextColored(rgba(colors::TextDim), "+%u more", layout.more);

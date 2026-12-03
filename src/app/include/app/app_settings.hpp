@@ -191,6 +191,9 @@ struct PowerSettings {
     /// order. The target still shows, whoever they are: a party member aimed at is
     /// no enemy.
     bool only_enemies{false};
+    /// Each row's Abyss rank after the name and gear score before the combat power,
+    /// where it has room (RowExtras, power_view.hpp): the rank first.
+    bool show_rank_and_gear_score{true};
     /// As the meter overlay's: while locked, only in a dungeon, and hidden while
     /// neither the game nor one of the meter's windows is in front.
     bool show_in_dungeons_only{false};
@@ -366,7 +369,7 @@ inline constexpr std::array<config::ConfigKey<PingSettings>, 14> kPingKeys{{
     config::field<PingSettings, &PingSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
 }};
 
-inline constexpr std::array<config::ConfigKey<PowerSettings>, 16> kPowerKeys{{
+inline constexpr std::array<config::ConfigKey<PowerSettings>, 17> kPowerKeys{{
     config::field<PowerSettings, &PowerSettings::locked>("locked"),
     config::field<PowerSettings, &PowerSettings::background_opacity>("background_opacity"),
     config::field<PowerSettings, &PowerSettings::opacity>("opacity"),
@@ -380,6 +383,7 @@ inline constexpr std::array<config::ConfigKey<PowerSettings>, 16> kPowerKeys{{
     config::field<PowerSettings, &PowerSettings::sort_by_distance>("sort_by_distance"),
     config::field<PowerSettings, &PowerSettings::enemies_first>("enemies_first"),
     config::field<PowerSettings, &PowerSettings::only_enemies>("only_enemies"),
+    config::field<PowerSettings, &PowerSettings::show_rank_and_gear_score>("show_rank_and_gear_score"),
     config::field<PowerSettings, &PowerSettings::show_in_dungeons_only>("show_in_dungeons_only"),
     config::field<PowerSettings, &PowerSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
     config::field<PowerSettings, &PowerSettings::hide_when_empty>("hide_when_empty"),

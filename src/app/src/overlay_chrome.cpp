@@ -103,6 +103,12 @@ float font_ascent() {
     return font->FontSize > 0.0f ? font->Ascent * ImGui::GetFontSize() / font->FontSize : 0.0f;
 }
 
+float caption_drop() {
+    const float body = font_ascent();
+    const CaptionScope caption;
+    return std::max(body - font_ascent(), 0.0f);
+}
+
 void text_right(ImDrawList* dl, float x_right, float y, ImU32 col, const std::string& s) {
     const ImVec2 size = ImGui::CalcTextSize(s.c_str());
     dl->AddText(ImVec2(x_right - size.x, y), col, s.c_str());
@@ -121,6 +127,8 @@ std::string fit(const std::string& s, float width) {
         while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
         if (!out.empty()) out.pop_back();
     }
+    // "2-Star...", not "2-Star ...": a cut after a word leaves no space before the dots.
+    while (!out.empty() && out.back() == ' ') out.pop_back();
     return out + "...";
 }
 

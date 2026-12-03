@@ -292,14 +292,22 @@ bool render_power(Scene& scene, const app::PowerSettings& settings, const std::f
     return render_drawn(scene, out_dir, [&] { (void)app::draw_power(input); });
 }
 
+/// `row` with the Abyss rank and gear score their record gave, at level 45.
+combat_power::PowerRow ranked(combat_power::PowerRow row, uint8_t rank, uint32_t item_level) {
+    row.abyss_rank = rank;
+    row.level = 45;
+    row.item_level = item_level;
+    return row;
+}
+
 /// An arena's two opponents, the one being fought marked: what the Combat Power
 /// plugin holds a minute into a two-on-two match.
 combat_power::PowerSnapshot power_demo() {
     combat_power::PowerSnapshot p;
     p.map_id = 61;
     p.players = {
-        {227, "Nezekan", 9, game::AionClass::Templar, 134'667, 3.0f},
-        {301, "Triniel", 9, game::AionClass::Assassin, 121'480, 14.0f},
+        ranked({227, "Nezekan", 9, game::AionClass::Templar, 134'667, 3.0f}, 8, 2'700),
+        ranked({301, "Triniel", 9, game::AionClass::Assassin, 121'480, 14.0f}, 14, 2'512),
     };
     p.has_local_position = true;
     p.in_view = static_cast<uint32_t>(p.players.size());
@@ -313,9 +321,9 @@ combat_power::PowerSnapshot power_distance_demo() {
     combat_power::PowerSnapshot p;
     p.map_id = 20;
     p.players = {
-        {227, "Nezekan", 23, game::AionClass::Templar, 134'667, 38.0f, true, true},
-        {301, "Triniel", 9, game::AionClass::Assassin, 121'480, 4.0f},
-        {512, "Vaizel", 9, game::AionClass::Ranger, 98'300, 9.0f},
+        ranked({227, "Nezekan", 23, game::AionClass::Templar, 134'667, 38.0f, true, true}, 8, 2'700),
+        ranked({301, "Triniel", 9, game::AionClass::Assassin, 121'480, 4.0f}, 14, 2'512),
+        ranked({512, "Vaizel", 9, game::AionClass::Ranger, 98'300, 9.0f}, 16, 2'236),
     };
     p.has_local_position = true;
     p.in_view = 12;
@@ -690,6 +698,11 @@ int main(int argc, char** argv) {
     power_snapshot.power = power_demo();
     Scene power_scene{"overlay-combat-power.png", static_cast<float>(power_settings.width), 78.0f, power_snapshot};
     ok = render_power(power_scene, power_settings, out_dir) && ok;
+    // Widened: room for each rank whole, and the gear scores beside them.
+    Scene wide_scene = power_scene;
+    wide_scene.file = "overlay-combat-power-wide.png";
+    wide_scene.width = 360.0f;
+    ok = render_power(wide_scene, power_settings, out_dir) && ok;
     // Sorted by distance: the nearest of a dozen, each with how far they are.
     app::PowerSettings by_distance = power_settings;
     by_distance.sort_by_distance = true;
@@ -709,7 +722,7 @@ int main(int argc, char** argv) {
         ok = render_power(scene, unlocked, out_dir) && ok;
         scene.file = "overlay-combat-power-crowd.png";
         scene.height = 132.0f;
-        scene.snapshot.power.target = {512, "Vaizel", 9, game::AionClass::Ranger, 98'300};
+        scene.snapshot.power.target = ranked({512, "Vaizel", 9, game::AionClass::Ranger, 98'300}, 16, 2'236);
         scene.snapshot.power.in_view = 40;
         ok = render_power(scene, power_settings, out_dir) && ok;
         scene.file = "overlay-combat-power-empty.png";

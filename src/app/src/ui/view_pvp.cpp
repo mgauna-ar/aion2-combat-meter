@@ -109,13 +109,6 @@ void reset_dialog(AppActions& out) {
     ImGui::EndPopup();
 }
 
-/// A table of `rows` whole: the header and the rows, with a little slack so a table
-/// that fits never scrolls.
-float fit_table_h(size_t rows) {
-    const float row_h = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
-    return table_header_height() + static_cast<float>(rows) * row_h + m(6.0f);
-}
-
 /// Every record of the session, newest first, in a card as tall as they are, or as
 /// the page's rest, the table scrolling then.
 void session_tab(const pvp::PvpSnapshot& p, AppActions& out) {
@@ -158,7 +151,7 @@ void session_tab(const pvp::PvpSnapshot& p, AppActions& out) {
     };
     // What the card has left under what it holds already, less its bottom padding.
     const float left = room - ImGui::GetCursorPosY() - m(metrics::CardPad);
-    const float table_h = std::min(fit_table_h(p.feed.size()), std::max(left, fit_table_h(2)));
+    const float table_h = std::min(fit_table_height(p.feed.size()), std::max(left, fit_table_height(2)));
     if (begin_table("##PvpFeed", cols, static_cast<int>(std::size(cols)), table_h)) {
         for (const pvp::PvpRecord& r : p.feed) {
             ImGui::TableNextRow();

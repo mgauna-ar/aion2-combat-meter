@@ -41,9 +41,14 @@ struct PowerRow {
     /// Their HP reached 0 (00 8D) and has not risen since: no threat, whoever they
     /// are. They leave view (47 36) a second or two later.
     bool dead{false};
-    /// Why they are `hostile`; None when they are not. Last, so a row written out
-    /// in order needs no change.
+    /// Why they are `hostile`; None when they are not.
     EnemyBy enemy_by{EnemyBy::None};
+    /// Their Abyss rank (game::abyss_rank_name names it), their level and their item
+    /// level, the gear score, as their record's end gave them (game::MapPlayer); 0
+    /// for none. Last, so a row written out in order needs no change.
+    uint8_t abyss_rank{0};
+    uint8_t level{0};
+    uint32_t item_level{0};
 
     [[nodiscard]] bool has_distance() const noexcept { return distance_m >= 0.0f; }
 
