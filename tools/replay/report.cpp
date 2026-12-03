@@ -323,6 +323,9 @@ void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegist
                 std::printf(" mask %02x%02x%02x%02x flags %02x", e.mask & 0xFFu, (e.mask >> 8) & 0xFFu,
                             (e.mask >> 16) & 0xFFu, (e.mask >> 24) & 0xFFu, unsigned{e.flags});
                 if (e.combat_power != 0) std::printf(" cp %u", e.combat_power);
+                if (e.abyss_rank != 0) std::printf(" rank %u", unsigned{e.abyss_rank});
+                if (e.level != 0) std::printf(" level %u il %u", unsigned{e.level}, e.item_level);
+                if (e.ranking_points != 0) std::printf(" rp %" PRIu64, e.ranking_points);
                 if (e.has_position) {
                     std::printf(" at %.0f %.0f %.0f", static_cast<double>(e.position.x),
                                 static_cast<double>(e.position.y), static_cast<double>(e.position.z));
@@ -343,6 +346,21 @@ void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegist
                 std::printf("%+.3f  left view %s reason %u\n", t, who(e.id, reg).c_str(), unsigned{e.reason});
             } else if constexpr (std::is_same_v<T, proto::WarMode>) {
                 std::printf("%+.3f  war_mode  %s %s\n", t, who(e.id, reg).c_str(), e.on ? "on" : "off");
+            } else if constexpr (std::is_same_v<T, proto::KillNotice>) {
+                // Killer 0: an instance's, which names no one.
+                std::printf("%+.3f  killed    %s by %s  %s (%u)", t, who(e.victim, reg).c_str(),
+                            e.killer == 0 ? "-" : who(e.killer, reg).c_str(), game::skill_label(e.skill).c_str(),
+                            e.skill);
+                if (!e.killer_name.empty() && !m_opt.anonymize) std::printf(" name \"%s\"", e.killer_name.c_str());
+                if (!e.killer_legion.empty()) {
+                    std::printf(" legion %s", m_opt.anonymize ? "(hidden)" : ("\"" + e.killer_legion + "\"").c_str());
+                }
+                if (e.killer_group != 0) std::printf(" group %u", unsigned{e.killer_group});
+                std::printf("\n");
+            } else if constexpr (std::is_same_v<T, proto::RankingPoints>) {
+                std::printf("%+.3f  rp        %" PRIu64 "\n", t, e.total);
+            } else if constexpr (std::is_same_v<T, proto::AbyssPoints>) {
+                std::printf("%+.3f  ap        %" PRIu64 " of %" PRIu64 "\n", t, e.total, e.cap);
             } else if constexpr (std::is_same_v<T, proto::MapLoad>) {
                 std::printf("%+.3f  map       %u%s (load %u)%s connection %u\n", t, e.map_id,
                             map_suffix(e.map_id).c_str(), e.load_count, game::is_dungeon(e.map_id) ? " instance" : "",

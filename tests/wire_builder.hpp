@@ -281,16 +281,46 @@ enum class PlayerTrailer : uint8_t {
     NoTag,
 };
 
+/// What player_body writes of a player beyond their name and combat power.
+struct PlayerSheet {
+    /// The Abyss rank, after the title: 14, Fifth-Class Soldier.
+    uint32_t rank{14};
+    /// The level and item level after the stat list; a level of 0 leaves the list out.
+    uint64_t level{45};
+    uint32_t item_level{2'750};
+    /// The list twice, as no real record had it.
+    bool stats_twice{false};
+};
+
+/// The stat list as the captures' records end it: a count, then a u16 key and an
+/// i32 value each, the last key 551 with -3000; then the level (u64), the item
+/// level (u32) and the two bytes the real ones had next (de 02).
+inline Bytes stat_list(uint64_t level, uint32_t item_level) {
+    Bytes b;
+    b.push_back(5);
+    for (const uint16_t key : {205, 206, 208, 214}) {
+        put_le16(b, key);
+        put_le32(b, 100);
+    }
+    put_le16(b, 551);
+    put_le32(b, static_cast<uint32_t>(-3000));
+    put_le64(b, level);
+    put_le32(b, item_level);
+    put_bytes(b, {0xDE, 0x02});
+    return b;
+}
+
 /// 45 36 as the game sends it: the identity (flags 07; its class's third byte the
 /// faction), a byte, a flags byte, where the player stands, some 1,200 bytes of gear
-/// and looks (filler here), then the tag's u32, a title and a rank (u32 each), the
-/// combat power and five zeros, as `trailer` varies them. `abyss` makes it a record
-/// from the Abyss: flags 17 and the player's side after the class, `side` or, as
-/// where the two factions meet, the faction.
+/// and looks (filler here, with the stat list and the levels some 400 bytes from the
+/// end), then the tag's u32, a title and a rank (u32 each), the combat power and
+/// five zeros, as `trailer` varies them. `abyss` makes it a record from the Abyss:
+/// flags 17 and the player's side after the class, `side` or, as where the two
+/// factions meet, the faction.
 inline Bytes player_body(uint64_t id, std::string_view name, uint16_t server, uint32_t combat_power,
                          PlayerTrailer trailer = PlayerTrailer::Plain, float x = kTownX, float y = kTownY,
                          float z = kTownZ, uint8_t faction = 1, bool abyss = false, const Bytes& effects = {},
-                         uint8_t side = 0) {
+                         uint8_t side = 0, const PlayerSheet& sheet = {}) {
     Bytes b;
     put_varint(b, id);
     put_le32(b, 0x00000101);
@@ -308,11 +338,16 @@ inline Bytes player_body(uint64_t id, std::string_view name, uint16_t server, ui
     // the effect list.
     b.resize(b.size() + 100, 0x00);
     put_bytes(b, effects.empty() ? Bytes{0x00} : effects);
-    b.resize(b.size() + 1100, 0x64);
+    const size_t gear = b.size();
+    b.resize(gear + 650, 0x64);
+    if (sheet.stats_twice) put_bytes(b, stat_list(sheet.level, sheet.item_level));
+    b.resize(gear + 700, 0x64);
+    if (sheet.level != 0) put_bytes(b, stat_list(sheet.level, sheet.item_level));
+    b.resize(gear + 1100, 0x64);
     if (trailer != PlayerTrailer::NoTag) put_le32(b, 0x1FCBF421);
     if (trailer != PlayerTrailer::Untitled) {
         put_le32(b, 1172);
-        put_le32(b, 14);
+        put_le32(b, sheet.rank);
     }
     if (trailer == PlayerTrailer::Inserted) b.push_back(0x01);
     put_le32(b, combat_power);
@@ -349,7 +384,7 @@ inline Bytes own_identity_body(uint64_t id, std::string_view name, uint16_t serv
 /// what follows a byte on.
 inline Bytes own_player_body(uint64_t id, std::string_view name, uint16_t server, float x = kTownX,
                              float y = kTownY, float z = kTownZ, uint8_t faction = 1, bool abyss = false,
-                             const Bytes& effects = {}, uint8_t side = 0) {
+                             const Bytes& effects = {}, uint8_t side = 0, uint64_t ranking_points = 0) {
     Bytes b = own_identity_body(id, name, server, 0x2D000000u | (uint32_t{faction} << 16), abyss ? 0x3F : 0x37);
     // own_identity_body's level is the first four of the 133 before the list.
     b.resize(b.size() + 129, 0x64);
@@ -367,7 +402,15 @@ inline Bytes own_player_body(uint64_t id, std::string_view name, uint16_t server
     // Fields not read, then the effect list (329 bytes in, in the real ones).
     b.resize(b.size() + 130, 0x00);
     put_bytes(b, effects.empty() ? Bytes{0x00} : effects);
-    b.resize(b.size() + 400, 0x64);
+    // The rest, with the ranking points after the tag 170 bytes from the end, as
+    // in the real ones.
+    const size_t rest = b.size();
+    b.resize(rest + 230, 0x64);
+    if (ranking_points != 0) {
+        put_le32(b, 0x1FCBF421);
+        put_le64(b, ranking_points);
+    }
+    b.resize(rest + 400, 0x64);
     return b;
 }
 
@@ -675,6 +718,42 @@ inline Bytes left_view_body(uint64_t id, uint8_t reason = 1) {
     Bytes b;
     put_varint(b, id);
     put_bytes(b, {reason, 0x00});
+    return b;
+}
+
+/// 04 8d as the captures had it: the victim, the killing blow's skill, the killer,
+/// the u16 (1406 for a player of faction 1, 0 for no player), the killer's name and
+/// legion (a u8 length each), then the tail: 9 bytes, or 12 with an NPC killer's code.
+inline Bytes kill_notice_body(uint64_t victim, uint32_t skill, uint64_t killer, std::string_view name = {},
+                              std::string_view legion = {}, uint32_t npc_code = 0) {
+    Bytes b;
+    put_varint(b, victim);
+    put_le32(b, skill);
+    put_varint(b, killer);
+    put_le16(b, name.empty() ? 0 : 1406);
+    b.push_back(static_cast<uint8_t>(name.size()));
+    put_bytes(b, bytes_of(name));
+    b.push_back(static_cast<uint8_t>(legion.size()));
+    put_bytes(b, bytes_of(legion));
+    put_bytes(b, {name.empty() ? uint8_t{0x00} : uint8_t{0x01}, 0x00});
+    put_varint(b, npc_code);
+    put_le32(b, 0);
+    put_bytes(b, {0x01, name.empty() ? uint8_t{0x02} : uint8_t{0x00}});
+    return b;
+}
+
+/// 73 e2: a 00, then the local player's ranking points.
+inline Bytes ranking_points_body(uint64_t total) {
+    Bytes b{0x00};
+    put_le64(b, total);
+    return b;
+}
+
+/// ab ff: the local player's Abyss Points, then the season's cap.
+inline Bytes abyss_points_body(uint64_t total, uint64_t cap) {
+    Bytes b;
+    put_le64(b, total);
+    put_le64(b, cap);
     return b;
 }
 

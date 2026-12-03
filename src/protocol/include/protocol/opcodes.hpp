@@ -61,6 +61,15 @@ inline constexpr uint16_t WarMode = 0x5436;
 /// Sent with 54 36 to the local player alone as they switched: 01 00 00 01, then
 /// the server's Unix ms of the switch. Not decoded: seen once.
 inline constexpr uint16_t OwnWarMode = 0x5336;
+/// Someone died, and who dealt the killing blow: a player (with their name and
+/// legion), an NPC, or no one inside an instance (KillNotice).
+inline constexpr uint16_t KillNotice = 0x048D;
+/// The local player's ranking points, the Abyss's ranked figure, as they change:
+/// a 00, then the total.
+inline constexpr uint16_t RankingPoints = 0x73E2;
+/// The local player's Abyss Points and the season's cap on them, on each map and
+/// as they change.
+inline constexpr uint16_t AbyssPoints = 0xABFF;
 /// Layout not known yet: kept raw for the replay tool's --unknown dump.
 inline constexpr uint16_t RemainingHp = 0x008D;
 inline constexpr uint16_t PartyRoster = 0x0297;
@@ -100,6 +109,9 @@ inline constexpr uint16_t Bundle = 0xFFFF;
         case opcode::BuffRemove: return "buff_remove";
         case opcode::WarMode: return "war_mode";
         case opcode::OwnWarMode: return "own_war_mode";
+        case opcode::KillNotice: return "kill_notice";
+        case opcode::RankingPoints: return "ranking_points";
+        case opcode::AbyssPoints: return "abyss_points";
         case opcode::RemainingHp: return "remaining_hp";
         case opcode::PartyRoster: return "party_roster";
         case opcode::Bundle: return "bundle";

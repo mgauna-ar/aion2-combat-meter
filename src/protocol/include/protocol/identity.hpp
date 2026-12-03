@@ -40,13 +40,71 @@ inline constexpr uint32_t kMaxCombatPower = 10'000'000;
 /// The shortest 45 36 body whose end is read: the real ones run 1,162 bytes and up.
 inline constexpr size_t kMinCombatPowerBody = 256;
 
-/// The combat power another player's whole record (45 36) ends with: a u32, then
-/// five 00 bytes, and at times one byte more. The opponent's in the arena capture
-/// read 134,667, the figure their character page gave. It is found from the u32
-/// that comes three fields before it in every record seen, and from the end where
-/// that is missing (AGENTS.md, Protocol, Identity). 0 when the body is too short,
-/// holds no such figure, or reads above kMaxCombatPower.
+/// The lowest Abyss rank, Trainee: ranks run from 1 (Supreme Commander) down to it,
+/// the 19 of the season's list (game::abyss_rank_name).
+inline constexpr uint8_t kMaxAbyssRank = 19;
+
+/// What another player's whole record (45 36) ends with.
+struct RecordTail {
+    /// The figure the game and its character pages show; 0 for none.
+    uint32_t combat_power{0};
+    /// 1 to kMaxAbyssRank; 0 for none.
+    uint8_t abyss_rank{0};
+};
+
+/// The end of another player's whole record (45 36): a u32 (the tag), a title and
+/// their Abyss rank (u32 each), their combat power (u32), then five 00 bytes, and at
+/// times a byte more. The opponent's figure in the arena capture read 134,667, the
+/// one their character page gave. Found from the tag, and from the end where that is
+/// missing (AGENTS.md, Protocol, Identity). The combat power is 0 when the body is
+/// too short, holds no such figure, or reads above kMaxCombatPower; the rank is 0
+/// where the end carries no title (a new character's, or one read from the end), or
+/// reads outside 1 to kMaxAbyssRank.
+[[nodiscard]] RecordTail read_record_tail(std::span<const uint8_t> body) noexcept;
+
+/// read_record_tail's combat power alone.
 [[nodiscard]] uint32_t read_combat_power(std::span<const uint8_t> body) noexcept;
+
+/// The highest level and item level believed: the captures' were 45 and 3,326.
+inline constexpr uint8_t kMaxLevel = 99;
+inline constexpr uint32_t kMaxItemLevel = 9'999;
+
+/// A player's level and item level, as their record gives them.
+struct Levels {
+    /// 1 to kMaxLevel; 0 for none.
+    uint8_t level{0};
+    /// What their character page calls the item level, and others the gear score:
+    /// up to kMaxItemLevel; 0 for none.
+    uint32_t item_level{0};
+};
+
+/// The level and item level in another player's whole record (45 36), some 400
+/// bytes from its end: after a list of stats (a count, then a u16 key and an i32
+/// value each), whose last is key 551 (-3000 in every record seen), come the level
+/// (u64) and the item level (u32). Found from that key: the one place in the
+/// record's last 512 bytes where key 551 is followed by a level and an item level
+/// within bounds. Both 0 when there is none, or more than one. The arena opponent's
+/// read 2,700, their character page's figure.
+[[nodiscard]] Levels read_levels(std::span<const uint8_t> body) noexcept;
+
+/// The most ranking points believed: the captures' highest was 2,562,734.
+inline constexpr uint64_t kMaxRankingPoints = 1'000'000'000;
+
+/// The local player's ranking points, in their own record (33 36): the u64 after
+/// the one tag (the f4 cb 1f that ends another player's record) in its last 256
+/// bytes, 150 to 185 bytes from its end in every own record of the captures. It
+/// matched the 73 e2 sent before it. 0 when there is no such tag, or more than one,
+/// or the figure reads above kMaxRankingPoints.
+[[nodiscard]] uint64_t read_ranking_points(std::span<const uint8_t> body) noexcept;
+
+/// The most a legion's name is believed to hold, in code points: the captures'
+/// longest held 12.
+inline constexpr size_t kMaxLegionChars = 24;
+
+/// Whether `utf8` is a legion's name: 1 to kMaxLegionChars code points of valid
+/// UTF-8, none of them a control character. Looser than a character's name: what a
+/// legion's may hold beyond letters and digits is not known.
+[[nodiscard]] bool is_legion_name(std::string_view utf8) noexcept;
 
 /// The effects running on a player, as their record (33 36, 45 36) lists them, each
 /// a BuffApplied on `target` marked `listed`: a count, then per entry the kind (0x10

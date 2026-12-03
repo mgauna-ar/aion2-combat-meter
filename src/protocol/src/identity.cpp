@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 
 namespace aion2::proto {
 
@@ -42,6 +43,29 @@ constexpr size_t kMaxNameBytes = kMaxNameChars * 3;
     }
 }
 
+/// How many bytes the UTF-8 sequence at `utf8[i]` takes; 0 when it is not one a
+/// decoder accepts.
+[[nodiscard]] size_t utf8_sequence(std::string_view utf8, size_t i) noexcept {
+    const auto c = static_cast<uint8_t>(utf8[i]);
+    size_t len = 0;
+    if (c < 0x80) {
+        return 1;
+    } else if ((c & 0xE0) == 0xC0 && c >= 0xC2) {
+        len = 2;
+    } else if ((c & 0xF0) == 0xE0) {
+        len = 3;
+    } else if ((c & 0xF8) == 0xF0 && c <= 0xF4) {
+        len = 4;
+    } else {
+        return 0;
+    }
+    if (i + len > utf8.size()) return 0;
+    for (size_t k = 1; k < len; ++k) {
+        if ((static_cast<uint8_t>(utf8[i + k]) & 0xC0) != 0x80) return 0;
+    }
+    return valid_lead_pair(c, static_cast<uint8_t>(utf8[i + 1])) ? len : 0;
+}
+
 } // namespace
 
 size_t character_name_chars(std::string_view utf8) noexcept {
@@ -50,26 +74,13 @@ size_t character_name_chars(std::string_view utf8) noexcept {
     bool has_letter = false;
     for (size_t i = 0; i < utf8.size();) {
         const auto c = static_cast<uint8_t>(utf8[i]);
-        size_t len = 0;
-        if (c < 0x80) {
-            if (is_ascii_letter(c)) has_letter = true;
-            else if (!is_ascii_digit(c)) return 0;
-            len = 1;
-        } else if ((c & 0xE0) == 0xC0 && c >= 0xC2) {
-            len = 2;
-        } else if ((c & 0xF0) == 0xE0) {
-            len = 3;
-        } else if ((c & 0xF8) == 0xF0 && c <= 0xF4) {
-            len = 4;
-        } else {
+        const size_t len = utf8_sequence(utf8, i);
+        if (len == 0) return 0;
+        if (len > 1 || is_ascii_letter(c)) {
+            has_letter = true;
+        } else if (!is_ascii_digit(c)) {
             return 0;
         }
-        if (i + len > utf8.size()) return 0;
-        for (size_t k = 1; k < len; ++k) {
-            if ((static_cast<uint8_t>(utf8[i + k]) & 0xC0) != 0x80) return 0;
-        }
-        if (len > 1 && !valid_lead_pair(c, static_cast<uint8_t>(utf8[i + 1]))) return 0;
-        if (len > 1) has_letter = true;
         i += len;
         if (++chars > kMaxNameChars) return 0;
     }
@@ -77,6 +88,20 @@ size_t character_name_chars(std::string_view utf8) noexcept {
 }
 
 bool is_character_name(std::string_view utf8) noexcept { return character_name_chars(utf8) != 0; }
+
+bool is_legion_name(std::string_view utf8) noexcept {
+    if (utf8.empty()) return false;
+    size_t chars = 0;
+    for (size_t i = 0; i < utf8.size();) {
+        const auto c = static_cast<uint8_t>(utf8[i]);
+        const size_t len = utf8_sequence(utf8, i);
+        // C1 controls are no valid sequence's (valid_lead_pair).
+        if (len == 0 || (len == 1 && (c < 0x20 || c == 0x7F))) return false;
+        i += len;
+        if (++chars > kMaxLegionChars) return false;
+    }
+    return true;
+}
 
 std::optional<Identity> read_identity_record(ByteReader& r, bool own) {
     Identity id;
@@ -123,20 +148,38 @@ constexpr size_t kPowerZeros = 5;
 /// be: of the six such records in the three captures, four had 01 and two 03.
 constexpr uint8_t kMaxInsertedByte = 3;
 
+/// The little-endian u32 at `at`; the caller has checked it is there.
+[[nodiscard]] uint32_t u32_at(std::span<const uint8_t> body, size_t at) noexcept {
+    return uint32_t{body[at]} | (uint32_t{body[at + 1]} << 8) | (uint32_t{body[at + 2]} << 16) |
+           (uint32_t{body[at + 3]} << 24);
+}
+
+/// The little-endian u64 at `at`; the caller has checked it is there.
+[[nodiscard]] uint64_t u64_at(std::span<const uint8_t> body, size_t at) noexcept {
+    return uint64_t{u32_at(body, at)} | (uint64_t{u32_at(body, at + sizeof(uint32_t))} << 32);
+}
+
 /// The combat power at `at`: a u32 no player's is above, then kPowerZeros 00 bytes.
 [[nodiscard]] uint32_t combat_power_at(std::span<const uint8_t> body, size_t at) noexcept {
     if (at + sizeof(uint32_t) + kPowerZeros > body.size()) return 0;
     const auto field = body.subspan(at, sizeof(uint32_t) + kPowerZeros);
     if (!std::all_of(field.begin() + sizeof(uint32_t), field.end(), [](uint8_t b) { return b == 0; })) return 0;
-    const uint32_t power = uint32_t{field[0]} | (uint32_t{field[1]} << 8) | (uint32_t{field[2]} << 16) |
-                           (uint32_t{field[3]} << 24);
+    const uint32_t power = u32_at(field, 0);
     return power <= kMaxCombatPower ? power : 0;
+}
+
+/// The Abyss rank at `at` (a u32): 1 to kMaxAbyssRank, or 0.
+[[nodiscard]] uint8_t abyss_rank_at(std::span<const uint8_t> body, size_t at) noexcept {
+    if (at + sizeof(uint32_t) > body.size()) return 0;
+    const uint32_t rank = u32_at(body, at);
+    return rank >= 1 && rank <= kMaxAbyssRank ? static_cast<uint8_t>(rank) : 0;
 }
 
 } // namespace
 
-uint32_t read_combat_power(std::span<const uint8_t> body) noexcept {
-    if (body.size() < kMinCombatPowerBody) return 0;
+RecordTail read_record_tail(std::span<const uint8_t> body) noexcept {
+    RecordTail out;
+    if (body.size() < kMinCombatPowerBody) return out;
     // The tag's u32, then a title and a rank (u32 each), then the figure. From the
     // tag, since the record's end varies: 11 of the capture's 77 had a byte more
     // after the zeros (00 or 01), and a small figure's own high bytes are zeros too.
@@ -154,18 +197,79 @@ uint32_t read_combat_power(std::span<const uint8_t> body) noexcept {
             // figure comes out 256 times itself plus the byte (4,756 read 1,217,537).
             // The bytes look alike then. A figure's low byte is anything, so one of 1
             // to 3 there is the byte far more often than a figure ending in it.
-            return body[after_tag + kTitleAndRank] <= kMaxInsertedByte ? inserted : plain;
+            out.combat_power = body[after_tag + kTitleAndRank] <= kMaxInsertedByte ? inserted : plain;
+        } else if (plain != 0) {
+            out.combat_power = plain;
+        } else if (inserted != 0) {
+            out.combat_power = inserted;
+        } else {
+            // A level-11 character's had neither title nor rank, and ended there.
+            if (after_tag + sizeof(uint32_t) + kPowerZeros == body.size()) {
+                out.combat_power = combat_power_at(body, after_tag);
+            }
+            return out;
         }
-        if (plain != 0) return plain;
-        if (inserted != 0) return inserted;
-        // A level-11 character's had neither title nor rank, and ended there.
-        if (after_tag + sizeof(uint32_t) + kPowerZeros == body.size()) return combat_power_at(body, after_tag);
-        return 0;
+        // The rank follows the title. In the captures' 470 records it ran 1 to 19,
+        // the season's 19 ranks, and the higher the rank the more combat power.
+        out.abyss_rank = abyss_rank_at(body, after_tag + sizeof(uint32_t));
+        return out;
     }
     // No tag (another patch's, perhaps): from the end, past a last byte that is not
-    // a zero.
+    // a zero. What came before the figure is not known then, so no rank.
     if (body.back() != 0) body = body.first(body.size() - 1);
-    return combat_power_at(body, body.size() - sizeof(uint32_t) - kPowerZeros);
+    out.combat_power = combat_power_at(body, body.size() - sizeof(uint32_t) - kPowerZeros);
+    return out;
+}
+
+uint32_t read_combat_power(std::span<const uint8_t> body) noexcept { return read_record_tail(body).combat_power; }
+
+namespace {
+
+/// The key of the last stat in another player's record (551, 27 02 on the wire),
+/// before the level and the item level. Its value was -3000 in all 470 records of
+/// the captures, which is not relied on.
+constexpr uint8_t kLastStatKey[] = {0x27, 0x02};
+/// The key, its i32 value, the level (u64) and the item level (u32).
+constexpr size_t kLevelsSpan = std::size(kLastStatKey) + sizeof(int32_t) + sizeof(uint64_t) + sizeof(uint32_t);
+/// How far from the record's end the key is looked for: it sat 383 to 412 bytes
+/// from it.
+constexpr size_t kLevelsWindow = 512;
+
+/// How far from the own record's end its tag is looked for: it sat 150 to 185 bytes
+/// from it.
+constexpr size_t kOwnTagWindow = 256;
+
+} // namespace
+
+Levels read_levels(std::span<const uint8_t> body) noexcept {
+    const auto window = body.size() > kLevelsWindow ? body.last(kLevelsWindow) : body;
+    Levels found;
+    bool seen = false;
+    for (size_t at = 0; at + kLevelsSpan <= window.size(); ++at) {
+        if (window[at] != kLastStatKey[0] || window[at + 1] != kLastStatKey[1]) continue;
+        const size_t level_at = at + std::size(kLastStatKey) + sizeof(int32_t);
+        const uint64_t level = u64_at(window, level_at);
+        const uint32_t item_level = u32_at(window, level_at + sizeof(uint64_t));
+        if (level < 1 || level > kMaxLevel || item_level > kMaxItemLevel) continue;
+        // In all 470 records it was found once: a second is not this layout.
+        if (seen) return {};
+        seen = true;
+        found.level = static_cast<uint8_t>(level);
+        found.item_level = item_level;
+    }
+    return found;
+}
+
+uint64_t read_ranking_points(std::span<const uint8_t> body) noexcept {
+    const auto window = body.size() > kOwnTagWindow ? body.last(kOwnTagWindow) : body;
+    const auto tag = std::search(window.begin(), window.end(), std::begin(kPowerTag), std::end(kPowerTag));
+    if (tag == window.end()) return 0;
+    // One in every own record of the captures, near the end and nowhere else.
+    if (std::search(tag + 1, window.end(), std::begin(kPowerTag), std::end(kPowerTag)) != window.end()) return 0;
+    const auto at = static_cast<size_t>(tag - window.begin()) + std::size(kPowerTag);
+    if (at + sizeof(uint64_t) > window.size()) return 0;
+    const uint64_t points = u64_at(window, at);
+    return points <= kMaxRankingPoints ? points : 0;
 }
 
 std::vector<Identity> scan_identities(std::span<const uint8_t> bytes, std::span<const uint16_t> known_servers) {

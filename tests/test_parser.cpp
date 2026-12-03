@@ -343,6 +343,147 @@ TEST_CASE(Parser, WarModeSaysWhoseAndWhichWay) {
     TEST_ASSERT_EQ(p.stats().failed, uint64_t{2});
 }
 
+TEST_CASE(Parser, AKillNoticeNamesTheVictimTheSkillAndTheKiller) {
+    PacketParser p;
+    // The pvp-map20 capture's own death: an Elementalist's Combustion, the killer
+    // named, with their legion.
+    const KillNotice pvp =
+        only<KillNotice>(parse_one(p, opcode::KillNotice, kill_notice_body(11191, 16042450, 14352, "Zikel", "Wardens")));
+    TEST_ASSERT_EQ(pvp.victim, EntityId{11191});
+    TEST_ASSERT_EQ(pvp.skill, 16042450u);
+    TEST_ASSERT_EQ(pvp.killer, EntityId{14352});
+    TEST_ASSERT_EQ(pvp.killer_name, std::string("Zikel"));
+    TEST_ASSERT_EQ(pvp.killer_legion, std::string("Wardens"));
+    TEST_ASSERT_EQ(pvp.killer_group, uint16_t{1406});
+    // A killer in no legion.
+    TEST_ASSERT(only<KillNotice>(parse_one(p, opcode::KillNotice, kill_notice_body(227, 13720008, 228, "Zikel")))
+                    .killer_legion.empty());
+    // A monster's kill in the Ludra capture: no name, its code in the tail.
+    const KillNotice npc =
+        only<KillNotice>(parse_one(p, opcode::KillNotice, kill_notice_body(227, 1801010, 3001, {}, {}, 2'301'007)));
+    TEST_ASSERT_EQ(npc.killer, EntityId{3001});
+    TEST_ASSERT(npc.killer_name.empty());
+    TEST_ASSERT_EQ(npc.killer_group, uint16_t{0});
+    // Inside an instance the arena named no one: killer 0.
+    const KillNotice arena = only<KillNotice>(parse_one(p, opcode::KillNotice, kill_notice_body(227, 12440250, 0)));
+    TEST_ASSERT_EQ(arena.victim, EntityId{227});
+    TEST_ASSERT_EQ(arena.killer, EntityId{0});
+    // Ids are folded as everywhere else.
+    TEST_ASSERT_EQ(only<KillNotice>(parse_one(p, opcode::KillNotice, kill_notice_body(2'000'123, 1801010, 0))).victim,
+                   normalize_entity_id(2'000'123));
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+}
+
+TEST_CASE(Parser, AKillNoticeOfAnotherShapeFails) {
+    PacketParser p;
+    // A name that is no character's.
+    TEST_ASSERT(parse_one(p, opcode::KillNotice, kill_notice_body(227, 1, 228, "two words")).empty());
+    // A legion with no name to go with it.
+    TEST_ASSERT(parse_one(p, opcode::KillNotice, kill_notice_body(227, 1, 228, {}, "Wardens")).empty());
+    // A legion that is no name.
+    TEST_ASSERT(parse_one(p, opcode::KillNotice, kill_notice_body(227, 1, 228, "Zikel", std::string("a\x01b"))).empty());
+    // Cut off in the name, and no victim.
+    Bytes cut = kill_notice_body(227, 1, 228, "Zikel");
+    cut.resize(12);
+    TEST_ASSERT(parse_one(p, opcode::KillNotice, cut).empty());
+    TEST_ASSERT(parse_one(p, opcode::KillNotice, kill_notice_body(0, 1, 228, "Zikel")).empty());
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{5});
+    // A legion's name may hold more than a character's.
+    TEST_ASSERT(is_legion_name("Wardens of Ariel"));
+    TEST_ASSERT(is_legion_name("Légion77"));
+    TEST_ASSERT_FALSE(is_legion_name(""));
+    TEST_ASSERT_FALSE(is_legion_name(std::string(kMaxLegionChars + 1, 'a')));
+    TEST_ASSERT_FALSE(is_legion_name(std::string("bad\xFF", 4)));
+}
+
+TEST_CASE(Parser, RankingAndAbyssPointsAreTheLocalPlayersTotals) {
+    PacketParser p;
+    // The pvp-map20 capture's death: 1,298,963 less 1,000.
+    TEST_ASSERT_EQ(only<RankingPoints>(parse_one(p, opcode::RankingPoints, ranking_points_body(1'297'963))).total,
+                   uint64_t{1'297'963});
+    const AbyssPoints ap = only<AbyssPoints>(parse_one(p, opcode::AbyssPoints, abyss_points_body(412'158, 3'500'000)));
+    TEST_ASSERT_EQ(ap.total, uint64_t{412'158});
+    TEST_ASSERT_EQ(ap.cap, uint64_t{3'500'000});
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+    // Any other shape is a failure to look at.
+    Bytes lead = ranking_points_body(5);
+    lead[0] = 0x01;
+    TEST_ASSERT(parse_one(p, opcode::RankingPoints, lead).empty());
+    Bytes longer = ranking_points_body(5);
+    longer.push_back(0x00);
+    TEST_ASSERT(parse_one(p, opcode::RankingPoints, longer).empty());
+    TEST_ASSERT(parse_one(p, opcode::RankingPoints, ranking_points_body(kMaxRankingPoints + 1)).empty());
+    Bytes short_ap = abyss_points_body(1, 2);
+    short_ap.pop_back();
+    TEST_ASSERT(parse_one(p, opcode::AbyssPoints, short_ap).empty());
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{4});
+}
+
+TEST_CASE(Parser, AnotherPlayersRecordCarriesTheirRankLevelAndItemLevel) {
+    PacketParser p;
+    const auto read = [&](PlayerTrailer trailer, const PlayerSheet& sheet) {
+        return only<Identity>(parse_one(p, opcode::OtherPlayer,
+                                        player_body(227, "Nezekan", kServer, 134'667, trailer, kTownX, kTownY, kTownZ, 1,
+                                                    false, {}, 0, sheet)));
+    };
+    // The arena capture's opponent: item level 2,700, their character page's.
+    const Identity opponent = read(PlayerTrailer::Plain, {.rank = 6, .level = 45, .item_level = 2'700});
+    TEST_ASSERT_EQ(opponent.abyss_rank, uint8_t{6});
+    TEST_ASSERT_EQ(opponent.level, uint8_t{45});
+    TEST_ASSERT_EQ(opponent.item_level, 2'700u);
+    TEST_ASSERT_EQ(opponent.combat_power, 134'667u);
+    // The rank reads in every shape of the end that has a title.
+    for (const PlayerTrailer t : {PlayerTrailer::ExtraOne, PlayerTrailer::ExtraZero, PlayerTrailer::Inserted}) {
+        TEST_ASSERT_EQ(read(t, {.rank = 19}).abyss_rank, uint8_t{19});
+    }
+    TEST_ASSERT_EQ(read(PlayerTrailer::Plain, {.rank = 1}).abyss_rank, uint8_t{1});
+    // None with no title, from the end, or out of the season's 19.
+    TEST_ASSERT_EQ(read(PlayerTrailer::Untitled, {}).abyss_rank, uint8_t{0});
+    TEST_ASSERT_EQ(read(PlayerTrailer::NoTag, {}).abyss_rank, uint8_t{0});
+    TEST_ASSERT_EQ(read(PlayerTrailer::Plain, {.rank = 0}).abyss_rank, uint8_t{0});
+    TEST_ASSERT_EQ(read(PlayerTrailer::Plain, {.rank = kMaxAbyssRank + 1}).abyss_rank, uint8_t{0});
+    // A level-10 character's, in the October capture.
+    const Identity novice = read(PlayerTrailer::Untitled, {.level = 10, .item_level = 12});
+    TEST_ASSERT_EQ(novice.level, uint8_t{10});
+    TEST_ASSERT_EQ(novice.item_level, 12u);
+    // No list, a level out of bounds, or the list twice: none.
+    const Identity bare = read(PlayerTrailer::Plain, {.level = 0});
+    TEST_ASSERT_EQ(bare.level, uint8_t{0});
+    TEST_ASSERT_EQ(bare.item_level, 0u);
+    TEST_ASSERT_EQ(read(PlayerTrailer::Plain, {.level = kMaxLevel + 1}).level, uint8_t{0});
+    TEST_ASSERT_EQ(read(PlayerTrailer::Plain, {.item_level = kMaxItemLevel + 1}).item_level, 0u);
+    TEST_ASSERT_EQ(read(PlayerTrailer::Plain, {.stats_twice = true}).item_level, 0u);
+    // The local player's own record carries neither, and the tests' short bodies none.
+    TEST_ASSERT_EQ(only<Identity>(parse_one(p, opcode::OtherPlayer, identity_body(502, "Israphel", kServer, 3))).level,
+                   uint8_t{0});
+    TEST_ASSERT_EQ(read_levels({}).level, uint8_t{0});
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+}
+
+TEST_CASE(Parser, TheLocalPlayersOwnRecordCarriesTheirRankingPoints) {
+    PacketParser p;
+    const auto own = [&](uint64_t points) {
+        return only<Identity>(parse_one(p, opcode::OwnCharacter,
+                                        own_player_body(501, "Ariel", kServer, kTownX, kTownY, kTownZ, 1, false, {}, 0,
+                                                        points)));
+    };
+    // The pvp-map20 capture's, at login, and October's, the figure the Abyss starts at.
+    TEST_ASSERT_EQ(own(1'298'955).ranking_points, uint64_t{1'298'955});
+    TEST_ASSERT_EQ(own(1'500).ranking_points, uint64_t{1'500});
+    TEST_ASSERT_EQ(own(0).ranking_points, uint64_t{0});
+    TEST_ASSERT_EQ(own(kMaxRankingPoints + 1).ranking_points, uint64_t{0});
+    // Two tags: not the layout seen.
+    Bytes twice = own_player_body(501, "Ariel", kServer, kTownX, kTownY, kTownZ, 1, false, {}, 0, 1'500);
+    put_le32(twice, 0x1FCBF421);
+    put_le64(twice, 1'500);
+    TEST_ASSERT_EQ(only<Identity>(parse_one(p, opcode::OwnCharacter, twice)).ranking_points, uint64_t{0});
+    // Another player's record has none: its tag ends it with their combat power.
+    TEST_ASSERT_EQ(only<Identity>(parse_one(p, opcode::OtherPlayer, player_body(227, "Nezekan", kServer, 134'667)))
+                       .ranking_points,
+                   uint64_t{0});
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+}
+
 TEST_CASE(Parser, ARecordThatDoesNotEndThatWayCarriesNoCombatPower) {
     PacketParser p;
     // Too short to be the whole record: the tests' older identity bodies.

@@ -83,6 +83,20 @@ struct Identity {
     /// from the end of another player's record (read_combat_power); 0 for none. The
     /// local player's own record does not end with it.
     uint32_t combat_power{0};
+    /// Their Abyss rank, from 1 (Supreme Commander) to 19 (Trainee): the u32 after
+    /// the title at the end of another player's record (read_record_tail), which
+    /// game::abyss_rank_name names. 0 for none: the local player's own record, a
+    /// record whose end has no title, and one outside 1 to kMaxAbyssRank.
+    uint8_t abyss_rank{0};
+    /// Their level and item level (the gear score their character page shows), from
+    /// another player's record (read_level); 0 for none, the local player's own
+    /// record among them.
+    uint8_t level{0};
+    uint32_t item_level{0};
+    /// The local player's ranking points, the Abyss's ranked figure, from their own
+    /// record (read_ranking_points); 0 for none, and in another player's record. The
+    /// 73 e2 after each change says the same (RankingPoints).
+    uint64_t ranking_points{0};
     /// Where they stood as the record was sent: coming into view, or, for the local
     /// player, entering the map. False for a record too short to hold it, and for a
     /// scanned one.
@@ -335,9 +349,45 @@ struct WarMode {
     bool on{false};
 };
 
+/// 04 8d: someone died, and who dealt the killing blow. Sent for players and
+/// monsters alike, whoever in view died (AGENTS.md, Kill notice). For the local
+/// player in the Abyss it is the only word of their death: their HP 0 never came
+/// there.
+struct KillNotice {
+    EntityId victim{0};
+    /// The killing blow's skill, as cast (specialties in its variant digits).
+    uint32_t skill{0};
+    /// Who dealt it: a player, named below; an NPC, with no name (its code is in the
+    /// tail, not read); or 0 inside an instance, where the arena and the dungeons
+    /// named no one.
+    EntityId killer{0};
+    /// The killer's name and legion, when the killer is a player; the legion empty
+    /// for one in none.
+    std::string killer_name;
+    std::string killer_legion;
+    /// A u16 between the killer and the name, of unknown meaning: 1406 or 1401 for
+    /// every killer of faction 1 in the captures, 2402 for faction 2's, 0 with no
+    /// player killer. The local player's own record has such a u16 after their name.
+    uint16_t killer_group{0};
+};
+
+/// 73 e2: the local player's ranking points, the Abyss's ranked figure that a death
+/// costs and a kill earns, sent as they change: a 00, then the new total. Their own
+/// record (33 36) carries the same figure (Identity::ranking_points).
+struct RankingPoints {
+    uint64_t total{0};
+};
+
+/// ab ff: the local player's Abyss Points and the season's cap on them, sent on
+/// each map and as they change. A death costs none.
+struct AbyssPoints {
+    uint64_t total{0};
+    uint64_t cap{0};
+};
+
 using Event = std::variant<Heartbeat, Identity, Position, Spawn, Death, LeftView, MapLoad, Damage, Tick, PartyRoster, RemainingHp,
                            BuffApplied, BuffRemoved, SkillUsed, CooldownSet, SkillCast, ChainOffered, ChainWithdrawn,
-                           Pong, WarMode>;
+                           Pong, WarMode, KillNotice, RankingPoints, AbyssPoints>;
 
 struct ParsedEvent {
     Micros ts{0};
