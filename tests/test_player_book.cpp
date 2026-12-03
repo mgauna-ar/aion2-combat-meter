@@ -46,6 +46,14 @@ proto::SkillCast press(proto::EntityId caster, proto::EntityId target) {
     return c;
 }
 
+proto::Damage hit(proto::EntityId actor, proto::EntityId target) {
+    proto::Damage d;
+    d.actor = actor;
+    d.target = target;
+    d.skill = kTemplarSkill;
+    return d;
+}
+
 /// The local player (faction 1) on `map`, over connection 2.
 PlayerBook on_map(uint32_t map) {
     PlayerBook book;
@@ -64,7 +72,7 @@ TEST_CASE(PlayerBook, ACharacterBackUnderANewIdKeepsWhatWasKnown) {
     first.level = 45;
     first.item_level = 2'700;
     TEST_ASSERT(book.on_identity(first, 2, at(2)).replaced);
-    book.on_damage(proto::Damage{.target = kMe, .actor = 227, .skill = kTemplarSkill}, 2);
+    book.on_damage(hit(227, kMe), 2);
     TEST_ASSERT(book.on_left_view(proto::LeftView{227, 1}, 2).removed == 227u);
     TEST_ASSERT_FALSE(book.contains(227));
 

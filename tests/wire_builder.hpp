@@ -298,7 +298,8 @@ struct PlayerSheet {
 inline Bytes stat_list(uint64_t level, uint32_t item_level) {
     Bytes b;
     b.push_back(5);
-    for (const uint16_t key : {205, 206, 208, 214}) {
+    constexpr uint16_t kKeys[] = {205, 206, 208, 214};
+    for (const uint16_t key : kKeys) {
         put_le16(b, key);
         put_le32(b, 100);
     }
