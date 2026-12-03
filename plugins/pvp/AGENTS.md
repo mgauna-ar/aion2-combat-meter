@@ -153,4 +153,4 @@ player's name and legion). Read so:
 | The PvP capture (map 20) | a death to an Elementalist (Combustion, −1,000 RP); an assist on the same player 2.1 s later (+5,289 RP, +2,998 AP) |
 | The same-faction Abyss capture | a death to an Assassin (Exploit Weakness, −110 RP) |
 | The arena capture | three kills of the opponent, no points |
-| The other five | none |
+| The other four (the dungeon, Ludra, the War Mode switch, the open world) | none |
