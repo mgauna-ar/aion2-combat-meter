@@ -2,29 +2,19 @@
 
 #include "common/micros.hpp"
 #include "game/classes.hpp"
+#include "game/player_book.hpp"
 #include "protocol/events.hpp"
 
 #include <cstdint>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace aion2::combat_power {
 
 using EntityId = proto::EntityId;
 
-/// Why a player is an enemy (PowerTracker, An enemy), in the order it is asked.
-enum class EnemyBy : uint8_t {
-    None,
-    /// A skill was pressed between them and the local player or their party on
-    /// this map, either way.
-    Fight,
-    /// Their Abyss side is not the local player's (proto::Identity::side).
-    Side,
-    /// Their faction is not the local player's, outside a dungeon.
-    Faction,
-};
+/// Why a player is an enemy, in the order it is asked: game::PlayerBook's rules.
+using EnemyBy = game::EnemyBy;
 
 /// One player and their combat power.
 struct PowerRow {
@@ -120,38 +110,25 @@ struct PowerSnapshot {
 /**
  * @brief Other players' combat power, as the game sends it when they come into view.
  *
- * The plugin's own record of who is on the map: plugins never read each other.
+ * Who is on the map, who is the local player and who of them is an enemy are a
+ * game::PlayerBook's, which the plugin keeps its own of: plugins never read each
+ * other. What it adds:
  *
- * - **A player** is an identity read from 45 36, with a name. Its combat power is
- *   the record's (proto::read_combat_power), kept as sent: nothing is looked up
- *   anywhere, and nothing is worked out from gear.
- * - **The local player** is the id of the last own identity (33 36) or own values
- *   (00 8D), as the other plugins take it. Their own combat power is not known:
- *   their record does not end with it.
+ * - **The combat power** is the record's (proto::read_record_tail), kept as sent:
+ *   nothing is looked up anywhere, and nothing is worked out from gear. The local
+ *   player's own is not known: their record does not end with it.
  * - **The target** is the last other player a skill the local player pressed named
  *   (02 38, mode 2), or one they hit (04 38), for kTargetMemory. A skill pressed on
  *   anything else, a monster, lets go of it. A press on another player marks them
- *   as fought (below), so a target is an enemy but for a party member.
- * - **An enemy**, asked in this order:
- *   - a member of the local player's party (02 97) never is;
- *   - one who fought the local player or their party on this map is: a skill
- *     pressed (02 38, mode 2) by either on the other. In every capture a press
- *     from one player that named another was an attack (heals come back aimed at
- *     their caster), the arena's opponent of the local player's own faction
- *     included. Remembered by character until another map, so leaving view and
- *     coming back keeps it;
- *   - where both Abyss sides are known (Identity::side, sent with the record, so
- *     before they do anything), one on the other side is, whatever their faction:
- *     the Abyss can pair a faction against itself;
- *   - else one of the other faction (Identity::faction) is, but in a dungeon
- *     (game::is_party_instance), whose parties mix both.
+ *   as fought (game::PlayerBook, An enemy), so a target is an enemy but for a party
+ *   member. It goes with them when they leave the book, and follows a returning
+ *   character to their new id.
  * - **An enemy leads the lists while within kEnemyRange,** or at no known
  *   distance, and alive. The range stays although players now leave the list: the
  *   local player's position can be stale, and an enemy at the edge of view is no
  *   one about to engage. They stay marked either way.
- * - **Who is in view:** a player leaves the list with their 47 36 (they walked out
- *   of range, or died and were taken away), and comes back with their next 45 36.
- *   Dead (their HP, 00 8D, at 0) they stay listed until then, but lead nothing.
+ * - **Who is in view:** the book's players. Dead (their HP, 00 8D, at 0) they stay
+ *   listed until they leave view, but lead nothing.
  * - **Distance** is between a player's last position and the local player's, in
  *   metres (the game's units are centimetres). Other players' positions come all
  *   the time: their record as they come into view, every step they take. The local
@@ -161,19 +138,15 @@ struct PowerSnapshot {
  *   is exact while they fight, and where they last acted while they only walk.
  * - **A stale position measures nothing.** Older than kPositionStaleAfter, or than
  *   kFastPositionStaleAfter once their last two positions put them above
- *   kFastSpeed (flying), it gives no distances and no range.
- * - **Ids belong to a map.** A newer connection (entering or leaving a dungeon or an
- *   arena opens one) forgets everyone; so does another map over the same connection,
- *   but for those named in the kEarlyArrival before it, since a map's players can
- *   come ahead of its 21 36. The same map over the same connection is a reload, and
- *   keeps them.
+ *   kFastSpeed (flying), it gives no distances and no range. Another map drops it
+ *   unless it was said in the book's kEarlyArrival before the load.
  */
 class PowerTracker {
 public:
     /// How long the last skill used on a player keeps them the target.
     static constexpr Micros kTargetMemory = 30 * kMicrosPerSecond;
     /// How long before a map's 21 36 its players may be named.
-    static constexpr Micros kEarlyArrival = 2 * kMicrosPerSecond;
+    static constexpr Micros kEarlyArrival = game::PlayerBook::kEarlyArrival;
     /// Most players a list of a snapshot's holds (PowerSnapshot::list): of a crowd,
     /// the first in its order.
     static constexpr size_t kMaxListed = 12;
@@ -181,7 +154,7 @@ public:
     /// far as the farthest a player's record first came in the fourth capture.
     static constexpr float kEnemyRange = 200.0f;
     /// Most players remembered; a misread flood stops here.
-    static constexpr size_t kMaxPlayers = 2048;
+    static constexpr size_t kMaxPlayers = game::PlayerBook::kMaxPlayers;
     /// How old the local player's position may be and still be measured from: on
     /// foot (under 8 m/s between their positions in the captures) it is a few dozen
     /// metres out by then.
@@ -221,8 +194,8 @@ public:
     /// Forgets everything: the plugin was switched off.
     void clear();
 
-    [[nodiscard]] EntityId local() const noexcept { return m_local; }
-    [[nodiscard]] size_t players() const noexcept { return m_players.size(); }
+    [[nodiscard]] EntityId local() const noexcept { return m_book.local(); }
+    [[nodiscard]] size_t players() const noexcept { return m_book.size(); }
     [[nodiscard]] PowerSnapshot snapshot(Micros now) const;
     /// Every listed player who is an enemy, with why (`enemy_by`): uncut, unordered,
     /// and with no distance, for aion2meter-replay --enemies. The snapshot's lists
@@ -230,68 +203,23 @@ public:
     [[nodiscard]] std::vector<PowerRow> all_enemies() const;
 
 private:
-    struct Player {
-        PowerRow row;
-        /// Capture time of the identity that named them last.
-        Micros seen{0};
-        bool has_position{false};
-        proto::Point at;
-        /// Identity::faction; 0 for unknown.
-        uint8_t faction{0};
-        /// Identity::side, as their last record gave it: 0 off the Abyss.
-        uint8_t side{0};
-        /// Whether m_fought holds their character.
-        bool fought{false};
-    };
-
-    /// A newer connection forgets the map before; false for an event from an older
-    /// one, which is ignored.
-    [[nodiscard]] bool follow(uint32_t connection);
-    void learn_class(EntityId id, uint32_t skill);
+    /// Keeps the target and the local player's position in step with what the book
+    /// did: who left it, who came back under a new id, a new map.
+    void follow_book(const game::BookChange& change, EntityId named, Micros ts);
     void aim(EntityId target, Micros ts);
-    /// The local player, or a listed member of their party.
-    [[nodiscard]] bool ours(EntityId id) const;
-    /// A skill pressed from `caster` on `target`: one of them ours, the other a
-    /// listed player who is not, and that one has fought.
-    void note_fight(EntityId caster, EntityId target);
-    void mark_fought(EntityId id);
-    /// Forgets who fought: another map.
-    void forget_fights();
-    [[nodiscard]] EnemyBy enemy_by(const Player& player) const;
-    [[nodiscard]] bool hostile(const Player& player) const { return enemy_by(player) != EnemyBy::None; }
+    /// A row of the player, with no distance and nothing the book says of them.
+    [[nodiscard]] static PowerRow row_of(const game::MapPlayer& player);
     /// A hostile player near enough to lead the lists; at any distance while the
     /// local player's position cannot be measured from (`measurable` false).
-    [[nodiscard]] bool threat(const Player& player, bool measurable) const;
+    [[nodiscard]] bool threat(const game::MapPlayer& player, bool measurable) const;
     /// Whether the local player's position is too old to measure from at `now`.
     [[nodiscard]] bool local_stale(Micros now) const noexcept;
-    /// `id` stands at `at`: the local player, a listed player, or no one kept.
-    void place(EntityId id, const proto::Point& at, Micros ts);
-    /// Whether `connection` is the one being followed: ids from any other are
-    /// someone else's.
-    [[nodiscard]] bool current(uint32_t connection) const noexcept {
-        return m_has_connection && connection == m_connection;
-    }
+    /// The local player stands at `at`.
+    void place_local(const proto::Point& at, Micros ts);
 
-    std::unordered_map<EntityId, Player> m_players;
-    EntityId m_local{0};
+    game::PlayerBook m_book;
     EntityId m_target{0};
     Micros m_target_at{0};
-    bool m_has_connection{false};
-    uint32_t m_connection{0};
-    uint32_t m_map_id{0};
-    /// The names of the local player's party, as the last roster gave them.
-    std::unordered_set<std::string> m_party;
-    /// The local player's faction, from their own record. It is the character's, so
-    /// it outlasts the map; 0 until a record of theirs is seen.
-    uint8_t m_local_faction{0};
-    /// Their Abyss side, from their last own record, and when that came: the map's,
-    /// so it goes with the map (0 off the Abyss, and until their record comes).
-    uint8_t m_local_side{0};
-    Micros m_local_record_ts{0};
-    /// The characters (name@server) who fought the local player or their party on
-    /// this map, so one who leaves view and comes back is still marked. At most
-    /// kMaxPlayers.
-    std::unordered_set<std::string> m_fought;
     /// The local player's position on this map, and when it was last said.
     bool m_has_local_position{false};
     proto::Point m_local_at;
