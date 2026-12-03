@@ -43,7 +43,11 @@ void Pipeline::on_frame(const proto::Frame& frame) {
         if (m_plugins.auras) m_auras.on_event(e);
         if (m_plugins.ping) m_ping.on_event(e);
         if (m_plugins.combat_power) m_power.on_event(e);
-        if (m_plugins.pvp) m_pvp.on_event(e);
+        if (m_plugins.pvp) {
+            m_pvp.on_event(e);
+        } else {
+            keep_for_pvp(e);
+        }
     }
 }
 
@@ -59,15 +63,36 @@ void Pipeline::note_where(const proto::ParsedEvent& e) {
     }
 }
 
-void Pipeline::keep_for_meter(const proto::ParsedEvent& e) {
+namespace {
+
+/// Whether `e` says where the local player is: a map load, the party's roster, or
+/// their own record.
+[[nodiscard]] bool says_where(const proto::ParsedEvent& e) {
     const auto* id = std::get_if<proto::Identity>(&e.event);
-    const bool where = std::holds_alternative<proto::MapLoad>(e.event) ||
-                       std::holds_alternative<proto::PartyRoster>(e.event) ||
-                       (id != nullptr && id->own && !id->scanned);
-    if (!where) return;
-    // Only the last of each kind: one says all an earlier one did.
-    std::erase_if(m_kept_for_meter, [&](const proto::ParsedEvent& kept) { return kept.event.index() == e.event.index(); });
-    m_kept_for_meter.push_back(e);
+    return std::holds_alternative<proto::MapLoad>(e.event) || std::holds_alternative<proto::PartyRoster>(e.event) ||
+           (id != nullptr && id->own && !id->scanned);
+}
+
+/// Keeps `e` in `kept`, the last of each kind only: one says all an earlier one did.
+void keep_last(std::vector<proto::ParsedEvent>& kept, const proto::ParsedEvent& e) {
+    std::erase_if(kept, [&](const proto::ParsedEvent& k) { return k.event.index() == e.event.index(); });
+    kept.push_back(e);
+}
+
+} // namespace
+
+void Pipeline::keep_for_meter(const proto::ParsedEvent& e) {
+    if (says_where(e)) keep_last(m_kept_for_meter, e);
+}
+
+void Pipeline::keep_for_pvp(const proto::ParsedEvent& e) {
+    // The totals come only as the local player enters a map (their own record) and
+    // after each change: without the last of them, the first change it saw would
+    // have nothing to go from.
+    if (says_where(e) || std::holds_alternative<proto::RankingPoints>(e.event) ||
+        std::holds_alternative<proto::AbyssPoints>(e.event)) {
+        keep_last(m_kept_for_pvp, e);
+    }
 }
 
 void Pipeline::tick(Micros now) {
@@ -102,7 +127,15 @@ void Pipeline::set_plugins(const aion2::plugins::PluginSwitches& on, Micros now)
     if (m_plugins.auras && !on.auras) m_auras.clear();
     if (m_plugins.ping && !on.ping) m_ping.clear();
     if (m_plugins.combat_power && !on.combat_power) m_power.clear();
-    if (m_plugins.pvp && !on.pvp) m_pvp.clear();
+    if (m_plugins.pvp && !on.pvp) {
+        m_pvp.clear();
+    } else if (!m_plugins.pvp && on.pvp) {
+        // On mid-map: where it is, who the local player is, and their totals, as they
+        // last came. Its session starts now, not with the oldest of them.
+        const std::vector<proto::ParsedEvent> kept = std::exchange(m_kept_for_pvp, {});
+        for (const proto::ParsedEvent& e : kept) m_pvp.on_event(e);
+        if (!kept.empty()) m_pvp.reset(now);
+    }
     m_plugins = on;
 }
 

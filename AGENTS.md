@@ -698,6 +698,10 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     - **In the same instant as the kill notice,** after it: the two deaths and the
       assist of the captures, and the monsters' kills (one the local player's, one
       another's).
+    - **Nothing else carries the live figure.** In the captures it came in 33 36 and
+      73 e2 alone: a meter started on a map learns it from its first change, or the
+      next map (plugins/pvp/AGENTS.md, Points). `57 8d` (Seen, not read) carries one
+      that can lag.
   - **Abyss Points `ab ff`** (`AbyssPoints`): the local player's Abyss Points (u64),
     then the season's cap on them (u64), as they enter each map and after each
     change. The cap was 3,500,000 on Nov 11 and 13, 4,500,000 on Nov 27. A death cost
@@ -867,7 +871,11 @@ capture, where all 17,182 records parse):
   MP u32 twice; 21,750 / 23,170), `1c 92` their position and legion name; `4a 36` the
   local player's stats (id, count u8, then stat u16 and value u32 pairs); `2a 37`
   and `1d 37` movement of some other shape (`1d 37` is the most frequent packet
-  after the heartbeat, 8 to 12 bytes: steps as small differences, perhaps).
+  after the heartbeat, 8 to 12 bytes: steps as small differences, perhaps). `57 8d`
+  (66 to 130 bytes) comes 0.1 s to 1.6 s after the local player's own record. Its
+  130-byte form carries a u64, 40 or 41 bytes in, that equalled their ranking points
+  in three captures and sat 7,448 under them in the PvP capture (the ranking
+  board's, updated hourly, perhaps): not read for the figure.
 
 **Positions** (the Combat Power plugin's distances; all 12,300 movement records of
 the three captures read as a point on their map):
@@ -1117,6 +1125,12 @@ capture, one tray and one updater, around them.
     on. It kept the map it was switched off on: back on in the open world after a
     dungeon, its fights were filed under the dungeon and strangers counted as party.
     The rest it learns as a meter started mid-visit does.
+  - **The PvP plugin switched on is handed where it is, and the totals.** The
+    pipeline keeps the same three for it, and the last `73 e2` and `ab ff`
+    (`keep_for_pvp`), hands them over as it is switched on, and starts its session
+    then. The game sends the local player's totals only as they enter a map and
+    after a change: switched on mid-map without them, the plugin took the first
+    change for the first total, and that kill or death showed no points.
 - **A plugin's page** opens with its header and switch, then its own settings, then its
   overlay's, as ffxiv-hub orders them. Overlays it draws are separate windows of the
   app (`win32/overlay_window`), each shown by its plugin's switch and its own hide

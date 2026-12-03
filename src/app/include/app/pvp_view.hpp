@@ -30,6 +30,11 @@ inline constexpr float kPvpEmblemPx = 26.0f;
 /// "+5,289", "-1,000", "0": points as the change they are.
 [[nodiscard]] std::string format_points(int64_t points);
 
+/// What a record shows for points it earned or cost by as much as is not known: a
+/// change that came before the meter knew the total, started mid-map
+/// (PvpRecord::ranking_points_unknown).
+inline constexpr const char* kUnknownPoints = "?";
+
 /// "3.00": kills over deaths, a session with none taken as one, so a clean run
 /// reads as its kills.
 [[nodiscard]] std::string format_kd(uint32_t kills, uint32_t deaths);
@@ -50,7 +55,7 @@ struct PvpLayout {
     /// The header's points: show_points.
     bool points{false};
     /// Each row has a column for what it earned or cost: show_points, and a row
-    /// drawn carries some. The arena paid none.
+    /// drawn carries some, or a change of a size not known. The arena paid none.
     bool points_column{false};
     /// The line of damage dealt and taken: show_damage.
     bool damage{false};

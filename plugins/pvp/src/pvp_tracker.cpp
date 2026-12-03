@@ -244,14 +244,14 @@ void PvpTracker::add(PvpRecord record) {
 
 namespace {
 
-/// The oldest record of the kPointsWindow before `ts` that has no points of the
-/// kind `has` says yet; nullptr for none. `feed` is newest first.
+/// The oldest record of the kPointsWindow before `ts` that no change of the kind
+/// `has` and `unknown` say came with yet; nullptr for none. `feed` is newest first.
 template <typename Flag>
-PvpRecord* unpaired(std::deque<PvpRecord>& feed, Micros ts, Flag has) {
+PvpRecord* unpaired(std::deque<PvpRecord>& feed, Micros ts, Flag has, Flag unknown) {
     PvpRecord* oldest = nullptr;
     for (PvpRecord& r : feed) {
         if (!within(r.ts, ts, PvpTracker::kPointsWindow)) break;
-        if (!(r.*has)) oldest = &r;
+        if (!(r.*has) && !(r.*unknown)) oldest = &r;
     }
     return oldest;
 }
@@ -259,26 +259,30 @@ PvpRecord* unpaired(std::deque<PvpRecord>& feed, Micros ts, Flag has) {
 } // namespace
 
 void PvpTracker::on_ranking_points(uint64_t total, Micros ts) {
-    if (m_has_rp && total != m_rp) {
+    PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_ranking_points, &PvpRecord::ranking_points_unknown);
+    if (!m_has_rp) {
+        // Started mid-map: the record changed a total never seen, by as much as is not
+        // known.
+        if (r != nullptr) r->ranking_points_unknown = true;
+    } else if (total != m_rp && r != nullptr) {
         const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(m_rp);
-        if (PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_ranking_points)) {
-            r->has_ranking_points = true;
-            r->ranking_points = change;
-            m_rp_gained += change;
-        }
+        r->has_ranking_points = true;
+        r->ranking_points = change;
+        m_rp_gained += change;
     }
     m_rp = total;
     m_has_rp = true;
 }
 
 void PvpTracker::on_abyss_points(uint64_t total, uint64_t cap, Micros ts) {
-    if (m_has_ap && total != m_ap) {
+    PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_abyss_points, &PvpRecord::abyss_points_unknown);
+    if (!m_has_ap) {
+        if (r != nullptr) r->abyss_points_unknown = true;
+    } else if (total != m_ap && r != nullptr) {
         const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(m_ap);
-        if (PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_abyss_points)) {
-            r->has_abyss_points = true;
-            r->abyss_points = change;
-            m_ap_gained += change;
-        }
+        r->has_abyss_points = true;
+        r->abyss_points = change;
+        m_ap_gained += change;
     }
     m_ap = total;
     m_ap_cap = cap;

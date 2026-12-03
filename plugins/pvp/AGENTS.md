@@ -19,7 +19,9 @@ The app draws it: the PvP overlay (`src/app/src/pvp_view.cpp`) and the PvP page
 
 **What it may use:** the protocol and game layers. Never another plugin: it marks
 enemies as the Combat Power plugin does because each keeps a `game::PlayerBook`, not
-because one asks the other. Switched off, the pipeline feeds it nothing and clears it.
+because one asks the other. Switched off, the pipeline feeds it nothing and clears it;
+switched on, it hands it where the local player is and their totals, as they last
+came (Points).
 
 ---
 
@@ -100,7 +102,18 @@ player's name and legion). Read so:
   change; `ab ff` their Abyss Points and the season's cap, after each change and with
   each map load. Their own record (`33 36`, `Identity::ranking_points`) gives the
   ranking points as they enter a map.
-- **The first total is a base:** a change needs a second.
+- **The first total is a base:** a change needs a second. A record that first total
+  came with (in the `kPointsWindow` after it) changed a total never seen, by as much
+  as is not known: `ranking_points_unknown` or `abyss_points_unknown`, which the
+  view shows as "?" (`kUnknownPoints`). It takes no later change.
+  - **Only a meter started on a map meets one.** The game sends the totals only as
+    the local player enters a map (`33 36`, `ab ff`) and after each change; nothing
+    else in the captures carries them (the repository's Protocol, Ranking points).
+  - **Switched on mid-map, the plugin is handed them.** While it is off the
+    pipeline keeps the last map load, own `33 36`, party roster, `73 e2` and `ab ff`
+    (`Pipeline::keep_for_pvp`), and hands them over as it is switched on, its
+    session starting then (`reset(now)`). Without them, the first kill or death
+    after the switch showed no points.
 - **A change goes to a record:** the oldest of the `kPointsWindow` (1 s) before it
   that has none of that kind yet. In every capture the notice came first and the
   change in the same instant: the PvP capture's death −1,000, its assist +5,289 and
