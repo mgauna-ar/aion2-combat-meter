@@ -813,6 +813,8 @@ TEST_CASE(AppSettings, PvpSettingsRoundTripAndAreSanitized) {
     s.pvp.hide_when_game_unfocused = true;
     TEST_ASSERT_FALSE(s.pvp.hide_when_empty);
     s.pvp.hide_when_empty = true;
+    TEST_ASSERT_FALSE(s.pvp.hide_after_map_change);
+    s.pvp.hide_after_map_change = true;
     const config::JsonValue json = settings_to_json(s);
     TEST_ASSERT(json["pvp"]["plugin_enabled"].as_bool(false));
     const AppSettings back = settings_from_json(json);
@@ -826,6 +828,7 @@ TEST_CASE(AppSettings, PvpSettingsRoundTripAndAreSanitized) {
     TEST_ASSERT_EQ(back.pvp.feed_rows, 7);
     TEST_ASSERT(back.pvp.hide_when_game_unfocused);
     TEST_ASSERT(back.pvp.hide_when_empty);
+    TEST_ASSERT(back.pvp.hide_after_map_change);
     // The other plugins' switches are their own.
     TEST_ASSERT_FALSE(back.plugins.combat_power);
 
@@ -870,6 +873,16 @@ TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
     s.pvp.locked = true;
     now.pvp_empty = false;
     now.power_empty = true;
+    TEST_ASSERT(pvp_shown(s, now));
+    // No fight since the map last changed: hidden only when asked, and only while
+    // locked.
+    TEST_ASSERT_FALSE(now.pvp_fought_on_map);
+    s.pvp.hide_after_map_change = true;
+    TEST_ASSERT_FALSE(pvp_shown(s, now));
+    now.pvp_fought_on_map = true;
+    TEST_ASSERT(pvp_shown(s, now));
+    now.pvp_fought_on_map = false;
+    s.pvp.locked = false;
     TEST_ASSERT(pvp_shown(s, now));
 }
 

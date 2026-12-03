@@ -94,6 +94,11 @@ struct PvpSnapshot {
     /// When the session began: the first event, or the last reset. 0 before either.
     Micros session_start{0};
     uint32_t map_id{0};
+    /// Whether the local player fought another player since the map last changed: a
+    /// hit either way that an exchange counted, or a record. Another map, or a newer
+    /// connection, starts it over, and so does the start; a reload of the same map
+    /// and a reset do not.
+    bool fought_on_map{false};
 
     [[nodiscard]] bool empty() const noexcept { return kills == 0 && deaths == 0 && assists == 0; }
 
@@ -134,6 +139,8 @@ struct PvpSnapshot {
  * - **The session** is since the plugin started or was last reset: reset() zeroes
  *   the tally and the feed, and keeps the book, the exchanges and the totals.
  *   Nothing is saved: switched off, the plugin forgets everything.
+ * - **A fight on the map** (PvpSnapshot::fought_on_map): a counted hit either way,
+ *   or a record, since the book last moved to another map or connection.
  */
 class PvpTracker {
 public:
@@ -216,6 +223,8 @@ private:
     uint64_t m_ap{0};
     uint64_t m_ap_cap{0};
     Micros m_session_start{0};
+    /// PvpSnapshot::fought_on_map.
+    bool m_fought_on_map{false};
 };
 
 } // namespace aion2::pvp

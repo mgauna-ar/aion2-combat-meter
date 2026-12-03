@@ -237,6 +237,10 @@ void overlay_card(const AppFrameInput& in, AppActions& out) {
         setting_switch("Hide until something happens",
                        "Hidden until the session's first kill, death, assist or damage against another player.",
                        &v.hide_when_empty, out);
+        setting_switch("Hide after a map change",
+                       "Hidden each time you change map, and at start, until you next fight another player: a hit "
+                       "either way, a kill, a death or an assist. Coming back to life on the same map is no change.",
+                       &v.hide_after_map_change, out);
     };
     overlay_settings_card(c, out);
 }

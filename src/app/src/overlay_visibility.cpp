@@ -55,6 +55,7 @@ bool pvp_shown(const AppSettings& settings, const OverlayConditions& now) noexce
     if (!p.locked) return true;
     if (p.hide_when_game_unfocused && !now.game_in_front) return false;
     if (p.hide_when_empty && now.pvp_empty) return false;
+    if (p.hide_after_map_change && !now.pvp_fought_on_map) return false;
     return true;
 }
 
