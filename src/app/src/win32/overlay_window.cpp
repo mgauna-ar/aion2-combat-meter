@@ -30,6 +30,10 @@ constexpr int kAuraDefaultY = 440;
 constexpr int kPingDefaultX = 490;
 /// The combat power overlay's: right of the ping overlay's default one.
 constexpr int kPowerDefaultX = 720;
+/// The PvP overlay's: under the ping overlay's default one, right of the aura
+/// overlay's.
+constexpr int kPvpDefaultX = 490;
+constexpr int kPvpDefaultY = 370;
 
 /// A font file of Windows' own, or nothing where it is missing.
 std::string windows_font(const char* file) {
@@ -118,6 +122,20 @@ OverlayPlacement placement_of(const PowerSettings& s, bool plugin_enabled) {
     p.width = s.width;
     p.height = s.height;
     p.default_x = kPowerDefaultX;
+    return p;
+}
+
+OverlayPlacement placement_of(const PvpSettings& s, bool plugin_enabled) {
+    OverlayPlacement p;
+    p.locked = s.locked;
+    p.visible = plugin_enabled;
+    p.scale = s.scale;
+    p.x = s.x;
+    p.y = s.y;
+    p.width = s.width;
+    p.height = s.height;
+    p.default_x = kPvpDefaultX;
+    p.default_y = kPvpDefaultY;
     return p;
 }
 

@@ -3,6 +3,7 @@
 #include "hex_dump.hpp"
 #include "meter/fight_detail.hpp"
 
+#include "game/abyss_ranks.hpp"
 #include "game/map_names.hpp"
 #include "game/npc_names.hpp"
 #include "game/skill_names.hpp"
@@ -220,6 +221,46 @@ void Report::note_unnamed(const proto::ParsedEvent& pe, const meter::CombatantRe
     } else if (const auto* u = std::get_if<proto::SkillUsed>(&pe.event)) {
         skill(u->skill);
     }
+}
+
+void Report::print_pvp(const pvp::PvpPlugin& plugin) const {
+    const pvp::PvpSnapshot s = plugin.snapshot();
+    const auto points = [](bool has, int64_t value) {
+        return has ? (value >= 0 ? "+" : "") + std::to_string(value) : std::string("-");
+    };
+    const auto kind = [](pvp::PvpKind k) {
+        switch (k) {
+            case pvp::PvpKind::Kill: return "kill  ";
+            case pvp::PvpKind::Death: return "death ";
+            case pvp::PvpKind::Assist: return "assist";
+        }
+        return "?     ";
+    };
+    for (auto r = s.feed.rbegin(); r != s.feed.rend(); ++r) {
+        const pvp::Opponent& o = r->opponent;
+        std::printf("%+.3f  pvp %s %s", rel(r->ts), kind(r->kind),
+                    o.id != 0 ? name(o.name, o.id).c_str() : (m_opt.anonymize ? "a player" : o.name.c_str()));
+        if (o.cls != game::AionClass::Unknown) std::printf(" %s", std::string(game::class_name(o.cls)).c_str());
+        if (o.combat_power != 0) std::printf(" cp %u", o.combat_power);
+        if (o.abyss_rank != 0) {
+            std::printf(" rank %u %s", unsigned{o.abyss_rank}, std::string(game::abyss_rank_name(o.abyss_rank)).c_str());
+        }
+        if (o.item_level != 0) std::printf(" il %u", o.item_level);
+        std::printf("  %s (%u)  damage %" PRIu64 "  rp %s  ap %s\n", game::skill_label(r->skill).c_str(), r->skill,
+                    r->damage, points(r->has_ranking_points, r->ranking_points).c_str(),
+                    points(r->has_abyss_points, r->abyss_points).c_str());
+    }
+    if (plugin.tracker().records_made() > s.feed.size()) {
+        std::printf("  (the first %" PRIu64 " records left the feed)\n", plugin.tracker().records_made() - s.feed.size());
+    }
+    std::printf("pvp: %u kills, %u deaths, %u assists; damage dealt %" PRIu64 ", taken %" PRIu64
+                "; ranking points %s",
+                s.kills, s.deaths, s.assists, s.damage_dealt, s.damage_taken,
+                points(true, s.ranking_points_gained).c_str());
+    if (s.has_ranking_points) std::printf(" (now %" PRIu64 ")", s.ranking_points);
+    std::printf(", abyss points %s", points(true, s.abyss_points_gained).c_str());
+    if (s.has_abyss_points) std::printf(" (now %" PRIu64 " of %" PRIu64 ")", s.abyss_points, s.abyss_points_cap);
+    std::printf("\n");
 }
 
 void Report::print_unnamed() const {

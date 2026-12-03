@@ -58,6 +58,8 @@ void usage() {
                  "                    heartbeats spread: a capture has no ping, only its spread\n"
                  "  --enemies         each player the Combat Power plugin takes for an enemy, as\n"
                  "                    they become one and stop: by side, fought or faction\n"
+                 "  --pvp             the PvP plugin's kills, deaths and assists, what each earned\n"
+                 "                    or cost, and the session's tally\n"
                  "  --opcodes         count, body sizes and parse failures per opcode\n"
                  "  --unknown         hex dump frames the parser does not read or failed on\n"
                  "  --dump OPS        hex dump frames of these opcodes: hex, comma separated\n"
@@ -123,6 +125,8 @@ bool parse_args(int argc, char** argv, Options& opt) {
             opt.report.ping = true;
         } else if (arg == "--enemies") {
             opt.report.enemies = true;
+        } else if (arg == "--pvp") {
+            opt.report.pvp = true;
         } else if (arg == "--opcodes") {
             opt.report.opcodes = true;
         } else if (arg == "--unknown") {
@@ -238,6 +242,7 @@ int main(int argc, char** argv) {
     drain_fights();
     if (opt.report.ping) report.print_ping();
     if (opt.report.unnamed) report.print_unnamed();
+    if (opt.report.pvp) report.print_pvp(pipe.pvp_plugin());
     if (opt.quiet) return 0;
 
     std::printf("\n%s: %" PRIu64 " packets, %" PRIu64 " TCP segments, %" PRIu64 " frames, %zu opcodes, %.1f s, "

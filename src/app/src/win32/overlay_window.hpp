@@ -30,7 +30,7 @@ enum class Hotkey : int {
 };
 
 /// Where an overlay window starts, and how: from OverlaySettings, AuraSettings,
-/// PingSettings or PowerSettings.
+/// PingSettings, PowerSettings or PvpSettings.
 struct OverlayPlacement {
     bool locked{false};
     bool visible{true};
@@ -46,7 +46,8 @@ struct OverlayPlacement {
 };
 
 /// An overlay starts hidden while its plugin is switched off (`plugin_enabled`); after
-/// that, overlay_shown(), auras_shown(), ping_shown() and power_shown() decide each frame.
+/// that, overlay_shown(), auras_shown(), ping_shown(), power_shown() and pvp_shown() decide
+/// each frame.
 [[nodiscard]] OverlayPlacement placement_of(const OverlaySettings& s, bool plugin_enabled);
 /// Under the meter overlay's default spot. The Auras plugin's switch is its only one.
 [[nodiscard]] OverlayPlacement placement_of(const AuraSettings& s, bool plugin_enabled);
@@ -55,6 +56,8 @@ struct OverlayPlacement {
 /// Right of the ping overlay's default spot. The Combat Power plugin's switch is its
 /// only one.
 [[nodiscard]] OverlayPlacement placement_of(const PowerSettings& s, bool plugin_enabled);
+/// Under the ping overlay's default spot. The PvP plugin's switch is its only one.
+[[nodiscard]] OverlayPlacement placement_of(const PvpSettings& s, bool plugin_enabled);
 
 /**
  * @brief A transparent, always-on-top, non-activating window for the meter.
@@ -102,7 +105,8 @@ public:
     /// for a text line. The font atlas holds them at that size, rebuilt on a change.
     void set_icon_px(float px) noexcept { m_icon_px = px; }
 
-    /// Draws one frame with `draw` (draw_overlay, draw_auras, draw_ping or draw_power),
+    /// Draws one frame with `draw` (draw_overlay, draw_auras, draw_ping, draw_power or
+    /// draw_pvp),
     /// which gets the settings' `scale` times the monitor's DPI scale, then fades the
     /// finished frame to `opacity` (the settings' whole-overlay opacity).
     OverlayActions render(float scale, float opacity, const std::function<OverlayActions(float scale)>& draw);

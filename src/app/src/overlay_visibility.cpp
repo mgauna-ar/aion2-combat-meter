@@ -49,4 +49,13 @@ bool power_shown(const AppSettings& settings, const OverlayConditions& now) noex
     return true;
 }
 
+bool pvp_shown(const AppSettings& settings, const OverlayConditions& now) noexcept {
+    const PvpSettings& p = settings.pvp;
+    if (!settings.plugins.pvp) return false;
+    if (!p.locked) return true;
+    if (p.hide_when_game_unfocused && !now.game_in_front) return false;
+    if (p.hide_when_empty && now.pvp_empty) return false;
+    return true;
+}
+
 } // namespace aion2::app

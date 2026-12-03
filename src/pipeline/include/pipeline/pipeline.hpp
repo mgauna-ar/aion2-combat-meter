@@ -9,6 +9,7 @@
 #include "meter/types.hpp"
 #include "ping/ping_plugin.hpp"
 #include "pipeline/stream_demux.hpp"
+#include "pvp/pvp_plugin.hpp"
 #include "protocol/frame_decoder.hpp"
 #include "protocol/packet_parser.hpp"
 
@@ -72,11 +73,15 @@ struct LiveSnapshot {
     /// The Combat Power plugin's: the target's combat power and the map's players'.
     /// Empty while the plugin is off.
     aion2::combat_power::PowerSnapshot power;
+    /// The PvP plugin's: the session's kills, deaths and assists, their points and
+    /// its feed. Empty while the plugin is off.
+    aion2::pvp::PvpSnapshot pvp;
 };
 
 /**
  * @brief Captured packets to the plugins: demux, frame decoder, parser, then each
- * plugin switched on (the combat meter's engine, the auras, the ping, the combat power).
+ * plugin switched on (the combat meter's engine, the auras, the ping, the combat power,
+ * the PvP).
  *
  * One instance runs on one thread: the live engine thread, or the replay tool.
  * Both drive it the same way, on the capture clock, so a replay of a recording
@@ -104,9 +109,9 @@ public:
     /// the source, like the dropped count: the pipeline still reads no clock.
     void set_counter_offset(std::optional<Micros> offset) noexcept { m_ping.set_counter_offset(offset); }
     /// Switches plugins on and off at capture time `now`. The meter switched off ends
-    /// its live fight first; the auras, the ping and the combat power switched off
-    /// forget what they knew, since they will miss what happens meanwhile. The meter
-    /// switched back on is handed where it is (keep_for_meter).
+    /// its live fight first; the auras, the ping, the combat power and the PvP switched
+    /// off forget what they knew, since they will miss what happens meanwhile. The
+    /// meter switched back on is handed where it is (keep_for_meter).
     void set_plugins(const aion2::plugins::PluginSwitches& on, Micros now);
     [[nodiscard]] const aion2::plugins::PluginSwitches& plugin_switches() const noexcept { return m_plugins; }
 
@@ -120,12 +125,16 @@ public:
     }
     void set_event_observer(std::function<void(const proto::ParsedEvent&)> fn) { m_event_observer = std::move(fn); }
 
+    /// Starts the PvP plugin's session over at `now`: its tally and its feed.
+    void reset_pvp(Micros now) { m_pvp.reset(now); }
+
     [[nodiscard]] const StreamDemux& demux() const noexcept { return m_demux; }
     [[nodiscard]] const proto::PacketParser& parser() const noexcept { return m_parser; }
     [[nodiscard]] const meter::EncounterEngine& engine() const noexcept { return m_engine; }
     [[nodiscard]] const aion2::auras::AuraPlugin& aura_plugin() const noexcept { return m_auras; }
     [[nodiscard]] const aion2::ping::PingPlugin& ping_plugin() const noexcept { return m_ping; }
     [[nodiscard]] const aion2::combat_power::PowerPlugin& power_plugin() const noexcept { return m_power; }
+    [[nodiscard]] const aion2::pvp::PvpPlugin& pvp_plugin() const noexcept { return m_pvp; }
 
 private:
     void on_frame(const proto::Frame& frame) override;
@@ -146,6 +155,7 @@ private:
     aion2::auras::AuraPlugin m_auras;
     aion2::ping::PingPlugin m_ping;
     aion2::combat_power::PowerPlugin m_power;
+    aion2::pvp::PvpPlugin m_pvp;
     aion2::plugins::PluginSwitches m_plugins;
     std::vector<proto::ParsedEvent> m_events;
     uint64_t m_dropped{0};

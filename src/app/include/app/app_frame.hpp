@@ -23,7 +23,7 @@
 
 namespace aion2::app {
 
-enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Settings };
+enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Pvp, Settings };
 
 /// The Combat Meter page's tabs, in their order.
 enum class MeterTab : int { Damage, Healing, Taken, Buffs, Casts, Timeline, Deaths, Settings };
@@ -117,6 +117,9 @@ struct AppActions {
     bool reset_aura_position{false};
     bool reset_ping_position{false};
     bool reset_power_position{false};
+    bool reset_pvp_position{false};
+    /// Start the PvP session over: its tally and its feed (AppRuntime::request_pvp_reset).
+    bool reset_pvp{false};
     OpenTarget open{OpenTarget::None};
     /// A saved fight to load into AppViewState::selected_fight.
     std::string load_file;

@@ -204,6 +204,45 @@ struct PowerSettings {
 inline constexpr int kMinPowerList = 1;
 inline constexpr int kMaxPowerList = 12;
 
+/// The PvP plugin's overlay: the session's kills, deaths and assists against other
+/// players, the points they earned or cost, the damage exchanged, and the latest of
+/// them, in a window of its own (pvp_view.hpp). The plugin's master switch
+/// (AppSettings::plugins) shows and hides it.
+struct PvpSettings {
+    /// Locked: click-through, and cannot be moved or resized.
+    bool locked{false};
+    /// The panel behind the figures and the feed.
+    float background_opacity{0.55f};
+    /// The whole overlay, its figures and feed too: kMinOverlayOpacity to 1.
+    float opacity{1.0f};
+    float scale{1.0f};
+    /// Screen position and size; x and y of -1 place it under the ping's default spot.
+    int x{-1};
+    int y{-1};
+    int width{360};
+    int height{260};
+    /// The ranking points and Abyss Points the session's records earned and cost: in
+    /// the header, and on each record.
+    bool show_points{true};
+    /// The damage dealt to and taken from other players this session, with a bar
+    /// that splits the two.
+    bool show_damage{true};
+    /// The latest kills, deaths and assists, newest first: feed_rows of them at most.
+    bool show_feed{true};
+    int feed_rows{4};
+    /// As the meter overlay's: while locked, hidden while neither the game nor one of
+    /// the meter's windows is in front.
+    bool hide_when_game_unfocused{false};
+    /// While locked, hidden until the session has something to show: a kill, a
+    /// death, an assist or damage exchanged with another player.
+    bool hide_when_empty{false};
+};
+
+/// The feed's range on the overlay: the latest record alone to what the window's
+/// height can hold.
+inline constexpr int kMinPvpFeed = 1;
+inline constexpr int kMaxPvpFeed = 10;
+
 struct HistorySettings {
     /// Saved fights kept on disk; the oldest go first.
     int max_fights{500};
@@ -243,6 +282,7 @@ struct AppSettings {
     AuraSettings auras;
     PingSettings ping;
     PowerSettings power;
+    PvpSettings pvp;
     /// Spelled from aion2:: because GCC rejects a member named `meter` after an
     /// unqualified `meter::` in the same class ("changes meaning").
     aion2::meter::MeterSettings meter;
@@ -343,6 +383,23 @@ inline constexpr std::array<config::ConfigKey<PowerSettings>, 16> kPowerKeys{{
     config::field<PowerSettings, &PowerSettings::show_in_dungeons_only>("show_in_dungeons_only"),
     config::field<PowerSettings, &PowerSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
     config::field<PowerSettings, &PowerSettings::hide_when_empty>("hide_when_empty"),
+}};
+
+inline constexpr std::array<config::ConfigKey<PvpSettings>, 14> kPvpKeys{{
+    config::field<PvpSettings, &PvpSettings::locked>("locked"),
+    config::field<PvpSettings, &PvpSettings::background_opacity>("background_opacity"),
+    config::field<PvpSettings, &PvpSettings::opacity>("opacity"),
+    config::field<PvpSettings, &PvpSettings::scale>("scale"),
+    config::field<PvpSettings, &PvpSettings::x>("x"),
+    config::field<PvpSettings, &PvpSettings::y>("y"),
+    config::field<PvpSettings, &PvpSettings::width>("width"),
+    config::field<PvpSettings, &PvpSettings::height>("height"),
+    config::field<PvpSettings, &PvpSettings::show_points>("show_points"),
+    config::field<PvpSettings, &PvpSettings::show_damage>("show_damage"),
+    config::field<PvpSettings, &PvpSettings::show_feed>("show_feed"),
+    config::field<PvpSettings, &PvpSettings::feed_rows>("feed_rows"),
+    config::field<PvpSettings, &PvpSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
+    config::field<PvpSettings, &PvpSettings::hide_when_empty>("hide_when_empty"),
 }};
 
 /// The ping thresholds' range, in ms. The red one is never under the amber one.

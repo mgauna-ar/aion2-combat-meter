@@ -24,6 +24,8 @@ struct OverlayConditions {
     /// The combat power overlay has no one to draw (PowerLayout::empty), for its
     /// hide_when_empty.
     bool power_empty{false};
+    /// The PvP session has nothing yet (PvpLayout::empty), for its hide_when_empty.
+    bool pvp_empty{false};
 };
 
 /// Whether the game counts as in front, for hide_when_game_unfocused, from process
@@ -58,5 +60,11 @@ struct OverlayConditions {
 /// show_in_dungeons_only and hide_when_empty. Chaotic Reshanta, where the other
 /// faction is met, is no dungeon, so the second is off by default.
 [[nodiscard]] bool power_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
+
+/// Whether the PvP overlay shows now: the PvP plugin's master switch first, then,
+/// while it is locked, its own hide_when_game_unfocused and hide_when_empty. Players
+/// are fought outside dungeons above all (the Abyss), so it has no
+/// show_in_dungeons_only.
+[[nodiscard]] bool pvp_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
 
 } // namespace aion2::app

@@ -19,6 +19,7 @@ void render_meter_page(const AppFrameInput& in, AppViewState& state, AppActions&
 void render_auras_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_ping_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_power_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
+void render_pvp_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_settings_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 
 /// A plugin's icon and page, for the sidebar and the dashboard.
@@ -76,6 +77,7 @@ struct OverlayControls {
     float default_background_opacity{0.0f};
     float* scale{nullptr};
     bool* hide_when_game_unfocused{nullptr};
+    /// Null for an overlay that has no such condition (the PvP plugin's).
     bool* show_in_dungeons_only{nullptr};
     /// The AppActions flag that puts the overlay back where it starts.
     bool* reset_position{nullptr};
