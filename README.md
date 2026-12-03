@@ -8,7 +8,7 @@
 
 **A lightweight, passive party DPS meter and combat overlay for AION 2 that draws directly on top of the game without modifying or injecting into it.**
 
-The meter listens to incoming game network traffic on your PC (who hit what, with which skill, for how much) and displays real-time combat stats, aura tracking, network quality, and other players' combat power across customizable in-game overlays and a companion desktop app.
+The meter listens to incoming game network traffic on your PC (who hit what, with which skill, for how much) and displays real-time combat stats, aura tracking, network quality, other players' combat power and your PvP record across customizable in-game overlays and a companion desktop app.
 
 | Plugin | What it provides | Default |
 |---|---|---|
@@ -16,6 +16,7 @@ The meter listens to incoming game network traffic on your PC (who hit what, wit
 | [✨ **Auras**](plugins/auras/README.md) | Tracks your personal and target buffs, debuffs, and estimated skill cooldowns as customizable bars or compact icons; pin the buffs you care about, per class, to see only those. Provides pop-up alerts for chain skill triggers, ready cooldowns, low HP warnings, or missing key buffs. | Disabled |
 | [📶 **Ping**](plugins/ping/README.md) | Displays real-time server latency, jitter (RFC 3550), and a rolling 2-minute latency graph. Measured passively off server responses—the meter sends no network pings of its own. | Disabled |
 | [🎯 **Combat Power**](plugins/combat_power/README.md) | Shows the combat power of the player you are fighting, and of the strongest players in view: all of an arena's opponents or a dungeon's party. Players leave the list as they leave your view or die. Can list the nearest players instead, with their distance. Enemies are listed first, in red: the other faction, the other side in the Abyss (an Elyos-against-Elyos match included), and anyone who fights you. Read from what the game already sends as players come into view—nothing is looked up online. | Disabled |
+| [💀 **PvP**](plugins/pvp/README.md) | Counts your kills, deaths and assists against other players this session, from the game's own notice of each death, with the ranking points and Abyss Points each one earned or cost and the damage you traded. Each opponent shows with their class, Abyss rank, gear score and combat power. Nothing is looked up online or saved. | Disabled |
 
 ![The overlay through a whole boss fight, at twice the speed: three players trading places by DPS as the boss's HP bar falls, one dying and getting back up, until the kill](docs/images/overlay-fight.gif)
 
@@ -27,7 +28,7 @@ The meter listens to incoming game network traffic on your PC (who hit what, wit
 
 ### Overlays
 
-The Combat Meter's overlay is the one above, playing a 48-second fight at twice the speed. The other three plugins each draw their own, which you can move, resize and switch on separately.
+The Combat Meter's overlay is the one above, playing a 48-second fight at twice the speed. The other four plugins each draw their own, which you can move, resize and switch on separately.
 
 <table>
   <tr>
@@ -42,6 +43,12 @@ The Combat Meter's overlay is the one above, playing a 48-second fight at twice 
       <a href="docs/images/overlay-ping.png"><img src="docs/images/overlay-ping.png" width="194" alt="The ping overlay: the ping in green, the jitter, a graph with one lag spike, and the least, average and most under it"></a><br>
       <a href="docs/images/overlay-combat-power-distance.png"><img src="docs/images/overlay-combat-power-distance.png" width="231" alt="The combat power overlay sorted by distance: the three nearest players with their distance and combat power, the target third, and nine more counted"></a>
     </td>
+  </tr>
+  <tr>
+    <th colspan="3">💀 PvP</th>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><a href="docs/images/overlay-pvp.png"><img src="docs/images/overlay-pvp.png" width="306" alt="The PvP overlay: 3 kills, 1 death and 2 assists, the ranking points and Abyss Points they earned, the damage dealt and taken over a split bar, and the four latest records with each opponent's class emblem, name, Abyss rank, gear score and combat power"></a></td>
   </tr>
 </table>
 
@@ -72,7 +79,7 @@ Each fight also keeps its timeline, deaths, buff uptimes and casts:
   </tr>
 </table>
 
-Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md), [Auras](plugins/auras/README.md), [Ping](plugins/ping/README.md), [Combat Power](plugins/combat_power/README.md).
+Each plugin's own page has more: [Combat Meter](plugins/combat_meter/README.md), [Auras](plugins/auras/README.md), [Ping](plugins/ping/README.md), [Combat Power](plugins/combat_power/README.md), [PvP](plugins/pvp/README.md).
 
 ---
 
@@ -99,7 +106,7 @@ In AION 2's display settings, set the window mode to **Borderless Windowed**.
 ### 4. Run & Play
 - Launch **AION 2 Combat Meter** from the Start menu (installer) or `aion2-combat-meter.exe` (zip).
 - Hit an enemy or training dummy—the combat overlay activates automatically when combat starts!
-- To enable the Auras, Ping or Combat Power overlays, open the companion app window and toggle them on their respective pages.
+- To enable the Auras, Ping, Combat Power or PvP overlays, open the companion app window and toggle them on their respective pages.
 
 > **Windows SmartScreen / Antivirus notice:** Because releases are compiled directly from source on GitHub Actions without a costly commercial code-signing certificate, Windows Defender or SmartScreen may show an initial warning. Click **More info → Run anyway**.
 
@@ -132,7 +139,7 @@ Automated checks (`tools/check_forbidden_apis.sh`) run on every build and CI tes
 ### Companion App Window
 The companion app window opens on start and can be restored anytime by clicking the system tray icon:
 - **Dashboard:** Live capture status, connected server IP, packet rates, manual capture recording, and quick folder links.
-- **Plugin Pages:** Dedicated tabs for **Combat Meter**, **Auras**, **Ping**, and **Combat Power** to view detailed fight breakdowns, timeline charts, death logs, buff uptimes, and tweak overlay appearance.
+- **Plugin Pages:** Dedicated tabs for **Combat Meter**, **Auras**, **Ping**, **Combat Power** and **PvP** to view detailed fight breakdowns, timeline charts, death logs, buff uptimes, your PvP session, and tweak overlay appearance.
 - **Settings:** Adjust window preferences, *Start with Windows*, notification alerts, network capture port, and automatic update checks. All changes save automatically as you make them.
 - **System Tray:** Closing the main window minimizes it to the tray. Right-click the tray icon to open folder locations, `config.json`, logs, or exit.
 
@@ -201,6 +208,7 @@ Each plugin's configuration options are stored in their respective sections and 
 - [✨ Auras Configuration](plugins/auras/README.md#configuration) (`auras`)
 - [📶 Ping Configuration](plugins/ping/README.md#configuration) (`ping`)
 - [🎯 Combat Power Configuration](plugins/combat_power/README.md#configuration) (`combat_power`)
+- [💀 PvP Configuration](plugins/pvp/README.md#configuration) (`pvp`)
 
 ### Data & File Locations
 All files are saved under `%APPDATA%\aion2-combat-meter\`:
@@ -263,7 +271,7 @@ Captures can be simulated through the meter without running the game or Npcap:
 # Replay through the GUI overlay at real-time speed:
 aion2-combat-meter.exe --replay fight.pcapng --speed 1
 
-# Inspect reports from the CLI (skills, deaths, auras, casts, ping):
+# Inspect reports from the CLI (skills, deaths, auras, casts, ping, PvP):
 ./aion2meter-replay capture.pcapng --fights
 ```
 
@@ -271,7 +279,7 @@ aion2-combat-meter.exe --replay fight.pcapng --speed 1
 
 ## 📡 Protocol
 
-The meter decodes the server-to-client stream of TCP port 13328, which is transmitted unencrypted: framed opcodes, optional LZ4 compression blocks, server timestamp heartbeats, ping response packets, and the player records that carry each player's combat power.
+The meter decodes the server-to-client stream of TCP port 13328, which is transmitted unencrypted: framed opcodes, optional LZ4 compression blocks, server timestamp heartbeats, ping response packets, the player records that carry each player's combat power, Abyss rank and gear score, and the notice the game sends of each death in view.
 
 All opcode definitions are cataloged in `src/protocol/include/protocol/opcodes.hpp`. For protocol specifications, wire layouts, and reverse engineering notes, see [AGENTS.md](AGENTS.md). These structures were identified from Global client research; all implementation code is written independently.
 
@@ -284,7 +292,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 **Third-Party Components & Art:**
 - **Dear ImGui:** Licensed under the MIT License (`src/third_party/imgui/LICENSE.txt`).
 - **Icons:** Subset of [Lucide](https://lucide.dev) icons (ISC License), embedded via `tools/embed_icon_font.py`.
-- **Game Data:** Skill names, cooldowns, effect names, NPC names and dungeon maps are sourced from questlog.gg; the skills, dungeon tiers and NPCs it does not carry from aion2.app (`src/game/data/*.tsv`, `plugins/auras/data/cooldowns.tsv`).
+- **Game Data:** Skill names, cooldowns, effect names, NPC names and dungeon maps are sourced from questlog.gg; the skills, dungeon tiers and NPCs it does not carry from aion2.app (`src/game/data/*.tsv`, `plugins/auras/data/cooldowns.tsv`). The Abyss ranks' names are wikily.gg's list for Season 1 (`src/game/src/abyss_ranks.cpp`).
 - **Game Art:** Class emblems, skill icons and item icons are property of NCSOFT (served via aion2.app, bundled into `src/app/src/game_icon_sheet.inc`). The MIT License does not apply to NCSOFT game assets.
 - **Application Mark:** The winged crystal icon was custom drawn for this project (`tools/gen_app_icon.py`) under the MIT License.
 

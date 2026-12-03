@@ -16,6 +16,7 @@ constexpr const char* kOverlay = "overlay";
 constexpr const char* kAuras = aion2::plugins::AURAS.config_section;
 constexpr const char* kPing = aion2::plugins::PING.config_section;
 constexpr const char* kPower = aion2::plugins::COMBAT_POWER.config_section;
+constexpr const char* kPvp = aion2::plugins::PVP.config_section;
 constexpr const char* kMeter = aion2::plugins::COMBAT_METER.config_section;
 constexpr const char* kHistory = "history";
 
@@ -149,6 +150,12 @@ void sanitize(AppSettings& s) {
     s.power.width = std::clamp(s.power.width, 160, 4000);
     s.power.height = std::clamp(s.power.height, 90, 4000);
     s.power.list_max_players = std::clamp(s.power.list_max_players, kMinPowerList, kMaxPowerList);
+    s.pvp.background_opacity = std::clamp(s.pvp.background_opacity, 0.0f, 1.0f);
+    s.pvp.opacity = std::clamp(s.pvp.opacity, kMinOverlayOpacity, 1.0f);
+    s.pvp.scale = std::clamp(s.pvp.scale, 0.6f, 2.5f);
+    s.pvp.width = std::clamp(s.pvp.width, 200, 4000);
+    s.pvp.height = std::clamp(s.pvp.height, 90, 4000);
+    s.pvp.feed_rows = std::clamp(s.pvp.feed_rows, kMinPvpFeed, kMaxPvpFeed);
     s.meter.idle_timeout_s = std::clamp(s.meter.idle_timeout_s, 2.0, 600.0);
     s.meter.boss_idle_timeout_s = std::clamp(s.meter.boss_idle_timeout_s, s.meter.idle_timeout_s, 1800.0);
     s.meter.capture_lost_s = std::clamp(s.meter.capture_lost_s, 5.0, 600.0);
@@ -191,6 +198,9 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     config::JsonValue power;
     config::write_keys<PowerSettings>(kPowerKeys, s.power, power);
     root[kPower] = std::move(power);
+    config::JsonValue pvp;
+    config::write_keys<PvpSettings>(kPvpKeys, s.pvp, pvp);
+    root[kPvp] = std::move(pvp);
     config::JsonValue meter;
     config::write_keys<meter::MeterSettings>(meter::kMeterSettingKeys, s.meter, meter);
     root[kMeter] = std::move(meter);
@@ -218,6 +228,7 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     read_legacy_opacity(json[kPing], s.ping.background_opacity, s.ping.opacity);
     config::read_keys<PowerSettings>(kPowerKeys, json[kPower], s.power);
     read_legacy_opacity(json[kPower], s.power.background_opacity, s.power.opacity);
+    config::read_keys<PvpSettings>(kPvpKeys, json[kPvp], s.pvp);
     config::read_keys<meter::MeterSettings>(meter::kMeterSettingKeys, json[kMeter], s.meter);
     config::read_keys<HistorySettings>(kHistoryKeys, json[kHistory], s.history);
     sanitize(s);

@@ -107,10 +107,16 @@ add_library(aion2_combat_power STATIC ${AION2_COMBAT_POWER_SOURCES})
 target_include_directories(aion2_combat_power PUBLIC plugins/combat_power/include)
 target_link_libraries(aion2_combat_power PUBLIC aion2_game PRIVATE aion2_warnings)
 
+file(GLOB AION2_PVP_SOURCES CONFIGURE_DEPENDS plugins/pvp/src/*.cpp)
+add_library(aion2_pvp STATIC ${AION2_PVP_SOURCES})
+target_include_directories(aion2_pvp PUBLIC plugins/pvp/include)
+target_link_libraries(aion2_pvp PUBLIC aion2_game PRIVATE aion2_warnings)
+
 file(GLOB AION2_PIPELINE_SOURCES CONFIGURE_DEPENDS src/pipeline/src/*.cpp)
 add_library(aion2_pipeline STATIC ${AION2_PIPELINE_SOURCES})
 target_include_directories(aion2_pipeline PUBLIC src/pipeline/include)
-target_link_libraries(aion2_pipeline PUBLIC aion2_capture aion2_meter aion2_auras aion2_ping aion2_combat_power PRIVATE aion2_warnings)
+target_link_libraries(aion2_pipeline PUBLIC aion2_capture aion2_meter aion2_auras aion2_ping aion2_combat_power aion2_pvp
+                      PRIVATE aion2_warnings)
 
 # Dear ImGui with its Win32 and DX11 backends: Windows only. Its headers are SYSTEM
 # includes, so our warnings-as-errors leaves them alone.

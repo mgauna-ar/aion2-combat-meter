@@ -108,6 +108,8 @@ void AppRuntime::run() {
         apply_requests(now);
         const bool ended = m_end_fight_requested.exchange(false);
         if (ended) m_pipeline.end_fight(meter::EndReason::Manual, now);
+        const bool reset = m_pvp_reset_requested.exchange(false);
+        if (reset) m_pipeline.reset_pvp(now);
 
         // Nothing to tick before a packet; ticked on the source's clock, the
         // pipeline would wait for capture time to catch up with it.
@@ -121,8 +123,8 @@ void AppRuntime::run() {
 
         // Published on capture time, once more whenever the queue runs dry so a
         // replay at full speed still ends on its final state, and after a manual end
-        // even when the clock stands still (a finished replay).
-        if (ended || now >= last_publish + kPublishEvery || (!pkt && last_publish != now)) {
+        // or a PvP reset even when the clock stands still (a finished replay).
+        if (ended || reset || now >= last_publish + kPublishEvery || (!pkt && last_publish != now)) {
             publish(now);
             last_publish = now;
         }

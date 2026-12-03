@@ -58,6 +58,9 @@ public:
     [[nodiscard]] uint64_t snapshot_revision() const { return m_snapshot.revision(); }
 
     void request_end_fight() noexcept { m_end_fight_requested = true; }
+    /// Starts the PvP plugin's session over (the page's Start over): the engine
+    /// thread does it on its next pass, at that pass's capture time.
+    void request_pvp_reset() noexcept { m_pvp_reset_requested = true; }
     /// New fight-tracking and history settings and plugin switches, from the
     /// settings pages. The engine thread applies them on its next pass; a fight under
     /// way keeps going under them, unless the Combat Meter was switched off.
@@ -109,6 +112,7 @@ private:
     std::atomic<bool> m_stop{false};
 
     std::atomic<bool> m_end_fight_requested{false};
+    std::atomic<bool> m_pvp_reset_requested{false};
     std::atomic<bool> m_clear_history_requested{false};
     /// -1 none, 0 stop, 1 start.
     std::atomic<int> m_recording_request{-1};

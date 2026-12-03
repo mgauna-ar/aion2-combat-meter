@@ -13,7 +13,9 @@ a plugin:
 - [`plugins/ping/AGENTS.md`](plugins/ping/AGENTS.md): the ping off the game's own
   pong, the jitter, the counter offset;
 - [`plugins/combat_power/AGENTS.md`](plugins/combat_power/AGENTS.md): other players'
-  combat power as the game sends it, the target, the list.
+  combat power as the game sends it, the target, the list;
+- [`plugins/pvp/AGENTS.md`](plugins/pvp/AGENTS.md): kills, deaths and assists against
+  other players, and the points each earned or cost.
 
 Occasional procedures are skills under `.claude/skills/`:
 - `decode-capture`: check and fix the decoder against a real capture. The decoder
@@ -153,7 +155,9 @@ src/game/        aion2::game   what the game is, for every plugin
     skill_names (data/skills.tsv → skill_table.inc; effect names too, from
     data/effects.tsv → effect_table.inc first),
     map_names (data/maps.tsv → map_table.inc), npc_names (data/npcs.tsv → npc_table.inc),
-    effect_book (the protocol's rules for effects: each plugin that reads them keeps one)
+    effect_book (the protocol's rules for effects: each plugin that reads them keeps one),
+    player_book (who is on the map and who of them is an enemy, by the same rule: the
+    Combat Power and PvP plugins keep one each), abyss_ranks (the season's 19 ranks)
 plugins/combat_meter/  aion2::meter (include prefix meter/; its AGENTS.md and README.md)
     types, combatant_registry, encounter_engine, meter_settings, fight_json,
     history_store, pull_grouping, fight_detail (what a fight keeps beyond its totals),
@@ -167,15 +171,19 @@ plugins/ping/    aion2::ping (include prefix ping/; its AGENTS.md and README.md)
     lateness, the graph's seconds)
 plugins/combat_power/  aion2::combat_power (include prefix combat_power/; its AGENTS.md
                  and README.md)
-    power_plugin, power_tracker (the map's players, their combat power and how far
-    they are, the local player's target)
+    power_plugin, power_tracker (the map's players by combat power and how far they
+    are, the local player's target)
+plugins/pvp/     aion2::pvp (include prefix pvp/; its AGENTS.md and README.md)
+    pvp_plugin, pvp_tracker (the local player's exchanges with enemies, each death
+    read as their kill, death or assist, the points that came with it, the session)
 src/pipeline/    aion2::pipeline   stream_demux (flows -> frames), pipeline (parser, then
                  each plugin switched on)
 src/app/         aion2::app
     app_settings, app_runtime (threads, history, recording), display_format,
     overlay_view (the Combat Meter's overlay), aura_view (the Auras'), ping_view
-    (the Ping's) and power_view (the Combat Power's; ImGui, behind HAVE_IMGUI),
-    overlay_chrome (what the four share, so they stay one look: the fonts, the frame,
+    (the Ping's), power_view (the Combat Power's) and pvp_view (the PvP's; ImGui,
+    behind HAVE_IMGUI),
+    overlay_chrome (what the five share, so they stay one look: the fonts, the frame,
     the header's buttons, the grip, the bars),
     overlay_visibility, app_frame (the app window's contents),
     update_check (release parsing, versions, the update balloon) and updater (check,
@@ -239,7 +247,7 @@ plugin; capture + the plugins ← pipeline ← app. No plugin depends on another
 | Capture (one per Npcap adapter, or the FileSource thread) | its pcap handle | `BoundedQueue<OwnedPacket>` (8192), `try_push` only. A full queue drops and counts, and the drop shows up as a TCP gap. Each Npcap thread also samples the capture clock against the performance counter (`ClockOffsetEstimator`, under its own mutex), which the engine reads before each packet and each tick. |
 | Npcap watcher | the loopback filter text | a mutex plus an atomic generation counter. Each capture thread applies a new filter itself between `pcap_next_ex` calls, because a pcap handle is not shared. |
 | Engine (`AppRuntime::run`) | `Pipeline`, `HistoryStore` writes, the recorder | publishes `LiveSnapshot` into a `SnapshotSlot` every 200 ms of capture time, and whenever the queue runs dry. Its clock is the packets' time; with the queue empty, the latest packet's plus the source's clock elapsed since it was dequeued (One clock). A fight's `FightDetail` is shared, never copied: a snapshot holds a pointer to it. Stopped (Exit, Update & restart), it drains the closed queue, ends the live fight (`Manual`, at the last packet's time) and saves it before it returns. |
-| UI (`wWinMain`) | the five windows (the app window and the meter, aura, ping and combat power overlays, each with its own ImGui context), the tray, `AppSettings`, the `Updater` | reads snapshots and the history index (copied under a mutex). Requests go to the engine as atomics: end fight, recording on/off, clear history. New meter and history settings and the plugin switches go through `AppRuntime::update_settings`, under the mutex, and so do the saved fights to delete or keep (`request_delete_fights`, `request_keep_fights`); the engine applies them on its next pass. |
+| UI (`wWinMain`) | the six windows (the app window and the meter, aura, ping, combat power and PvP overlays, each with its own ImGui context), the tray, `AppSettings`, the `Updater` | reads snapshots and the history index (copied under a mutex). Requests go to the engine as atomics: end fight, recording on/off, clear history, start the PvP session over. New meter and history settings and the plugin switches go through `AppRuntime::update_settings`, under the mutex, and so do the saved fights to delete or keep (`request_delete_fights`, `request_keep_fights`); the engine applies them on its next pass. |
 | Updater worker (one at a time) | the check or the download | `Updater::status()`, copied under its mutex, which the UI reads each frame. Staged files are moved into place on the UI thread (`apply_staged`). `stop()` cancels a download and joins, before the engine stops. |
 
 `make tsan` runs the suite under ThreadSanitizer. The `AppRuntime` tests drive real
@@ -461,7 +469,9 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
   - 33 36 has a u16 of unknown meaning between the name and the server: 1406 in
     all three of the second capture's, whose server was 9 where the same name turned
     up in other packets. Read as the server, it made the local player a character of
-    server 1406. Its flags were 0x37, where 45 36's are 0x07.
+    server 1406. Its flags were 0x37, where 45 36's are 0x07. The kill notice carries
+    one like it for its killer, whose thousands digit was the faction (Kill notice,
+    below).
   - The "class" u32 is not the class. In 45 36 it was 0x01010000, 0x02010000,
     0x01020000 or 0x02020000: a Gladiator and a Ranger shared one value, a Sorcerer
     and a Chanter another. `class_codes.cpp` stays empty, and skill codes give the
@@ -508,9 +518,8 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
   - **Combat power:** 45 36 is the player's whole record, 1,162 to 2,151 bytes in the
     arena capture: after the fields above come their HP, their gear slot by slot,
     their looks. Its last fields are a u32 of unknown meaning (the tag: `F4 CB 1F`
-    after a byte of 21, 24 or 26), a title and a rank perhaps (u32 each: 1,001 to
-    1,299, and 3 to 19), the combat power (u32), and five 00 bytes
-    (`read_combat_power`).
+    after a byte of 21, 24 or 26), a title (u32: 1,001 to 1,299), the Abyss rank
+    (u32, below), the combat power (u32), and five 00 bytes (`read_record_tail`).
     - **Checked against public character pages** (which give the official site's
       figure): the arena opponent's read 134,667 and another player's 188,962, both
       their page's figure to the point. A third read 187,649 against 188,087 hours
@@ -531,11 +540,43 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     - **Not read yet:** 4 of the dungeon capture's records had a title and no rank
       (13 bytes after the tag), and 2 of the map-20 capture's four bytes more
       between the rank and the figure. Those show "-".
-    - Item level (2,700 on the opponent's page) is not among these fields.
+    - The item level is not among these fields: it comes some 400 bytes before them
+      (Levels, below).
     - **33 36 does not end with it:** the local player's own record ends in a list of
       small u32s, and their combat power has not been found.
     - The arena sent the opponent's record three times in the match, the figure the
       same each time: it is neither hidden nor equalised there.
+  - **The Abyss rank** (`Identity::abyss_rank`): the u32 between the title and the
+    combat power, 1 to 19, which `game::abyss_rank_name` names from the season's list
+    (wikily.gg's, Season 1): 1 Supreme Commander, 2 Commander, 3 Marshal, 4 General, 5
+    to 9 the 5-Star to 1-Star Officer, 10 to 18 the First- to Ninth-Class Soldier, 19
+    Trainee.
+    - **Read off the figures, not stated anywhere:** the list has 19 ranks, and 358
+      of the seven captures' 370 records read 3 to 19, 19 the most common (86). The
+      lower the figure, the higher the combat power: 179,000 to 225,000 on average at
+      3 to 12, 164,000 at 13, 126,000 at 14, 83,000 to 97,000 at 15 to 19.
+    - Character pages show no rank, so none has been held against the game's own
+      display. A record with no title has none (a new character's).
+  - **Levels** (`Identity::level`, `item_level`; `read_levels`): some 400 bytes from
+    the end of 45 36, after a list of stats (a count, then a u16 key and an i32 value
+    each), whose last is key 551 (`27 02`): the level (u64), then the item level
+    (u32), the gear score of other sites. The value of key 551 was -3000 in every
+    record. The reader takes the one place in the last 512 bytes where key 551 is
+    followed by a level of 1 to 99 and an item level up to 9,999, and none where
+    there are two.
+    - All 370 records of the seven captures read: level 45 in 355, with item levels
+      of 887 to 3,326; 10 to 32 in the rest, with 12 to 270.
+    - **Checked against public character pages:** the arena opponent's 2,700 to the
+      point; two others read 2,991 against 3,008 and 3,120 against 3,145, pages read
+      days later.
+    - The local player's own record (33 36) is not read for either.
+  - **The local player's ranking points** (`Identity::ranking_points`;
+    `read_ranking_points`): in their own record (33 36), the u64 after the one `F4 CB
+    1F` tag of its last 256 bytes, 150 to 185 bytes from its end. Where a 73 e2 came
+    before one, the two agreed (Ranking points, below): 1,303,252 in the PvP
+    capture's record after its death and assist, 723,948 in the same-faction Abyss
+    capture's after its death. 1,500 on Oct 17, 1,007,840 on Nov 11, 1,298,955 on
+    Nov 13, 2,562,734 on Nov 18, 724,058 on Nov 27.
   - **The effects running on them** (`read_listed_effects`): both records list them,
     and no 2a 38 comes for what already runs as a player comes into view or onto a
     new map. A count u8, then per entry 2a 38's fields from its kind on: the kind
@@ -627,6 +668,41 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       fight 19 deaths came that way, each back up 3 to 17 s later, at full HP.
     - A killing hit can carry 0: the local player's did there (a heavy hit by the boss),
       though the same skill hit others for 77,635 and more.
+  - **Kill notice `04 8d`** (`KillNotice`): the victim varint, the killing blow's skill
+    u32 (as cast), the killer varint, a u16, the killer's name and their legion (a u8
+    length each), then a tail not read: 9 bytes, or 12 with an NPC killer's code
+    among them (u8, u8, the code varint, u32, u8, u8).
+    - **Every death in view:** monsters' at players' hands in the open world (5 of
+      the first capture's 6), the PvP capture's 25 (22 monsters, 3 players), a
+      dungeon's monsters and players.
+    - **The killer:** a player, with their name and legion (none for a player in no
+      legion); an NPC, with no name, its code in the tail; or, inside an instance, 0
+      for a player: the arena's three, 136 of the dungeon capture's 158 and 476 of
+      the Ludra capture's 502 (the rest were NPCs killing players). Who struck it is
+      then read off the hits (plugins/pvp/AGENTS.md, Kills, deaths and assists).
+    - **The arena's three** each came 50 ms after the opponent's HP 0, with the
+      skill of the local player's last hit on them.
+    - **At times the one word of a death:** in the same-faction Abyss capture the
+      local player's own came by it alone, with no HP 0 for them.
+    - **The u16** (`killer_group`): 1406 or 1401 for every killer of faction 1, 2402
+      for the two of faction 2, 0 with no player: the thousands digit is the
+      faction, the rest not known. The local player's own record carries such a u16
+      after their name (Identity, above). The tail's first byte was 0 or 1 with a
+      killer of faction 1, 2 with faction 2's.
+    - The Combat Meter does not read it; the PvP plugin does.
+  - **Ranking points `73 e2`** (`RankingPoints`): a 00, then the local player's
+    ranking points (u64), the Abyss's ranked figure, after each change. A death cost
+    1,000 in the PvP capture and 110 in the same-faction Abyss capture, an assist paid
+    5,289, the Abyss's monsters 2 and 6. Their own record carries the figure as they
+    enter a map (Identity, above).
+    - **In the same instant as the kill notice,** after it: the two deaths and the
+      assist of the captures, and the monsters' kills (one the local player's, one
+      another's).
+  - **Abyss Points `ab ff`** (`AbyssPoints`): the local player's Abyss Points (u64),
+    then the season's cap on them (u64), as they enter each map and after each
+    change. The cap was 3,500,000 on Nov 11 and 13, 4,500,000 on Nov 27. A death cost
+    none; the assist paid 2,998 and the monsters 2 and 6, with the ranking points.
+    - **The arena paid neither:** its three kills moved no total.
   - **War Mode `54 36`** (`WarMode`): id varint, then a u8, 01 for on. A player's
     War Mode (the game's switch for fighting the other faction outside the Abyss;
     NCSOFT's notes have it switched in a faction's own lands, 70 minutes apart at
@@ -854,7 +930,7 @@ the three captures read as a point on their map):
 - where the class is in 33 36 / 45 36, and what their "class" u32 and 33 36's extra
   u16 hold (`game/class_codes.cpp` is empty; skill codes give the class instead);
 - **around the combat power** (Identity, above): where the local player's own is,
-  what the tag, the two u32s before it and the stray bytes around it are (the
+  what the tag, the title before the rank and the stray bytes around them are (the
   frame's length, perhaps, where a byte follows the zeros), and whether a battlefield
   or another arena sends the record whole as the one-on-one arena did. The Combat
   Power plugin shows "-" for a record whose end does not read;
@@ -946,8 +1022,9 @@ the three captures read as a point on their map):
 - **the byte some listed effects carry before their position** (Identity, above), and
   what decides it;
 - **who is an enemy where neither the faction nor the side says.** The Combat Power
-  plugin marks the other faction, the other Abyss side, and whoever fights the
-  local player or their party (plugins/combat_power/AGENTS.md, Enemies). Still
+  and PvP plugins mark the other faction, the other Abyss side, and whoever fights
+  the local player or their party (`game::PlayerBook`;
+  plugins/combat_power/AGENTS.md, Enemies). Still
   open: a battlefield's teams before they fight (an arena's record carries no
   side), whether a rift sends a side, and whether any map but a dungeon mixes the
   factions as allies. The Combat Meter uses none of these yet: to it they are
@@ -970,6 +1047,27 @@ the three captures read as a point on their map):
   bytes before it end in a list, a byte longer in the Abyss (the side). A faction-2 character's,
   or one with more in that list, may run longer still, and the reader looks in two
   places only. Every own record of the captures is one faction-1 character's;
+- **the rest of the kill notice** (Kill notice, above): the u16's digits past the
+  faction's (1406, 1401, 2402), the tail's bytes but an NPC's code, and what comes
+  when several die in the same instant, or a summon strikes the blow;
+- **which kills pay, and what an assist is to the game.** The arena's three kills
+  moved no total, while the Abyss paid an assist 7.2 s after the local player's last
+  hit. Whether a battlefield's or a rift's pay, and what the game counts as an assist
+  (a time since the last hit, a share of the damage, the party), are not known: the
+  PvP plugin takes any hit in the 30 s before (plugins/pvp/AGENTS.md, Kills, deaths
+  and assists);
+- **several changes of points in one instant.** No capture has two records at once.
+  The PvP plugin gives each change to the oldest record of the second before that has
+  none (plugins/pvp/AGENTS.md, Points), which holds only if they come in the order of
+  the notices;
+- **why the ranking points fell** from 2,562,734 on Nov 18 to 724,058 on Nov 27
+  (Identity, above), with no capture between: a reset of the season, or a decay,
+  perhaps;
+- **the Abyss rank's figure** (Identity, above): read off the season's list by count
+  and order, and never held against a rank the game shows. Whether a record sent
+  again after a player's rank changes carries the new one is not known either;
+- **key 551 of the record's stats** (Levels, above): -3000 in every record, and the
+  stats before it (205, 206, 208, 214) not read.
 
 **The client's own files cannot fill in names.** They were checked on the Steam install
 in 2026-10.
@@ -994,6 +1092,7 @@ capture, one tray and one updater, around them.
 | Auras | `plugins/auras` | effects on the local player and theirs on their target, their cooldowns; the aura overlay | off |
 | Ping | `plugins/ping` | the latency to the game server off the game's own pong, the heartbeats' jitter, a graph; the ping overlay | off |
 | Combat Power | `plugins/combat_power` | other players' combat power as the game sends it: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, the other Abyss side, whoever fights the local player or their party); the combat power overlay | off |
+| PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score and combat power; the PvP overlay | off |
 
 - **One table names them.** `include/aion2/plugin_registry.hpp` holds each plugin's id,
   name, description, config section and default switch; the sidebar, the dashboard,
@@ -1002,14 +1101,16 @@ capture, one tray and one updater, around them.
   the engine thread, and keeps its own record of whatever it needs (the Auras plugin
   its own `Entities`, not the meter's registry). It depends on `src/protocol` and
   `src/game` only, never on another plugin, which the include roots enforce. Shared
-  game knowledge (names, classes) goes in `src/game`.
+  game knowledge (names, classes) goes in `src/game`, and so does a rule two plugins
+  need alike, as a book each keeps its own of (`game::EffectBook`,
+  `game::PlayerBook`).
 - **Every plugin is switchable.** Its master switch is `plugin_enabled` in its config
   section, on its page's header (`render_plugin_header`); while off, the page shows
   only the panel that turns it back on (`render_plugin_disabled_gate`). Off means the
   pipeline feeds it no events and no ticks, and its overlay hides. Switching it off
   takes effect on the engine thread through `AppRuntime::update_settings`
-  (`Pipeline::set_plugins`): the meter ends its live fight, the auras, the ping and
-  the combat power forget everything.
+  (`Pipeline::set_plugins`): the meter ends its live fight, the auras, the ping, the
+  combat power and the PvP forget everything.
   - **The meter switched back on is handed where it is.** While it is off the
     pipeline keeps the last map load, the last own `33 36` and the last party roster
     (`keep_for_meter`), and hands them over, in the order they came, as it comes back
@@ -1024,8 +1125,9 @@ capture, one tray and one updater, around them.
   recording, files. A plugin's figures belong on its own page.
 - **A new plugin** gets a descriptor in the table and its switch in `PluginSwitches`, a
   directory under `plugins/` with its `AGENTS.md` and `README.md`, its layer in the
-  Makefile's `layer_inc` and in CMake, its member in `Pipeline`, its page, and its keys
-  in its own config section.
+  Makefile's `layer_inc` and in CMake, its include directory in the Makefile's
+  `HEADERS` (the header check), its member in `Pipeline`, its page, and its keys in
+  its own config section.
 
 ---
 
@@ -1106,6 +1208,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
 | `aion2meter-replay --deaths --active --effects` | anywhere | A capture's fight detail, to check against what happened in game. |
 | `aion2meter-replay --ping` | anywhere | A capture's pongs, and per connection how their echo and the heartbeats spread. |
 | `aion2meter-replay --enemies` | anywhere | Who the Combat Power plugin takes for an enemy, when, and why: their side, a fight, their faction. |
+| `aion2meter-replay --pvp` | anywhere | The PvP plugin's kills, deaths and assists as it made them, each with its points, and the session's tally. |
 | CI `build-windows` | GitHub | The only MSVC build: the app, ctest, the replay smoke test, the zip. |
 | CI `installer` | GitHub (windows-2022, which has NSIS) | The installer around that exe, installed and uninstalled on the runner (`try-installer.ps1`). The release job takes the SHA-256 of every asset. |
 

@@ -1,0 +1,262 @@
+#include "game/player_book.hpp"
+
+#include "game/map_names.hpp"
+#include "game/skill_names.hpp"
+
+#include <string>
+
+namespace aion2::game {
+
+std::string PlayerBook::character_key(const std::string& name, uint16_t server) {
+    return name + '@' + std::to_string(server);
+}
+
+bool PlayerBook::follow(uint32_t connection, BookChange& change) {
+    if (!m_has_connection) {
+        m_has_connection = true;
+        m_connection = connection;
+        return true;
+    }
+    if (connection < m_connection) return false;
+    if (connection > m_connection) {
+        // Another server's ids: no one here is who they were. The local player's
+        // comes with their own record, or their own values.
+        m_connection = connection;
+        m_players.clear();
+        m_local = 0;
+        m_map_id = 0;
+        m_local_side = 0;
+        m_fought.clear();
+        change.forgot_all = true;
+    }
+    return true;
+}
+
+BookChange PlayerBook::on_identity(const proto::Identity& identity, uint32_t connection, Micros ts) {
+    BookChange change;
+    // A scan's look-alike pairs a name with some other number.
+    if (identity.id == 0 || identity.scanned || !follow(connection, change)) {
+        change.ignored = true;
+        return change;
+    }
+    if (identity.own) {
+        if (m_local != identity.id) change.local_changed = true;
+        m_local = identity.id;
+        if (identity.faction != 0) m_local_faction = identity.faction;
+        // The map's: none off the Abyss, so every own record says it.
+        m_local_side = identity.side;
+        m_local_record_ts = ts;
+        // The id was someone else's on the map before.
+        if (m_players.erase(identity.id) != 0) change.removed = identity.id;
+        return change;
+    }
+    if (identity.id == m_local) {
+        m_local = 0;
+        change.local_changed = true;
+    }
+    if (identity.name.empty()) return change;
+
+    // The same character under a new id: they left and came back, and what was
+    // known of them comes along.
+    MapPlayer carried;
+    EntityId moved_from = 0;
+    std::erase_if(m_players, [&](const auto& entry) {
+        const MapPlayer& p = entry.second;
+        if (entry.first == identity.id || p.name != identity.name || p.server != identity.server) return false;
+        carried = p;
+        moved_from = entry.first;
+        return true;
+    });
+
+    const auto found = m_players.find(identity.id);
+    if (found == m_players.end() && m_players.size() >= kMaxPlayers) return change;
+    change.moved_from = moved_from;
+    MapPlayer& player = found == m_players.end() ? m_players[identity.id] : found->second;
+    const bool same = player.name == identity.name && player.server == identity.server;
+    if (!same) {
+        // The id has passed to someone else.
+        change.replaced = true;
+        player = moved_from != 0 ? carried : MapPlayer{};
+        // Back in view: whatever killed them before, they were sent again.
+        player.dead = false;
+        // Where the last holder of the id stood is not where this one does, nor is
+        // their faction this one's.
+        player.has_position = false;
+        player.faction = 0;
+    }
+    player.id = identity.id;
+    player.name = identity.name;
+    player.server = identity.server;
+    // A record whose end did not read leaves what it gave before.
+    if (identity.combat_power != 0) player.combat_power = identity.combat_power;
+    if (identity.abyss_rank != 0) player.abyss_rank = identity.abyss_rank;
+    if (identity.level != 0) {
+        player.level = identity.level;
+        player.item_level = identity.item_level;
+    }
+    player.seen = ts;
+    if (identity.faction != 0) player.faction = identity.faction;
+    // Each record says the side, or that there is none (off the Abyss).
+    player.side = identity.side;
+    // Fights are the character's: one who fought, left view and came back is
+    // still marked, and a new holder of the id is not.
+    player.fought = m_fought.contains(character_key(player.name, player.server));
+    if (identity.has_position) {
+        player.has_position = true;
+        player.at = identity.position;
+    }
+    return change;
+}
+
+const MapPlayer* PlayerBook::find(EntityId id) const {
+    const auto found = m_players.find(id);
+    return found == m_players.end() ? nullptr : &found->second;
+}
+
+EnemyBy PlayerBook::enemy_by(const MapPlayer& player) const {
+    // The party fights alongside, whatever else is said of them.
+    if (m_party.contains(player.name)) return EnemyBy::None;
+    // A press between players was an attack in every capture, a dungeon's too
+    // (none was seen there), whatever the faction or the side.
+    if (player.fought) return EnemyBy::Fight;
+    // The Abyss: each record says the side, and a pairing can put a faction
+    // against itself, which the faction would not tell.
+    if (m_local_side != 0 && player.side != 0) return player.side != m_local_side ? EnemyBy::Side : EnemyBy::None;
+    if (m_local_faction == 0 || player.faction == 0 || player.faction == m_local_faction) return EnemyBy::None;
+    // A dungeon's party mixes both factions, and no one else is in there.
+    if (is_party_instance(m_map_id)) return EnemyBy::None;
+    return EnemyBy::Faction;
+}
+
+EnemyBy PlayerBook::enemy_by(EntityId id) const {
+    const MapPlayer* player = find(id);
+    return player != nullptr ? enemy_by(*player) : EnemyBy::None;
+}
+
+bool PlayerBook::ours(EntityId id) const {
+    if (id == 0) return false;
+    if (id == m_local) return true;
+    const MapPlayer* player = find(id);
+    return player != nullptr && m_party.contains(player->name);
+}
+
+void PlayerBook::note_fight(EntityId caster, EntityId target) {
+    if (ours(caster)) {
+        mark_fought(target);
+    } else if (ours(target)) {
+        mark_fought(caster);
+    }
+}
+
+void PlayerBook::mark_fought(EntityId id) {
+    const auto found = m_players.find(id);
+    if (found == m_players.end()) return;
+    MapPlayer& player = found->second;
+    // The party fights alongside; and a press on a corpse would raise it, not hurt
+    // it, should the game ever aim one.
+    if (player.fought || player.dead || m_party.contains(player.name)) return;
+    if (m_fought.size() >= kMaxPlayers) return;
+    m_fought.insert(character_key(player.name, player.server));
+    player.fought = true;
+}
+
+void PlayerBook::forget_fights() {
+    m_fought.clear();
+    for (auto& entry : m_players) entry.second.fought = false;
+}
+
+void PlayerBook::on_party(const proto::PartyRoster& roster) {
+    m_party.clear();
+    for (const proto::PartyMember& member : roster.members) m_party.insert(member.name);
+}
+
+void PlayerBook::place(EntityId id, const proto::Point& at) {
+    if (id == 0 || id == m_local) return;
+    if (const auto player = m_players.find(id); player != m_players.end()) {
+        player->second.has_position = true;
+        player->second.at = at;
+    }
+}
+
+void PlayerBook::on_position(const proto::Position& position, uint32_t connection) {
+    if (current(connection)) place(position.id, position.at);
+}
+
+void PlayerBook::on_effect(const proto::BuffApplied& effect, uint32_t connection) {
+    // A record's listed effects say where no one stands now.
+    if (effect.listed) return;
+    if (current(connection)) place(effect.caster, effect.caster_position);
+}
+
+BookChange PlayerBook::on_values(const proto::RemainingHp& values, uint32_t connection) {
+    BookChange change;
+    if (values.id == 0) {
+        change.ignored = true;
+        return change;
+    }
+    if (!values.self) {
+        // Anyone else's HP: 0 is dead, anything above it up again.
+        if (!values.has_hp || !current(connection)) return change;
+        if (const auto player = m_players.find(values.id); player != m_players.end()) {
+            player->second.dead = values.hp == 0;
+        }
+        return change;
+    }
+    if (!follow(connection, change)) {
+        change.ignored = true;
+        return change;
+    }
+    if (m_players.contains(values.id)) return change;
+    if (m_local != values.id) change.local_changed = true;
+    m_local = values.id;
+    return change;
+}
+
+BookChange PlayerBook::on_left_view(const proto::LeftView& left, uint32_t connection) {
+    BookChange change;
+    // The local player's own id comes too (once, reason 4): they are never in the book.
+    if (!current(connection) || left.id == m_local) return change;
+    if (m_players.erase(left.id) != 0) change.removed = left.id;
+    return change;
+}
+
+void PlayerBook::learn_class(EntityId id, uint32_t skill) {
+    const auto player = m_players.find(id);
+    if (player == m_players.end()) return;
+    const AionClass cls = class_of_skill(skill);
+    if (cls != AionClass::Unknown) player->second.cls = cls;
+}
+
+void PlayerBook::on_cast(const proto::SkillCast& cast, uint32_t connection) {
+    // Another connection's ids are another map's: its caster is someone else here.
+    if (!current(connection)) return;
+    learn_class(cast.caster, cast.skill);
+    // Not a passive going off (mode 0) nor a self-cast: a press aimed at someone.
+    if (cast.pressed && cast.target != cast.caster) note_fight(cast.caster, cast.target);
+}
+
+void PlayerBook::on_damage(const proto::Damage& damage, uint32_t connection) {
+    if (current(connection)) learn_class(damage.actor, damage.skill);
+}
+
+BookChange PlayerBook::on_map_load(const proto::MapLoad& map, uint32_t connection, Micros ts) {
+    BookChange change;
+    if (!follow(connection, change)) {
+        change.ignored = true;
+        return change;
+    }
+    if (m_map_id != 0 && m_map_id != map.map_id) {
+        std::erase_if(m_players, [&](const auto& entry) { return entry.second.seen + kEarlyArrival < ts; });
+        // Theirs too can come ahead of the load: their own record does.
+        if (m_local_record_ts + kEarlyArrival < ts) m_local_side = 0;
+        // A fight is the map's: on the next, they may be on the same side.
+        forget_fights();
+        change.new_map = true;
+    }
+    m_map_id = map.map_id;
+    return change;
+}
+
+void PlayerBook::clear() { *this = PlayerBook{}; }
+
+} // namespace aion2::game

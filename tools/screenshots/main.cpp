@@ -21,6 +21,7 @@
 #include "app/aura_view.hpp"
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
+#include "app/pvp_view.hpp"
 #include "app/game_icons.hpp"
 #include "app/overlay_chrome.hpp"
 #include "app/overlay_view.hpp"
@@ -319,6 +320,90 @@ combat_power::PowerSnapshot power_distance_demo() {
     p.has_local_position = true;
     p.in_view = 12;
     p.hostile_in_view = 1;
+    return p;
+}
+
+/// The PvP overlay.
+bool render_pvp(Scene& scene, const app::PvpSettings& settings, const std::filesystem::path& out_dir) {
+    app::PvpFrameInput input;
+    input.snapshot = &scene.snapshot;
+    input.settings = &settings;
+    input.scale = kScale;
+    return render_drawn(scene, out_dir, [&] { (void)app::draw_pvp(input); });
+}
+
+/// Forty minutes in Chaotic Lower Reshanta, up to `now`: three kills, a death and two
+/// assists, newest first, with what each earned or cost, and the tally and the
+/// points their sum. Invented players, as the fight's are.
+pvp::PvpSnapshot pvp_demo(Micros now) {
+    struct Made {
+        pvp::PvpKind kind;
+        double ago_s;
+        pvp::Opponent opponent;
+        uint32_t skill;
+        uint64_t damage;
+        int64_t ranking_points;
+        int64_t abyss_points;
+    };
+    const auto player = [](const char* name, game::AionClass cls, uint32_t combat_power, uint8_t rank,
+                           uint32_t item_level, const char* legion = "") {
+        pvp::Opponent o;
+        o.id = 200;
+        o.name = name;
+        o.server = 9;
+        o.cls = cls;
+        o.combat_power = combat_power;
+        o.abyss_rank = rank;
+        o.level = 45;
+        o.item_level = item_level;
+        o.legion = legion;
+        return o;
+    };
+    const Made made[] = {
+        {pvp::PvpKind::Kill, 42.0, player("Vaizel", game::AionClass::Ranger, 241'700, 7, 3'243), 15'020'000, 186'400,
+         5'812, 3'120},
+        {pvp::PvpKind::Assist, 138.0, player("Triniel", game::AionClass::Assassin, 198'300, 11, 2'987), 11'010'000,
+         64'900, 2'145, 1'480},
+        {pvp::PvpKind::Death, 410.0, player("Nezekan", game::AionClass::Templar, 226'900, 5, 3'318, "Dawnwardens"),
+         12'030'000, 141'200, -1'000, 0},
+        {pvp::PvpKind::Kill, 905.0, player("Marchutan", game::AionClass::Gladiator, 187'600, 14, 2'811), 15'010'000,
+         98'700, 4'230, 2'650},
+        {pvp::PvpKind::Assist, 1'480.0, player("Kaisinel", game::AionClass::Chanter, 176'300, 16, 2'760), 18'030'000,
+         23'400, 1'390, 940},
+        {pvp::PvpKind::Kill, 2'210.0, player("Yustiel", game::AionClass::Cleric, 168'900, 12, 2'702), 15'020'000,
+         77'300, 3'960, 2'410},
+    };
+    pvp::PvpSnapshot p;
+    p.map_id = 20;
+    p.session_start = now - 2'400 * kMicrosPerSecond;
+    for (const Made& m : made) {
+        pvp::PvpRecord r;
+        r.kind = m.kind;
+        r.ts = now - from_seconds(m.ago_s);
+        r.map_id = p.map_id;
+        r.opponent = m.opponent;
+        r.skill = m.skill;
+        r.damage = m.damage;
+        r.has_ranking_points = true;
+        r.ranking_points = m.ranking_points;
+        r.has_abyss_points = m.abyss_points != 0;
+        r.abyss_points = m.abyss_points;
+        p.feed.push_back(r);
+        switch (m.kind) {
+            case pvp::PvpKind::Kill: ++p.kills; break;
+            case pvp::PvpKind::Death: ++p.deaths; break;
+            case pvp::PvpKind::Assist: ++p.assists; break;
+        }
+        p.ranking_points_gained += m.ranking_points;
+        p.abyss_points_gained += m.abyss_points;
+    }
+    p.damage_dealt = 1'284'500;
+    p.damage_taken = 512'300;
+    p.has_ranking_points = true;
+    p.ranking_points = 1'318'420;
+    p.has_abyss_points = true;
+    p.abyss_points = 427'860;
+    p.abyss_points_cap = 4'500'000;
     return p;
 }
 
@@ -632,6 +717,29 @@ int main(int argc, char** argv) {
         scene.snapshot.power = combat_power::PowerSnapshot{};
         ok = render_power(scene, unlocked, out_dir) && ok;
     }
+    // The PvP overlay, locked, forty minutes into the Abyss, its atlas holding the
+    // emblems at its rows' size as the window's does.
+    ok = build_overlay_fonts(font, bold, app::kPvpEmblemPx) && ok;
+    app::PvpSettings pvp_settings;
+    pvp_settings.locked = true;
+    pipeline::LiveSnapshot pvp_snapshot = live.snapshot;
+    pvp_snapshot.pvp = pvp_demo(pvp_snapshot.now);
+    Scene pvp_scene{"overlay-pvp.png", static_cast<float>(pvp_settings.width),
+                    static_cast<float>(pvp_settings.height), pvp_snapshot};
+    ok = render_pvp(pvp_scene, pvp_settings, out_dir) && ok;
+    if (all) {
+        // Unlocked, with its header; and a session with nothing yet.
+        app::PvpSettings unlocked = pvp_settings;
+        unlocked.locked = false;
+        Scene scene = pvp_scene;
+        scene.file = "overlay-pvp-unlocked.png";
+        ok = render_pvp(scene, unlocked, out_dir) && ok;
+        scene.file = "overlay-pvp-empty.png";
+        scene.height = 130.0f;
+        scene.snapshot.pvp = pvp::PvpSnapshot{};
+        ok = render_pvp(scene, unlocked, out_dir) && ok;
+    }
+    ok = build_overlay_fonts(font, bold, kBaseFontSize) && ok;
     ImGuiContext* overlay_ctx = ImGui::GetCurrentContext();
 
     setup_app_imgui(font, bold);
@@ -718,6 +826,14 @@ int main(int argc, char** argv) {
     app::AppSettings power_app_settings = app_settings;
     power_app_settings.plugins.combat_power = true;
     ok = render_app(power_page, power_app_settings, out_dir) && ok;
+    // The PvP plugin's page, switched on, the session's records listed.
+    pipeline::LiveSnapshot pvp_page_snapshot = done.snapshot;
+    pvp_page_snapshot.pvp = pvp_demo(pvp_page_snapshot.now);
+    AppScene pvp_page{"app-pvp.png", pvp_page_snapshot, damage.history, {}};
+    pvp_page.view.page = app::AppPage::Pvp;
+    app::AppSettings pvp_app_settings = app_settings;
+    pvp_app_settings.plugins.pvp = true;
+    ok = render_app(pvp_page, pvp_app_settings, out_dir) && ok;
     if (all) {
         AppScene healing = damage;
         healing.file = "app-healing.png";

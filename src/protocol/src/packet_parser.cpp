@@ -34,6 +34,9 @@ constexpr uint8_t kTickNoAmount = 0x00;
 constexpr uint8_t kTickHealOnHit = 0x30;
 /// Positions are world coordinates: anything beyond this is not a position.
 constexpr float kMaxCoordinate = 1.0e7f;
+/// The most Abyss Points, or a cap on them, believed: the captures' cap was
+/// 4,500,000.
+constexpr uint64_t kMaxAbyssPoints = 1'000'000'000;
 constexpr size_t kPartyMemberPrefix = 10;  // mask, slot, account u64
 /// 00 8D kinds, and the stats that are current and max HP.
 constexpr uint8_t kValuesSelf = 1;
@@ -453,6 +456,9 @@ void PacketParser::parse(const Frame& frame, std::vector<ParsedEvent>& out) {
         case opcode::Death:
         case opcode::LeftView:
         case opcode::WarMode:
+        case opcode::KillNotice:
+        case opcode::RankingPoints:
+        case opcode::AbyssPoints:
         case opcode::MapLoad:
         case opcode::Damage:
         case opcode::Tick:
@@ -525,7 +531,15 @@ bool PacketParser::parse_known(const Frame& frame, std::vector<ParsedEvent>& out
             if (!id) return false;
             id->own = own;
             if (!id->name.empty()) read_identity_position(r, *id);
-            if (!own && !id->name.empty()) id->combat_power = read_combat_power(frame.body);
+            if (!own && !id->name.empty()) {
+                const RecordTail tail = read_record_tail(frame.body);
+                id->combat_power = tail.combat_power;
+                id->abyss_rank = tail.abyss_rank;
+                const Levels levels = read_levels(frame.body);
+                id->level = levels.level;
+                id->item_level = levels.item_level;
+            }
+            if (own && !id->name.empty()) id->ranking_points = read_ranking_points(frame.body);
             if (!id->name.empty()) remember_server(id->server);
             const EntityId who = id->id;
             const bool named = !id->name.empty();
@@ -562,6 +576,44 @@ bool PacketParser::parse_known(const Frame& frame, std::vector<ParsedEvent>& out
             const uint8_t state = r.u8();
             if (!r.ok() || !r.at_end() || id == 0 || state > 1) return false;
             emit(WarMode{id, state == 1});
+            return true;
+        }
+        case opcode::KillNotice: {
+            // The victim, the killing blow's skill, the killer, a u16 of unknown
+            // meaning, the killer's name and legion (a u8 length each, both empty
+            // for no player), then a tail not read: 9 bytes, or 12 with an NPC
+            // killer's code among them (AGENTS.md, Kill notice).
+            KillNotice k;
+            k.victim = normalize_entity_id(r.varint());
+            k.skill = r.u32le();
+            k.killer = normalize_entity_id(r.varint());
+            k.killer_group = r.u16le();
+            const auto name = r.bytes(r.u8());
+            const auto legion = r.bytes(r.u8());
+            if (!r.ok() || k.victim == 0) return false;
+            k.killer_name.assign(name.begin(), name.end());
+            k.killer_legion.assign(legion.begin(), legion.end());
+            // A name that is no character's, or a legion with no name, is another
+            // layout: a failure to look at, not a killer to name.
+            if (!k.killer_name.empty() && !is_character_name(k.killer_name)) return false;
+            if (!k.killer_legion.empty() && (k.killer_name.empty() || !is_legion_name(k.killer_legion))) return false;
+            emit(std::move(k));
+            return true;
+        }
+        case opcode::RankingPoints: {
+            // A 00 in every one seen, then the total.
+            const uint8_t lead = r.u8();
+            const uint64_t total = r.u64le();
+            if (!r.ok() || !r.at_end() || lead != 0 || total > kMaxRankingPoints) return false;
+            emit(RankingPoints{total});
+            return true;
+        }
+        case opcode::AbyssPoints: {
+            AbyssPoints a;
+            a.total = r.u64le();
+            a.cap = r.u64le();
+            if (!r.ok() || !r.at_end() || a.total > kMaxAbyssPoints || a.cap > kMaxAbyssPoints) return false;
+            emit(a);
             return true;
         }
         case opcode::MapLoad: {

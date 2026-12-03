@@ -11,6 +11,10 @@ on the engine thread and the capture clock: identities (`33 36`, `45 36`), casts
 (`02 38`), damage (`04 38`), own values (`00 8D`), map loads (`21 36`), the party's roster (`02 97`), and for
 distance the movement packets and effects (`2a 38`, `2b 38`). It keeps its own record
 of who is on the map, and who fought whom there: no fight of the meter's, no NPC.
+That record is a `game::PlayerBook`, whose rules are written down here (Who is on
+the map, Enemies): the PvP plugin keeps one too, and marks the same enemies. The
+tracker keeps the rest: the target, the local player's position and speed, the
+lists. A change to the book's rules is a change to both plugins.
 
 The app draws it: the combat power overlay (`src/app/src/power_view.cpp`) and the
 Combat Power page (`src/app/src/ui/view_power.cpp`).
@@ -31,7 +35,7 @@ carried no figure shows "-".
 
 ---
 
-## 👥 Who is on the map (`PowerTracker`)
+## 👥 Who is on the map (`game::PlayerBook`)
 
 - **A player** is an identity read from `45 36`, with a name. A scan's look-alike
   (`Identity::scanned`) names no one, as in the other plugins.
@@ -133,7 +137,7 @@ carried no figure shows "-".
 ## ⚔️ Enemies (`enemies_first`)
 
 - **Hostile** (`PowerRow::hostile`; why in `PowerRow::enemy_by`) is asked in this
-  order (`PowerTracker::enemy_by`):
+  order (`game::PlayerBook::enemy_by`, which the PvP plugin asks too):
   1. **A member of the local player's party** (the last `02 97`, by name) never is,
      whatever else is said of them.
   2. **Fought** (`EnemyBy::Fight`): a skill pressed (`02 38`, mode 2) by the local
@@ -164,7 +168,7 @@ carried no figure shows "-".
   - **Not a press:** a passive going off (mode 0), a self-cast, a press between two
     others, a press on a dead player (a corpse would be raised, not hurt, should the
     game ever aim one), a press over an older connection.
-  - **By character** (`m_fought`, name@server): one who fought, left view and came
+  - **By character** (the book's `m_fought`, name@server): one who fought, left view and came
     back under a new id is still marked; another character on their old id is not.
   - **The map's:** forgotten with another map or a newer connection; a reload of the
     same map keeps it (the same as the players, Who is on the map).
@@ -259,7 +263,8 @@ carried no figure shows "-".
 
 ## 🧪 Tests
 
-`tests/test_combat_power.cpp` (the tracker, the layout) and `tests/test_parser.cpp`
+`tests/test_combat_power.cpp` (the tracker, the layout), `tests/test_player_book.cpp`
+(the book's rules on their own) and `tests/test_parser.cpp`
 (the record's end, built by `wire::player_body` in each shape the capture showed, and
 the side). To check a real capture: `aion2meter-replay <capture> --events` prints
 `cp N`, `faction`, `side`, `mask` and `flags` per player, and `--enemies` who the

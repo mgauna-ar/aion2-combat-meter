@@ -794,8 +794,84 @@ TEST_CASE(OverlayVisibility, CombatPowerFollowsItsPluginAndItsOwnConditions) {
     TEST_ASSERT(power_shown(s, now));
 }
 
+TEST_CASE(AppSettings, PvpSettingsRoundTripAndAreSanitized) {
+    AppSettings s;
+    TEST_ASSERT_FALSE(s.plugins.pvp);  // off until asked for
+    s.plugins.pvp = true;
+    s.pvp.locked = true;
+    s.pvp.y = 420;
+    s.pvp.height = 300;
+    TEST_ASSERT(s.pvp.show_points);
+    s.pvp.show_points = false;
+    TEST_ASSERT(s.pvp.show_damage);
+    s.pvp.show_damage = false;
+    TEST_ASSERT(s.pvp.show_feed);
+    s.pvp.feed_rows = 7;
+    s.pvp.hide_when_game_unfocused = true;
+    TEST_ASSERT_FALSE(s.pvp.hide_when_empty);
+    s.pvp.hide_when_empty = true;
+    const config::JsonValue json = settings_to_json(s);
+    TEST_ASSERT(json["pvp"]["plugin_enabled"].as_bool(false));
+    const AppSettings back = settings_from_json(json);
+    TEST_ASSERT(back.plugins.pvp);
+    TEST_ASSERT(back.pvp.locked);
+    TEST_ASSERT_EQ(back.pvp.y, 420);
+    TEST_ASSERT_EQ(back.pvp.height, 300);
+    TEST_ASSERT_FALSE(back.pvp.show_points);
+    TEST_ASSERT_FALSE(back.pvp.show_damage);
+    TEST_ASSERT(back.pvp.show_feed);
+    TEST_ASSERT_EQ(back.pvp.feed_rows, 7);
+    TEST_ASSERT(back.pvp.hide_when_game_unfocused);
+    TEST_ASSERT(back.pvp.hide_when_empty);
+    // The other plugins' switches are their own.
+    TEST_ASSERT_FALSE(back.plugins.combat_power);
+
+    config::JsonValue bad = json;
+    bad["pvp"]["feed_rows"] = 50.0;
+    bad["pvp"]["width"] = 5.0;
+    bad["pvp"]["scale"] = 9.0;
+    bad["pvp"]["opacity"] = 0.01;
+    const AppSettings clean = settings_from_json(bad);
+    TEST_ASSERT_EQ(clean.pvp.feed_rows, kMaxPvpFeed);
+    TEST_ASSERT_EQ(clean.pvp.width, 200);
+    TEST_ASSERT_NEAR(clean.pvp.scale, 2.5f, 1e-6f);
+    TEST_ASSERT_NEAR(clean.pvp.opacity, kMinOverlayOpacity, 1e-6f);
+    bad["pvp"]["feed_rows"] = 0.0;
+    TEST_ASSERT_EQ(settings_from_json(bad).pvp.feed_rows, kMinPvpFeed);
+}
+
+TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
+    AppSettings s;
+    OverlayConditions now;
+    now.game_in_front = false;
+    TEST_ASSERT_FALSE(pvp_shown(s, now));  // the plugin is off by default
+    s.plugins.pvp = true;
+    TEST_ASSERT(pvp_shown(s, now));
+    s.pvp.hide_when_game_unfocused = true;
+    TEST_ASSERT(pvp_shown(s, now));  // unlocked: always findable
+    s.pvp.locked = true;
+    TEST_ASSERT_FALSE(pvp_shown(s, now));
+    now.game_in_front = true;
+    TEST_ASSERT(pvp_shown(s, now));
+    // The Abyss is no dungeon, and the overlay has no such condition.
+    now.in_dungeon = false;
+    TEST_ASSERT(pvp_shown(s, now));
+    // Nothing yet: hidden only when asked, and only while locked.
+    now.pvp_empty = true;
+    TEST_ASSERT(pvp_shown(s, now));
+    s.pvp.hide_when_empty = true;
+    TEST_ASSERT_FALSE(pvp_shown(s, now));
+    s.pvp.locked = false;
+    TEST_ASSERT(pvp_shown(s, now));
+    // The other overlays' conditions are theirs.
+    s.pvp.locked = true;
+    now.pvp_empty = false;
+    now.power_empty = true;
+    TEST_ASSERT(pvp_shown(s, now));
+}
+
 TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
-    aion2::plugins::PluginSwitches on{false, false, false, false};
+    aion2::plugins::PluginSwitches on{false, false, false, false, false};
     for (const auto& d : aion2::plugins::ALL) {
         TEST_ASSERT_FALSE(on.enabled(d.id));
         on.set(d.id, true);
@@ -803,7 +879,7 @@ TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
         TEST_ASSERT(aion2::plugins::find(d.id).id == d.id);
     }
     TEST_ASSERT(on == aion2::plugins::ALL_ON);
-    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{4});
+    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{5});
 }
 
 TEST_CASE(AppSettings, MissingFileGivesDefaults) {

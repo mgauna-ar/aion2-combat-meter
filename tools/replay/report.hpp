@@ -7,6 +7,7 @@
 #include "ping/ping_tracker.hpp"
 #include "pipeline/pipeline.hpp"
 #include "pipeline/stream_demux.hpp"
+#include "pvp/pvp_plugin.hpp"
 #include "protocol/events.hpp"
 #include "protocol/frame_decoder.hpp"
 #include "protocol/packet_parser.hpp"
@@ -42,6 +43,8 @@ struct ReportOptions {
     /// Each player the Combat Power plugin takes for an enemy, as they become one and
     /// stop being one, and why: their side, a fight, their faction.
     bool enemies{false};
+    /// The PvP plugin's kills, deaths and assists, with their points, and its totals.
+    bool pvp{false};
     /// The effects and skills no table names, counted.
     bool unnamed{false};
     bool unknown{false};
@@ -75,6 +78,8 @@ public:
     void print_ping() const;
     /// The effects and skills no table names, the most seen first (--unnamed).
     void print_unnamed() const;
+    /// The PvP plugin's records, oldest first, and the session's tally (--pvp).
+    void print_pvp(const pvp::PvpPlugin& plugin) const;
 
     [[nodiscard]] uint64_t frames() const;
     [[nodiscard]] size_t distinct_opcodes() const { return m_stats.size(); }
