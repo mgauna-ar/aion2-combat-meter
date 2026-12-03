@@ -110,19 +110,8 @@ const char* const kTipBlock = "BLOC: hits the target blocked, of the direct hits
 
 } // namespace
 
-namespace {
-
-/// A table of `rows` whole: the header and the rows, with a little slack so a table
-/// that fits never scrolls.
-float fit_table_h(size_t rows) {
-    const float row_h = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
-    return table_header_height() + static_cast<float>(rows) * row_h + m(6.0f);
-}
-
-} // namespace
-
 float table_height(size_t rows, bool breakdown_open) {
-    return std::min(fit_table_h(rows), breakdown_open ? fill_h(0.0f) * 0.5f : fill_h(0.0f));
+    return std::min(fit_table_height(rows), breakdown_open ? fill_h(0.0f) * 0.5f : fill_h(0.0f));
 }
 
 float begin_fit_card(const char* id) {
@@ -136,7 +125,7 @@ float begin_fit_card(const char* id) {
 float fit_card_table_h(size_t rows, float room) {
     // What the card has left under what it holds already, less its bottom padding.
     const float left = room - ImGui::GetCursorPosY() - m(metrics::CardPad);
-    return std::min(fit_table_h(rows), std::max(left, fit_table_h(2)));
+    return std::min(fit_table_height(rows), std::max(left, fit_table_height(2)));
 }
 
 void select_hint(const char* what) {

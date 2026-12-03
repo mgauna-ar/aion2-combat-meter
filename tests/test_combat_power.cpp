@@ -1127,3 +1127,118 @@ TEST_CASE(PowerView, TheListMarksTheTargetOrShowsItAboveTheStrongest) {
     // Nothing to draw before anyone is seen.
     TEST_ASSERT(app::power_layout(PowerSnapshot{}, app::PowerSettings{}).empty());
 }
+
+namespace {
+
+/// `who`, with the Abyss rank, level and item level their record's end gave.
+proto::Identity ranked(proto::Identity who, uint8_t rank, uint8_t level, uint32_t item_level) {
+    who.abyss_rank = rank;
+    who.level = level;
+    who.item_level = item_level;
+    return who;
+}
+
+} // namespace
+
+TEST_CASE(CombatPower, RowsCarryTheRankAndLevelsTheirRecordGave) {
+    PowerTracker t = duel();
+    // The arena capture's opponent: item level 2,700, their character page's.
+    t.on_identity(ranked(player(227, "Nezekan", 134'667), 6, 45, 2'700), 2, at(2));
+    t.on_identity(player(300, "Zikel", 90'000), 2, at(2));  // a record whose end gave neither
+    t.on_cast(press(kMe, 227), 2, at(3));
+    PowerSnapshot s = t.snapshot(at(4));
+    const PowerRow opponent = row_named(s, "Nezekan");
+    TEST_ASSERT_EQ(opponent.abyss_rank, uint8_t{6});
+    TEST_ASSERT_EQ(opponent.level, uint8_t{45});
+    TEST_ASSERT_EQ(opponent.item_level, 2'700u);
+    TEST_ASSERT_EQ(row_named(s, "Zikel").abyss_rank, uint8_t{0});
+    TEST_ASSERT_EQ(row_named(s, "Zikel").level, uint8_t{0});
+    TEST_ASSERT_EQ(row_named(s, "Zikel").item_level, 0u);
+    // The target, the enemies' list and replay's --enemies carry them too.
+    TEST_ASSERT_EQ(s.target.abyss_rank, uint8_t{6});
+    TEST_ASSERT_EQ(s.target.item_level, 2'700u);
+    TEST_ASSERT_EQ(s.enemies.size(), size_t{1});
+    TEST_ASSERT_EQ(s.enemies[0].level, uint8_t{45});
+    TEST_ASSERT_EQ(s.enemies[0].item_level, 2'700u);
+    TEST_ASSERT_EQ(t.all_enemies().size(), size_t{1});
+    TEST_ASSERT_EQ(t.all_enemies()[0].abyss_rank, uint8_t{6});
+    // Sent again with an end that did not read: what it gave stays, as the figure does.
+    t.on_identity(player(227, "Nezekan", 0), 2, at(5));
+    s = t.snapshot(at(6));
+    TEST_ASSERT_EQ(row_named(s, "Nezekan").abyss_rank, uint8_t{6});
+    TEST_ASSERT_EQ(row_named(s, "Nezekan").item_level, 2'700u);
+    // A character back under a new id brings them along; whoever is given an id
+    // brings their own.
+    t.on_identity(player(555, "Nezekan", 0), 2, at(7));
+    t.on_identity(player(300, "Marchutan", 60'000), 2, at(7));
+    s = t.snapshot(at(8));
+    TEST_ASSERT_EQ(row_named(s, "Nezekan").id, EntityId{555});
+    TEST_ASSERT_EQ(row_named(s, "Nezekan").abyss_rank, uint8_t{6});
+    TEST_ASSERT_EQ(row_named(s, "Marchutan").item_level, 0u);
+}
+
+TEST_CASE(PowerView, FormatsTheGearScoreAsThePvpOverlayDoes) {
+    TEST_ASSERT(app::format_gear_score(0).empty());
+    TEST_ASSERT_EQ(app::format_gear_score(887), std::string("887 GS"));
+    TEST_ASSERT_EQ(app::format_gear_score(3'169), std::string("3,169 GS"));
+}
+
+TEST_CASE(PowerView, TheRowsShowTheRankAndGearScoreWhereThereIsRoom) {
+    using app::RowExtras;
+    using app::RowWidths;
+    constexpr float kGap = 6.0f;
+    constexpr float kLeast = 20.0f;
+    // Two rows with room for everything: each rank whole, and the gear scores in a
+    // column as wide as the wider (50).
+    const RowWidths a{260.0f, 60.0f, 80.0f, 50.0f};
+    const RowWidths b{260.0f, 50.0f, 100.0f, 46.0f};
+    RowExtras e = RowExtras::fit({a, b}, kGap, kLeast);
+    TEST_ASSERT(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks.size(), size_t{2});
+    TEST_ASSERT_EQ(e.ranks[0], 80.0f);
+    TEST_ASSERT_EQ(e.ranks[1], 100.0f);
+
+    // Narrower: the rank comes first. Short of room for the first row's whole rank
+    // beside the column (60 + 6 + 80 + 6 + 50 = 202), no row has a gear score.
+    const auto at_room = [](RowWidths r, float room) {
+        r.room = room;
+        return r;
+    };
+    e = RowExtras::fit({at_room(a, 200.0f), at_room(b, 200.0f)}, kGap, kLeast);
+    TEST_ASSERT_FALSE(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks[0], 80.0f);
+    TEST_ASSERT_EQ(e.ranks[1], 100.0f);
+    // Narrower still: the ranks are cut to their rows.
+    e = RowExtras::fit({at_room(a, 140.0f), at_room(b, 140.0f)}, kGap, kLeast);
+    TEST_ASSERT_FALSE(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks[0], 74.0f);
+    TEST_ASSERT_EQ(e.ranks[1], 84.0f);
+
+    // A row with no gear score holds no column back, and its rank stops before it;
+    // one with no rank needs room for its name and the column alone.
+    const RowWidths no_score{260.0f, 60.0f, 200.0f, 0.0f};
+    const RowWidths no_rank{260.0f, 190.0f, 0.0f, 50.0f};
+    e = RowExtras::fit({a, b, no_score, no_rank}, kGap, kLeast);
+    TEST_ASSERT(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks[2], 138.0f);  // 260 - 60 - 6 - (50 + 6)
+    TEST_ASSERT_EQ(e.ranks[3], 0.0f);
+
+    // Too little room for more than a stub of the rank: none.
+    e = RowExtras::fit({RowWidths{100.0f, 80.0f, 80.0f, 0.0f}}, kGap, kLeast);
+    TEST_ASSERT_EQ(e.ranks[0], 0.0f);  // 14 left
+    // A name cut to its row: neither.
+    e = RowExtras::fit({RowWidths{180.0f, 200.0f, 80.0f, 50.0f}}, kGap, kLeast);
+    TEST_ASSERT_FALSE(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks[0], 0.0f);
+    // Nothing known of anyone: nothing.
+    e = RowExtras::fit({RowWidths{220.0f, 60.0f, 0.0f, 0.0f}}, kGap, kLeast);
+    TEST_ASSERT_FALSE(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks[0], 0.0f);
+    TEST_ASSERT(RowExtras::fit({}, kGap, kLeast).ranks.empty());
+
+    // The layout draws them unless switched off.
+    app::PowerSettings settings;
+    TEST_ASSERT(app::power_layout(PowerSnapshot{}, settings).rank_and_gear_score);
+    settings.show_rank_and_gear_score = false;
+    TEST_ASSERT_FALSE(app::power_layout(PowerSnapshot{}, settings).rank_and_gear_score);
+}

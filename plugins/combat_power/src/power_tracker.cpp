@@ -101,6 +101,9 @@ PowerRow PowerTracker::row_of(const game::MapPlayer& player) {
     row.cls = player.cls;
     row.combat_power = player.combat_power;
     row.dead = player.dead;
+    row.abyss_rank = player.abyss_rank;
+    row.level = player.level;
+    row.item_level = player.item_level;
     return row;
 }
 

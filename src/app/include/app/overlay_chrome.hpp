@@ -68,6 +68,9 @@ public:
 /// The current font's ascent at the size it draws: what puts text of two sizes on one
 /// baseline.
 [[nodiscard]] float font_ascent();
+/// How far below the current font's line caption text sits on the same baseline: a
+/// caption after a name.
+[[nodiscard]] float caption_drop();
 
 /// How wide `s` is in the bold font, for laying a line out before it is drawn.
 [[nodiscard]] float bold_text_width(const std::string& s);

@@ -196,10 +196,10 @@ src/app/         aion2::app
     saved fights as data: what is selected, the day headers, the runs' titles, what
     a delete asks; no ImGui)
     src/ui/      the app window's pages (a page per plugin, opened by plugin_page's
-                 header and master switch), theme, widgets, table (the meter's tables)
-                 and Lucide icons (ported from ffxiv-hub; ImGui, behind HAVE_IMGUI);
-                 the Combat Meter page's view_timeline, view_deaths, view_effects and
-                 view_casts
+                 header and master switch), theme, widgets, table (the tables of the
+                 meter's, the combat power's and the PvP's pages) and Lucide icons
+                 (ported from ffxiv-hub; ImGui, behind HAVE_IMGUI); the Combat Meter
+                 page's view_timeline, view_deaths, view_effects and view_casts
     src/win32/   main.cpp, app_window, overlay_window: Windows only
 packaging/windows/  installer.nsi (the per-user installer, NSIS) and try-installer.ps1
                  (installs and uninstalls it on CI's runner)
@@ -1091,7 +1091,7 @@ capture, one tray and one updater, around them.
 | Combat Meter | `plugins/combat_meter` | fights: damage, healing, damage taken, the boss, the history; the meter overlay | on |
 | Auras | `plugins/auras` | effects on the local player and theirs on their target, their cooldowns; the aura overlay | off |
 | Ping | `plugins/ping` | the latency to the game server off the game's own pong, the heartbeats' jitter, a graph; the ping overlay | off |
-| Combat Power | `plugins/combat_power` | other players' combat power as the game sends it: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, the other Abyss side, whoever fights the local player or their party); the combat power overlay | off |
+| Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, the other Abyss side, whoever fights the local player or their party); the combat power overlay | off |
 | PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score and combat power; the PvP overlay | off |
 
 - **One table names them.** `include/aion2/plugin_registry.hpp` holds each plugin's id,

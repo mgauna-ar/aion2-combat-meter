@@ -723,6 +723,8 @@ TEST_CASE(AppSettings, CombatPowerSettingsRoundTripAndAreSanitized) {
     s.power.enemies_first = false;
     TEST_ASSERT_FALSE(s.power.only_enemies);  // everyone until asked
     s.power.only_enemies = true;
+    TEST_ASSERT(s.power.show_rank_and_gear_score);  // where there is room, until switched off
+    s.power.show_rank_and_gear_score = false;
     s.power.hide_when_game_unfocused = true;
     TEST_ASSERT_FALSE(s.power.hide_when_empty);
     s.power.hide_when_empty = true;
@@ -738,6 +740,7 @@ TEST_CASE(AppSettings, CombatPowerSettingsRoundTripAndAreSanitized) {
     TEST_ASSERT(back.power.sort_by_distance);
     TEST_ASSERT_FALSE(back.power.enemies_first);
     TEST_ASSERT(back.power.only_enemies);
+    TEST_ASSERT_FALSE(back.power.show_rank_and_gear_score);
     TEST_ASSERT(back.power.hide_when_game_unfocused);
     TEST_ASSERT(back.power.hide_when_empty);
     TEST_ASSERT_FALSE(back.power.show_in_dungeons_only);

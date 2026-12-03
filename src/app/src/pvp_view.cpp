@@ -50,8 +50,7 @@ const char* pvp_kind_label(pvp::PvpKind kind) noexcept {
 }
 
 std::string opponent_stats(const pvp::Opponent& o) {
-    std::string out;
-    if (o.item_level != 0) out = format_grouped(o.item_level) + " GS";
+    std::string out = format_gear_score(o.item_level);
     if (o.combat_power != 0) {
         if (!out.empty()) out += kDot;
         out += format_power_short(o.combat_power) + " CP";
@@ -116,13 +115,6 @@ Rgb ranking_color(int64_t points) noexcept {
 /// points beside them.
 Rgb abyss_color(int64_t points) noexcept {
     return points > 0 ? chrome::lighten(colors::Accent, 0.25f) : points < 0 ? colors::Death : colors::TextDim;
-}
-
-/// How far down a caption sits so it shares the body text's baseline.
-float caption_drop() {
-    const float body = chrome::font_ascent();
-    const chrome::CaptionScope caption;
-    return std::max(body - chrome::font_ascent(), 0.0f);
 }
 
 /// A figure of the header, in the display font, over its caption.
@@ -212,7 +204,7 @@ void draw_damage(const pvp::PvpSnapshot& p, const PvpLayout& layout, float scale
     ImGui::Dummy(ImVec2(width, line + gap + bar_h));
     if (width <= 0.0f) return;
 
-    const float drop = caption_drop();
+    const float drop = chrome::caption_drop();
     const float label_gap = 5.0f * scale;
     const std::string dealt = format_amount(p.damage_dealt);
     const std::string taken = format_amount(p.damage_taken);
@@ -306,7 +298,7 @@ void draw_record(const pvp::PvpRecord& r, const PvpLayout& layout, const FeedCol
     const float pad = 7.0f * scale;
     const float y1 = origin.y + (row_h - 2.0f * line) * 0.5f;
     const float y2 = y1 + line;
-    const float drop = caption_drop();
+    const float drop = chrome::caption_drop();
     const float emblem = std::min(kPvpEmblemPx * scale, row_h - 4.0f * scale);
     const float emblem_x = origin.x + pad;
     const int icon = class_icon(r.opponent.cls);

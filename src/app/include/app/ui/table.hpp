@@ -1,12 +1,14 @@
 #pragma once
 
-// The tables of the Combat Meter page: columns that drop by priority when the
-// table is narrow, and the cells its tabs share.
+// The tables of the app window's pages (the Combat Meter's, the Combat Power's, the
+// PvP's): columns that drop by priority when the table is narrow, and the cells
+// they share.
 
 #include "app/imgui_guard.hpp"
 #include "app/ui/theme.hpp"
 #include "meter/types.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -39,6 +41,10 @@ bool begin_table(const char* id, const Column* cols, int count, float height);
 /// to its rows, whose own rows are a text line high.
 [[nodiscard]] float table_header_height();
 
+/// A table of `rows` whole: the header and the rows, with a little slack so a table
+/// that fits never scrolls.
+[[nodiscard]] float fit_table_height(size_t rows);
+
 /// A cell's text; nothing for a column dropped for width.
 void cell(int column, uint32_t color, const std::string& text);
 
@@ -51,6 +57,8 @@ void effect_cell(int column, uint32_t buff_id, uint32_t source_skill, uint32_t c
 
 /// A player's name in their class's colour, after their class's emblem.
 void player_cell(int column, const std::string& name, game::AionClass cls);
+/// The same in `color`, and in bold with `bold`: a row a page marks.
+void player_cell(int column, const std::string& name, game::AionClass cls, uint32_t color, bool bold);
 
 /// A row's colour: its class's, the accent for the local player whose class is not
 /// known, and grey for anyone else's.

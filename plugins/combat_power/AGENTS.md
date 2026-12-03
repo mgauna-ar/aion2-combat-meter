@@ -40,7 +40,10 @@ carried no figure shows "-".
 - **A player** is an identity read from `45 36`, with a name. A scan's look-alike
   (`Identity::scanned`) names no one, as in the other plugins.
 - **The figure is kept as sent.** A record sent again whose end did not read (0)
-  leaves the figure it gave before.
+  leaves the figure it gave before. So do the Abyss rank, the level and the item
+  level (`Identity::abyss_rank`, `level`, `item_level`; the gear score is the item
+  level), which every row carries (`PowerRow`, last so a row written out in order
+  needs no change) and nothing works out from gear either.
 - **One row a character.** The same name and server under a new id is that player
   come back: the old row goes, and what was known of them (class, figure, being the
   target) moves to the new id. An id that passes to another character starts clean.
@@ -114,6 +117,23 @@ carried no figure shows "-".
 - **Figures in the overlay are short** (`format_power_short`: three figures, 135k,
   98.3k, 1.23M): the row's room goes to the name and the distance. The page's tiles
   keep `format_power`'s whole figure. The bars compare the whole figures.
+- **The rank and the gear score where a row has room** (`show_rank_and_gear_score`,
+  on by default; `RowExtras::fit`, data the tests check): the rank in gold caption
+  type after the name (`game::abyss_rank_name`), the gear score (`format_gear_score`,
+  "2,700 GS", as the PvP overlay writes it) dim, right-aligned in a column left of
+  the widest combat power. The user's calls (2026-12-03): shown by default behind a
+  switch, and the rank first.
+  - **The rank first:** cut to fit its row, after the whole name, and left out when
+    less room than four dots' width is left, which a stub ("F...") would be. The
+    name is never cut for it.
+  - **The gear scores are one column or none:** drawn only where every row that has
+    one keeps its whole name and its whole rank beside it, and then every rank stops
+    before it. Decided row by row, rows showed a gear score here and a rank there:
+    a long name, or the distance's column, took one row's room and not another's.
+    At the default width (260) the ranks show and the gear scores do not; widened
+    (360 in the README's picture), both.
+  - **Every row is planned before any is drawn** (`plan_row`, `row_columns`): the
+    column needs every row's widths, and the figures' column is the widest figure's.
 - **The distance has a column right of the bar,** on the window's dark ground, in
   a yellow badge (a border and a faint fill, as tall as the bar) so it stands apart
   from names and figures, one width for every row so they line up. Drawn in muted grey
@@ -125,6 +145,16 @@ carried no figure shows "-".
   at shows on a line of their own. It was how an arena's opponent of the local
   player's own faction showed, before a fight marked them (Enemies, below); the
   user chose it over losing the opponent.
+- **The page's Players tab** (`players_tab`, `src/app/src/ui/view_power.cpp`) lists
+  what `power_layout` gives for the overlay's settings with the list on and at its
+  longest (`kMaxPowerList`, `kMaxListed`): the overlay's order, its `only_enemies`,
+  the target first where the list leaves them out. Not the snapshot's whole
+  `players`: a union of four orders' cuts, shown in one, would list a weak player
+  near by over a stronger one in no cut. Its columns are the PvP page's, dropped by
+  priority on a narrow window (the distance, the gear score, then the rank); the
+  distance's only while the layout draws distances. An enemy's name is red, the
+  target's bold, a dead player's dimmed. The settings are a tab away, as on the PvP
+  page.
 - **Hide when empty** (`hide_when_empty`): while locked, `power_shown` hides the
   overlay when `power_layout(...).empty()` (no target, no rows), which the UI thread
   works out each frame into `OverlayConditions::power_empty`.
@@ -263,9 +293,10 @@ carried no figure shows "-".
 
 ## 🧪 Tests
 
-`tests/test_combat_power.cpp` (the tracker, the layout), `tests/test_player_book.cpp`
-(the book's rules on their own) and `tests/test_parser.cpp`
-(the record's end, built by `wire::player_body` in each shape the capture showed, and
-the side). To check a real capture: `aion2meter-replay <capture> --events` prints
-`cp N`, `faction`, `side`, `mask` and `flags` per player, and `--enemies` who the
-plugin takes for an enemy, when, and why (side, fought, faction).
+`tests/test_combat_power.cpp` (the tracker, the layout, the rows' rank and gear score
+and where they fit), `tests/test_player_book.cpp` (the book's rules on their own) and
+`tests/test_parser.cpp` (the record's end, built by `wire::player_body` in each shape
+the capture showed, and the side). To check a real capture: `aion2meter-replay
+<capture> --events` prints `cp N`, `rank N`, `level N il N`, `faction`, `side`,
+`mask` and `flags` per player, and `--enemies` who the plugin takes for an enemy,
+when, and why (side, fought, faction).
