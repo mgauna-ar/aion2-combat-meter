@@ -3,9 +3,9 @@
 **Your buffs and debuffs, yours on the enemy you fight, and your cooldowns, as bars or
 icons in an overlay of their own, with alerts: a chain skill on offer, a cooldown back,
 your HP running low, a buff you watch for missing. Pin the buffs you care about, and only
-those show.** One of the meter's four plugins
-(the others are the [Combat Meter](../combat_meter/README.md), [Ping](../ping/README.md) and
-[Combat Power](../combat_power/README.md)). Off until you switch it
+those show.** One of the meter's five plugins
+(the others are the [Combat Meter](../combat_meter/README.md), [Ping](../ping/README.md),
+[Combat Power](../combat_power/README.md) and [PvP](../pvp/README.md)). Off until you switch it
 on, at the top right of the app window's **Auras** page; switching it on shows its
 overlay.
 

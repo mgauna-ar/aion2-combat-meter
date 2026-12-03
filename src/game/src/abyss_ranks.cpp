@@ -9,7 +9,7 @@ namespace aion2::game {
 namespace {
 
 /// The season's ranks, highest first, as wikily.gg lists them for Season 1. The
-/// captures' records read 1 to 19, the higher ranks with the more combat power.
+/// captures' records read 3 to 19, the higher ranks with the more combat power.
 constexpr std::array<std::string_view, proto::kMaxAbyssRank> kRanks{
     "Supreme Commander",
     "Commander",

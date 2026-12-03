@@ -89,7 +89,7 @@ struct Identity {
     /// record whose end has no title, and one outside 1 to kMaxAbyssRank.
     uint8_t abyss_rank{0};
     /// Their level and item level (the gear score their character page shows), from
-    /// another player's record (read_level); 0 for none, the local player's own
+    /// another player's record (read_levels); 0 for none, the local player's own
     /// record among them.
     uint8_t level{0};
     uint32_t item_level{0};

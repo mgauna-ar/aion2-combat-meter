@@ -1,9 +1,9 @@
 # 🎯 Combat Power
 
 **The combat power of the player you are fighting, and of the strongest players on the
-map with you, in an overlay of their own.** One of the meter's four plugins (the
-others are the [Combat Meter](../combat_meter/README.md), [Auras](../auras/README.md)
-and [Ping](../ping/README.md)). Off until you switch it on, at the top right of the app
+map with you, in an overlay of their own.** One of the meter's five plugins (the
+others are the [Combat Meter](../combat_meter/README.md), [Auras](../auras/README.md),
+[Ping](../ping/README.md) and [PvP](../pvp/README.md)). Off until you switch it on, at the top right of the app
 window's **Combat Power** page; switching it on shows its overlay.
 
 ![The combat power overlay in an arena: two opponents with their class emblems and combat power, the one being fought marked](../../docs/images/overlay-combat-power.png)
