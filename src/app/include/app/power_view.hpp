@@ -36,12 +36,13 @@ struct PowerFrameInput {
 
 /// One row's widths in pixels, for RowExtras::fit: `room` from the name's start to
 /// the gap before the combat power's column, and the whole name, rank and gear score
-/// (0 for one not known).
+/// (0 for one not known), and the transformed badge after the name (0 for none).
 struct RowWidths {
     float room{0.0f};
     float name{0.0f};
     float rank{0.0f};
     float gear_score{0.0f};
+    float badge{0.0f};
 };
 
 /// What the overlay's rows draw between their names and their combat power, where
@@ -60,6 +61,8 @@ struct RowExtras {
     ///   every row that has one keeps its whole name and its whole rank beside it:
     ///   rows that showed a gear score here and a rank there read as a muddle. With
     ///   it, each rank stops before it.
+    /// - A transformed player's badge is never left out: it comes off the room before
+    ///   either, so their rank goes first, then their name is cut.
     /// `gap` is the space between two of them.
     [[nodiscard]] static RowExtras fit(const std::vector<RowWidths>& rows, float gap, float least_rank);
 
@@ -90,8 +93,13 @@ struct PowerLayout {
     /// Each row's Abyss rank and gear score are drawn where it has room (RowExtras):
     /// show_rank_and_gear_score.
     bool rank_and_gear_score{true};
+    /// Transformed enemies leading the lists (PowerSnapshot::transformed_threats): a
+    /// warning line above the rows, locked or not, whatever the list shows.
+    uint32_t transformed_threats{0};
 
-    [[nodiscard]] bool empty() const noexcept { return target_line.id == 0 && rows.empty(); }
+    [[nodiscard]] bool empty() const noexcept {
+        return target_line.id == 0 && rows.empty() && transformed_threats == 0;
+    }
 };
 
 /// With `show_list`, the map's list_max_players strongest (nearest, with

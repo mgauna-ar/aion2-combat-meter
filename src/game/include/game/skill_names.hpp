@@ -73,6 +73,19 @@ enum class ItemEffect : uint8_t {
 /// effect_name, or "Effect <id>".
 [[nodiscard]] std::string effect_label(uint32_t buff_id, uint32_t source_skill = 0);
 
+/// Whether an effect is a transformation: its own name in src/game/data/effects.tsv
+/// starts "Transform: " ("Transform: Guardian Lord II", which high Abyss ranks put
+/// on themselves: the Nov 13 Abyss capture's General and Marshal). By name, so an
+/// import that adds an id or a tier needs no code.
+[[nodiscard]] bool is_transformation(uint32_t buff_id) noexcept;
+
+/// A transformation's tier: the roman numeral its name ends with (I to V, 1 to 5).
+/// 0 for an effect that is no transformation, or one whose name gives no numeral.
+[[nodiscard]] uint8_t transform_tier(uint32_t buff_id) noexcept;
+
+/// A tier as its names write it, "I" to "V"; empty for 0 or past V.
+[[nodiscard]] std::string_view tier_numeral(uint8_t tier) noexcept;
+
 /// What makes two effects the same one to a player: the skill_key of the skill that
 /// names it (so Undefeated Mantra from any Chanter, at any level, is one), else the
 /// effect id. A watch list holds these.

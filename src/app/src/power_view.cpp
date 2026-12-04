@@ -51,14 +51,16 @@ std::string format_gear_score(uint32_t item_level) {
 RowExtras RowExtras::fit(const std::vector<RowWidths>& rows, float gap, float least_rank) {
     RowExtras out;
     float column = 0.0f;
+    // A transformed player's badge is never left out: it takes its room first.
+    const auto room_of = [&](const RowWidths& r) { return r.room - (r.badge > 0.0f ? r.badge + gap : 0.0f); };
     for (const RowWidths& r : rows) column = std::max(column, r.gear_score);
     out.gear_scores = column > 0.0f && std::all_of(rows.begin(), rows.end(), [&](const RowWidths& r) {
-        return r.gear_score <= 0.0f || r.name + (r.rank > 0.0f ? gap + r.rank : 0.0f) + gap + column <= r.room;
+        return r.gear_score <= 0.0f || r.name + (r.rank > 0.0f ? gap + r.rank : 0.0f) + gap + column <= room_of(r);
     });
     out.ranks.reserve(rows.size());
     for (const RowWidths& r : rows) {
         // Up to the column, whether this row has a gear score in it or not.
-        const float room = r.room - r.name - gap - (out.gear_scores ? column + gap : 0.0f);
+        const float room = room_of(r) - r.name - gap - (out.gear_scores ? column + gap : 0.0f);
         out.ranks.push_back(r.rank > 0.0f && room > least_rank ? std::min(r.rank, room) : 0.0f);
     }
     return out;
@@ -84,6 +86,7 @@ PowerLayout power_layout(const combat_power::PowerSnapshot& power, const PowerSe
                                     [&](const combat_power::PowerRow& row) { return row.id == power.target.id; });
     if (listed) layout.target = power.target.id;
     else layout.target_line = power.target;
+    layout.transformed_threats = power.transformed_threats;
     // The bars stay combat power, against the strongest drawn, whatever the order.
     layout.top = layout.target_line.combat_power;
     for (const combat_power::PowerRow& row : layout.rows) layout.top = std::max(layout.top, row.combat_power);
@@ -120,6 +123,8 @@ struct RowPlan {
     std::string power;
     /// The distance's badge, right of the bar; "" for none.
     std::string distance;
+    /// A transformed player's badge after the name (transform_badge); "" for none.
+    std::string badge;
     int icon{kNoIcon};
     /// The bar's width: the row's, less the distance's column and its gap.
     float bar{0.0f};
@@ -130,6 +135,7 @@ struct RowPlan {
     float rank_w{0.0f};
     float gear_score_w{0.0f};
     float power_w{0.0f};
+    float badge_w{0.0f};
 };
 
 /// The bounds a row's text is laid out in, in pixels at `scale`.
@@ -175,6 +181,10 @@ RowPlan plan_row(const combat_power::PowerRow& row, const PowerLayout& layout, b
     plan.label_w = target ? chrome::bold_text_width(plan.label) : ImGui::CalcTextSize(plan.label.c_str()).x;
     plan.power = format_power_short(row.combat_power);
     plan.power_w = chrome::bold_text_width(plan.power);
+    if (row.transformed) {
+        plan.badge = transform_badge(row.transform_tier);
+        plan.badge_w = chrome::bold_text_width(plan.badge);
+    }
     if (layout.rank_and_gear_score) {
         plan.rank = std::string(game::abyss_rank_name(row.abyss_rank));
         plan.gear_score = format_gear_score(row.item_level);
@@ -204,7 +214,7 @@ RowColumns row_columns(const std::vector<RowPlan>& plans, float scale) {
     for (const RowPlan& plan : plans) {
         // From the name to the gap before the combat power's column.
         const float room = plan.bar - m.pad - c.power - m.pad - plan.name_x;
-        widths.push_back(RowWidths{room, plan.label_w, plan.rank_w, plan.gear_score_w});
+        widths.push_back(RowWidths{room, plan.label_w, plan.rank_w, plan.gear_score_w, plan.badge_w});
         c.gear_score = std::max(c.gear_score, plan.gear_score_w);
     }
     float least_rank = 0.0f;
@@ -256,7 +266,9 @@ void draw_row(const RowPlan& plan, const PowerLayout& layout, const RowColumns& 
     const float name_x = origin.x + plan.name_x;
     const float power_x = row_max.x - m.pad - plan.power_w;
     // The name cut to its own figure, in the font it is drawn in: the target's bold.
-    const float room = power_x - m.pad - name_x;
+    // A transformed player's badge keeps its room: the name is cut for it.
+    const float badge_room = plan.badge.empty() ? 0.0f : plan.badge_w + m.gap;
+    const float room = power_x - m.pad - name_x - badge_room;
     std::string name;
     float name_w = 0.0f;
     if (room > 0.0f) {
@@ -269,14 +281,17 @@ void draw_row(const RowPlan& plan, const PowerLayout& layout, const RowColumns& 
             name_w = ImGui::CalcTextSize(name.c_str()).x;
         }
     }
-    // The rank in gold caption type after the name; the gear score dim, right-aligned
-    // in the column left of the widest figure, where the rows' line up.
-    const float rank_x = name_x + name_w + m.gap;
+    // The badge after the name, then the rank in gold caption type; the gear score
+    // dim, right-aligned in the column left of the widest figure, where the rows'
+    // line up.
+    const float badge_x = name_x + name_w + m.gap;
+    const float rank_x = badge_x + badge_room;
     const float gear_end = row_max.x - m.pad - cols.power - m.pad;
     const bool gear_score = cols.extras.gear_scores && !plan.gear_score.empty();
     const chrome::BarText text[] = {
         {emblem_x, plan.icon != kNoIcon ? emblem_x + m.emblem : emblem_x},
         {name_x, name_x + name_w},
+        {badge_x, badge_x + (plan.badge.empty() ? 0.0f : plan.badge_w)},
         {rank_x, rank_x + rank},
         {gear_end - (gear_score ? plan.gear_score_w : 0.0f), gear_end},
         {power_x, row_max.x - m.pad},
@@ -301,6 +316,10 @@ void draw_row(const RowPlan& plan, const PowerLayout& layout, const RowColumns& 
         const chrome::CaptionScope caption;
         const std::string cut = chrome::fit(plan.rank, rank);
         dl->AddText(ImVec2(rank_x, ty + drop), u32(chrome::lighten(colors::Warn, 0.10f), fade), cut.c_str());
+    }
+    if (!plan.badge.empty() && room > 0.0f) {
+        const chrome::BoldScope bold;
+        dl->AddText(ImVec2(badge_x, ty), u32(chrome::lighten(colors::Transform, 0.15f), fade), plan.badge.c_str());
     }
     if (name.empty()) return;
     // An enemy's name is red, lightened to read over a class's bar.
@@ -337,6 +356,12 @@ OverlayActions draw_power(const PowerFrameInput& in) {
         const combat_power::PowerSnapshot none{};
         const combat_power::PowerSnapshot& power = in.snapshot != nullptr ? in.snapshot->power : none;
         const PowerLayout layout = power_layout(power, s);
+        // Locked or not, a transformed enemy near is said above everything else.
+        if (layout.transformed_threats != 0) {
+            const chrome::BoldScope bold;
+            ImGui::TextColored(rgba(chrome::lighten(colors::Transform, 0.15f)), "%s",
+                               transform_warning(layout.transformed_threats).c_str());
+        }
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(chrome::item_spacing(scale).x, 3.0f * scale));
         // Every row planned before any is drawn: the gear scores make one column or
         // none, and the figures line up.

@@ -8,7 +8,7 @@ own.** One of the meter's five plugins (the others are the
 switch it on, at the top right of the app window's **PvP** page; switching it on shows
 its overlay.
 
-![The PvP overlay: 3 kills, 1 death and 2 assists, the ranking points and Abyss Points they earned, the damage dealt and taken over a split bar, and the four latest records, each with the other player's class emblem, name, Abyss rank, gear score and combat power, its points, and kill, assist or death over the damage](../../docs/images/overlay-pvp.png)
+![The PvP overlay: 3 kills, 1 death and 2 assists, the ranking points and Abyss Points they earned, the damage dealt and taken over a split bar, and the four latest records, each with the other player's class emblem, name, Abyss rank, gear score and combat power, its points, and kill, assist or death over the damage; the death's killer has the violet badge of a transformation](../../docs/images/overlay-pvp.png)
 
 ## The overlay
 
@@ -22,7 +22,8 @@ A fifth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize)
   change it) and the window's height allow. Each has:
   - the other player's class emblem, their name and their Abyss rank, with their gear
     score and combat power under them (the killing skill, for a player whose record
-    carried neither);
+    carried neither). A violet ✦ after the name, with its tier ("✦I"), says they were
+    transformed (Guardian Lord, which high Abyss ranks can become) when it happened;
   - what it earned or cost: ranking points (RP) over Abyss Points (AP);
   - KILL, ASSIST or DEATH over the damage: dealt to them on a kill or an assist, taken
     from them on a death. A kill is tinted green, an assist blue, a death red.
@@ -33,7 +34,7 @@ A fifth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize)
   same map is no change. It has no "Only in dungeons": the Abyss, where most PvP is,
   is no dungeon.
 
-![The PvP page: the plugin's switch; tiles for the kills, deaths and assists with the K/D, the ranking points gained and the total now, the Abyss Points gained and the total against the season's cap, and the damage dealt and taken; and the session's records with their time, result, player, Abyss rank, gear score, combat power, killing skill, damage and points](../../docs/images/app-pvp.png)
+![The PvP page: the plugin's switch; tiles for the kills, deaths and assists with the K/D, the ranking points gained and the total now, the Abyss Points gained and the total against the season's cap, and the damage dealt and taken; and the session's records with their time, result, player (the transformed killer with the violet badge), Abyss rank, gear score, combat power, killing skill, damage and points](../../docs/images/app-pvp.png)
 
 ## The page
 
@@ -43,7 +44,8 @@ A fifth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize)
   taken.
 - **Session:** every record of the session, newest first, with its time, the other
   player's Abyss rank, gear score and combat power, the killing skill, the damage, the
-  points, and on a death the killer's legion. A narrow window drops the columns that
+  points, and on a death the killer's legion. A transformed player has the violet ✦
+  after their name, as on the overlay. A narrow window drops the columns that
   matter least first.
 - **Start over** asks first, then zeroes the tally and empties the list, here and on
   the overlay.
@@ -73,6 +75,13 @@ sent or looked up.
 - **The other player** is as their record showed them when they came into view: their
   combat power, Abyss rank and gear score. Their class comes from the skills they used.
   A killer outside your view is known by name alone.
+- **Transformed** is as it was when they died or killed you: the game says so in
+  their record as they come into view, and when they transform or it ends in front of
+  you. A player you killed is still transformed in the record, though they died.
+  Switched on with players already in view, the plugin does not know who of them is
+  transformed until the game says it again (they leave and come back, or a new map).
+  Transformed players used to show no combat power and no rank: their record has
+  one field more, which is now read.
 - **The Abyss rank** is one of the season's 19, from Trainee to Supreme Commander. Its
   name comes from the season's published list, which the figure in the record matched
   in count and order; no capture has yet been checked against a rank shown in game.

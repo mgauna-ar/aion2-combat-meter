@@ -47,6 +47,13 @@ void PvpTracker::on_event(const proto::ParsedEvent& event) {
                 follow_book(m_book.on_left_view(e, connection));
             } else if constexpr (std::is_same_v<T, proto::PartyRoster>) {
                 m_book.on_party(e);
+            } else if constexpr (std::is_same_v<T, proto::BuffApplied>) {
+                // Whether the other player is transformed as a record is made.
+                m_book.on_effect(e, connection, ts);
+            } else if constexpr (std::is_same_v<T, proto::BuffRemoved>) {
+                m_book.on_effect_removed(e, connection);
+            } else if constexpr (std::is_same_v<T, proto::Heartbeat>) {
+                m_book.on_heartbeat(e.server_ms, ts);
             } else if constexpr (std::is_same_v<T, proto::KillNotice>) {
                 on_kill(e, connection, ts);
             } else if constexpr (std::is_same_v<T, proto::RankingPoints>) {
@@ -83,7 +90,7 @@ EntityId PvpTracker::owner_of(EntityId id) const {
     return found != m_owner.end() ? found->second : id;
 }
 
-Opponent PvpTracker::opponent_of(const game::MapPlayer& player) {
+Opponent PvpTracker::opponent_of(const game::MapPlayer& player, Micros now) {
     Opponent o;
     o.id = player.id;
     o.name = player.name;
@@ -93,6 +100,8 @@ Opponent PvpTracker::opponent_of(const game::MapPlayer& player) {
     o.abyss_rank = player.abyss_rank;
     o.level = player.level;
     o.item_level = player.item_level;
+    o.transformed = player.transformed_at(now);
+    if (o.transformed) o.transform_tier = player.transform_tier;
     return o;
 }
 
@@ -134,7 +143,7 @@ void PvpTracker::on_hit(EntityId actor, EntityId target, uint32_t skill, uint64_
         x->hit_us_skill = skill;
         if (x->id != by) {
             x->id = by;
-            x->who = opponent_of(*m_book.find(by));
+            x->who = opponent_of(*m_book.find(by), ts);
         }
         m_taken += amount;
         m_fought_on_map = true;
@@ -158,7 +167,7 @@ void PvpTracker::on_kill(const proto::KillNotice& notice, uint32_t connection, M
         const Exchange* with = nullptr;
         if (killer != 0) {
             if (const game::MapPlayer* player = m_book.find(killer)) {
-                death.opponent = opponent_of(*player);
+                death.opponent = opponent_of(*player, ts);
                 known = true;
                 const auto found =
                     m_exchanges.find(game::PlayerBook::character_key(player->name, player->server));
@@ -184,6 +193,12 @@ void PvpTracker::on_kill(const proto::KillNotice& notice, uint32_t connection, M
             }
             if (with != nullptr) {
                 death.opponent = with->who;
+                // As they were at their first hit: whether they are transformed now
+                // is the book's.
+                const game::MapPlayer* now = m_book.find(with->who.id);
+                const bool same = now != nullptr && now->name == with->who.name && now->server == with->who.server;
+                death.opponent.transformed = same && now->transformed_at(ts);
+                death.opponent.transform_tier = death.opponent.transformed ? now->transform_tier : 0;
                 known = true;
             }
         }
@@ -208,7 +223,7 @@ void PvpTracker::on_kill(const proto::KillNotice& notice, uint32_t connection, M
     PvpRecord record;
     record.ts = ts;
     record.map_id = m_book.map_id();
-    record.opponent = opponent_of(*victim);
+    record.opponent = opponent_of(*victim, ts);
     record.skill = notice.skill;
     bool made = true;
     if (killer == local) {

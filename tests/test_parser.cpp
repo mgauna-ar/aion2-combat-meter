@@ -460,6 +460,41 @@ TEST_CASE(Parser, AnotherPlayersRecordCarriesTheirRankLevelAndItemLevel) {
     TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
 }
 
+TEST_CASE(Parser, ATransformedPlayersRecordCarriesTheirTransformation) {
+    PacketParser p;
+    const auto read = [&](uint32_t figure, PlayerTrailer trailer, const PlayerSheet& sheet) {
+        return only<Identity>(parse_one(p, opcode::OtherPlayer,
+                                        player_body(227, "Nezekan", kServer, figure, trailer, kTownX, kTownY, kTownZ, 1,
+                                                    false, {}, 0, sheet)));
+    };
+    // The Nov 13 Abyss capture's two: a General transformed (instance 79) and a
+    // Marshal (231). Read as no other shape, their figure and rank showed "-".
+    const Identity general = read(203'643, PlayerTrailer::Plain, {.rank = 4, .transform_instance = 79});
+    TEST_ASSERT_EQ(general.combat_power, 203'643u);
+    TEST_ASSERT_EQ(general.abyss_rank, uint8_t{4});
+    TEST_ASSERT_EQ(general.transform_instance, 79u);
+    const Identity marshal = read(217'168, PlayerTrailer::Plain, {.rank = 3, .transform_instance = 231});
+    TEST_ASSERT_EQ(marshal.combat_power, 217'168u);
+    TEST_ASSERT_EQ(marshal.abyss_rank, uint8_t{3});
+    TEST_ASSERT_EQ(marshal.transform_instance, 231u);
+    // A byte more after the zeros, as other records have.
+    TEST_ASSERT_EQ(read(217'168, PlayerTrailer::ExtraOne, {.rank = 3, .transform_instance = 231}).transform_instance,
+                   231u);
+    // A small figure, whose own high bytes are zeros.
+    const Identity small = read(753, PlayerTrailer::Plain, {.rank = 3, .transform_instance = 231});
+    TEST_ASSERT_EQ(small.combat_power, 753u);
+    TEST_ASSERT_EQ(small.transform_instance, 231u);
+    // No other shape reads as one.
+    for (const PlayerTrailer t : {PlayerTrailer::Plain, PlayerTrailer::ExtraOne, PlayerTrailer::ExtraZero,
+                                  PlayerTrailer::Inserted, PlayerTrailer::Untitled, PlayerTrailer::NoTag}) {
+        for (const uint32_t figure : {753u, 4'756u, 134'667u}) {
+            TEST_ASSERT_EQ(read(figure, t, {.rank = 4}).transform_instance, 0u);
+            TEST_ASSERT_EQ(read(figure, t, {.rank = 4}).combat_power, figure);
+        }
+    }
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+}
+
 TEST_CASE(Parser, TheLocalPlayersOwnRecordCarriesTheirRankingPoints) {
     PacketParser p;
     const auto own = [&](uint64_t points) {

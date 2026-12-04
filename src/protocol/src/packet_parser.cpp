@@ -535,6 +535,7 @@ bool PacketParser::parse_known(const Frame& frame, std::vector<ParsedEvent>& out
                 const RecordTail tail = read_record_tail(frame.body);
                 id->combat_power = tail.combat_power;
                 id->abyss_rank = tail.abyss_rank;
+                id->transform_instance = tail.transform_instance;
                 const Levels levels = read_levels(frame.body);
                 id->level = levels.level;
                 id->item_level = levels.item_level;

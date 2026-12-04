@@ -202,6 +202,16 @@ RecordTail read_record_tail(std::span<const uint8_t> body) noexcept {
             out.combat_power = plain;
         } else if (inserted != 0) {
             out.combat_power = inserted;
+        } else if (const uint32_t transformed = combat_power_at(body, after_tag + kTitleAndRank + sizeof(uint32_t));
+                   transformed != 0 && u32_at(body, after_tag + kTitleAndRank) != 0) {
+            // A transformed player's: the instance of their transformation's effect
+            // (a u32) between the rank and the figure. The Nov 13 Abyss capture's two
+            // transformed players, a General and a Marshal, carried 79 and 231, the
+            // instances their records listed "Transform: Guardian Lord I" and "II"
+            // under. Read where the shapes above do not: read as either, the bytes
+            // after it are the figure's, not zeros.
+            out.combat_power = transformed;
+            out.transform_instance = u32_at(body, after_tag + kTitleAndRank);
         } else {
             // A level-11 character's had neither title nor rank, and ended there.
             if (after_tag + sizeof(uint32_t) + kPowerZeros == body.size()) {

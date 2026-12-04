@@ -1,6 +1,9 @@
 #include "app/display_format.hpp"
 
+#include "app/ui/icons.hpp"
+
 #include "common/time_format.hpp"
+#include "game/skill_names.hpp"
 #include "meter/fight_detail.hpp"
 
 #include <cmath>
@@ -62,6 +65,13 @@ std::string with_unit(double v, const char* below_k) {
 } // namespace
 
 std::string format_amount(uint64_t value) { return with_unit(static_cast<double>(value), "%.0f"); }
+
+std::string transform_badge(uint8_t tier) { return std::string(ICON_SPARKLE) + std::string(game::tier_numeral(tier)); }
+
+std::string transform_warning(uint32_t count) {
+    return std::string(ICON_SPARKLE) + " " + std::to_string(count) +
+           (count == 1 ? " transformed enemy near" : " transformed enemies near");
+}
 
 std::string format_rate(double value) {
     if (!std::isfinite(value) || value < 0.0) value = 0.0;

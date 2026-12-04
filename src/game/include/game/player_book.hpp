@@ -2,6 +2,7 @@
 
 #include "common/micros.hpp"
 #include "game/classes.hpp"
+#include "game/server_clock.hpp"
 #include "protocol/events.hpp"
 
 #include <cstddef>
@@ -53,6 +54,23 @@ struct MapPlayer {
     bool fought{false};
     /// Capture time of the identity that named them last.
     Micros seen{0};
+    /// Transformed, as far as was last said: a transformation (game::is_transformation,
+    /// "Transform: Guardian Lord II") listed in their record or put on in view, or
+    /// their record's word (proto::Identity::transform_instance). Ask transformed_at:
+    /// it ends at transform_until.
+    bool transformed{false};
+    /// game::transform_tier; 0 where no effect has named it (the record's word alone).
+    uint8_t transform_tier{0};
+    /// The effect and its instance; 0 for none known.
+    uint32_t transform_effect{0};
+    uint32_t transform_instance{0};
+    /// When it ends, on the capture clock; 0 for no end known.
+    Micros transform_until{0};
+
+    /// Transformed at `now`: said so, and not past its end.
+    [[nodiscard]] bool transformed_at(Micros now) const noexcept {
+        return transformed && (transform_until == 0 || transform_until > now);
+    }
 };
 
 /// What an event did to the book beyond itself, for a caller that keeps something
@@ -102,6 +120,11 @@ struct BookChange {
  *     the Abyss can pair a faction against itself;
  *   - else one of the other faction (Identity::faction) is, but in a dungeon
  *     (game::is_party_instance), whose parties mix both.
+ * - **Transformed:** a transformation (game::is_transformation) on a player, listed
+ *   in their record or put on in view, until its stated end or its 1a 92; their
+ *   record's own word (Identity::transform_instance) where its end read. A death
+ *   does not end it here: they leave view a second or two later, and their record
+ *   says again as they come back; and a kill notice comes after the victim's HP 0.
  * - **Who is in view:** a player leaves the book with their 47 36 (they walked out
  *   of range, or died and were taken away), and comes back with their next 45 36.
  * - **Ids belong to a map.** A newer connection (entering or leaving a dungeon or an
@@ -130,8 +153,13 @@ public:
     /// A step, or a skill that moved someone: a player's. The local player's own is
     /// not kept here.
     void on_position(const proto::Position& position, uint32_t connection);
-    /// An effect put on or renewed: it says where its caster stands.
-    void on_effect(const proto::BuffApplied& effect, uint32_t connection);
+    /// An effect put on or renewed, or listed in a record: a live one says where its
+    /// caster stands, and a transformation on a player that they are transformed.
+    void on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts);
+    /// 1a 92: a transformation taken off a player ends it.
+    void on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection);
+    /// 00 36: the server's clock, for when a transformation ends.
+    void on_heartbeat(uint64_t server_ms, Micros ts) noexcept { m_clock.on_heartbeat(server_ms, ts); }
     /// 47 36: a player left view, and the book.
     BookChange on_left_view(const proto::LeftView& left, uint32_t connection);
     /// 02 97: who the local player's party is now.
@@ -176,6 +204,8 @@ private:
     void forget_fights();
     /// `id`, a player's, stands at `at`.
     void place(EntityId id, const proto::Point& at);
+    /// A transformation on a player, put on, renewed, listed or ended by a record.
+    void note_transform(const proto::BuffApplied& effect, Micros ts);
 
     std::unordered_map<EntityId, MapPlayer> m_players;
     EntityId m_local{0};
@@ -195,6 +225,8 @@ private:
     /// this map, so one who leaves view and comes back is still marked. At most
     /// kMaxPlayers.
     std::unordered_set<std::string> m_fought;
+    /// For the ends a transformation's record states.
+    ServerClock m_clock;
 };
 
 } // namespace aion2::game

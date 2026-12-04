@@ -50,12 +50,18 @@ struct RecordTail {
     uint32_t combat_power{0};
     /// 1 to kMaxAbyssRank; 0 for none.
     uint8_t abyss_rank{0};
+    /// A transformed player's transformation, as the instance number of its effect
+    /// (BuffApplied::instance, a "Transform: Guardian Lord" one): the u32 their record
+    /// carries between the rank and the figure. 0 for none, and where the end did
+    /// not read.
+    uint32_t transform_instance{0};
 };
 
 /// The end of another player's whole record (45 36): a u32 (the tag), a title and
 /// their Abyss rank (u32 each), their combat power (u32), then five 00 bytes, and at
-/// times a byte more. The opponent's figure in the arena capture read 134,667, the
-/// one their character page gave. Found from the tag, and from the end where that is
+/// times a byte more. A transformed player's has their transformation's effect
+/// instance (u32) between the rank and the figure. The opponent's figure in the
+/// arena capture read 134,667, the one their character page gave. Found from the tag, and from the end where that is
 /// missing (AGENTS.md, Protocol, Identity). The combat power is 0 when the body is
 /// too short, holds no such figure, or reads above kMaxCombatPower; the rank is 0
 /// where the end carries no title (a new character's, or one read from the end), or

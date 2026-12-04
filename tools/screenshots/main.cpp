@@ -315,19 +315,28 @@ combat_power::PowerSnapshot power_demo() {
     return p;
 }
 
+/// `row` transformed: Guardian Lord `tier`.
+combat_power::PowerRow transformed(combat_power::PowerRow row, uint8_t tier) {
+    row.transformed = true;
+    row.transform_tier = tier;
+    return row;
+}
+
 /// An open-world skirmish as the list sorted by distance has it: an enemy coming
-/// up, ahead of the two nearest of a dozen allies.
+/// up, a Marshal transformed (Guardian Lord II), ahead of the two nearest of a dozen
+/// allies.
 combat_power::PowerSnapshot power_distance_demo() {
     combat_power::PowerSnapshot p;
     p.map_id = 20;
     p.players = {
-        ranked({227, "Nezekan", 23, game::AionClass::Templar, 134'667, 38.0f, true, true}, 8, 2'700),
+        transformed(ranked({227, "Nezekan", 23, game::AionClass::Templar, 217'168, 38.0f, true, true}, 3, 3'248), 2),
         ranked({301, "Triniel", 9, game::AionClass::Assassin, 121'480, 4.0f}, 14, 2'512),
         ranked({512, "Vaizel", 9, game::AionClass::Ranger, 98'300, 9.0f}, 16, 2'236),
     };
     p.has_local_position = true;
     p.in_view = 12;
     p.hostile_in_view = 1;
+    p.transformed_threats = 1;
     return p;
 }
 
@@ -342,7 +351,8 @@ bool render_pvp(Scene& scene, const app::PvpSettings& settings, const std::files
 
 /// Forty minutes in Chaotic Lower Reshanta, up to `now`: three kills, a death and two
 /// assists, newest first, with what each earned or cost, and the tally and the
-/// points their sum. Invented players, as the fight's are.
+/// points their sum. The death was to a General transformed (Guardian Lord I).
+/// Invented players, as the fight's are.
 pvp::PvpSnapshot pvp_demo(Micros now) {
     struct Made {
         pvp::PvpKind kind;
@@ -354,7 +364,7 @@ pvp::PvpSnapshot pvp_demo(Micros now) {
         int64_t abyss_points;
     };
     const auto player = [](const char* name, game::AionClass cls, uint32_t combat_power, uint8_t rank,
-                           uint32_t item_level, const char* legion = "") {
+                           uint32_t item_level, const char* legion = "", uint8_t transform_tier = 0) {
         pvp::Opponent o;
         o.id = 200;
         o.name = name;
@@ -365,6 +375,8 @@ pvp::PvpSnapshot pvp_demo(Micros now) {
         o.level = 45;
         o.item_level = item_level;
         o.legion = legion;
+        o.transformed = transform_tier != 0;
+        o.transform_tier = transform_tier;
         return o;
     };
     const Made made[] = {
@@ -372,7 +384,7 @@ pvp::PvpSnapshot pvp_demo(Micros now) {
          5'812, 3'120},
         {pvp::PvpKind::Assist, 138.0, player("Triniel", game::AionClass::Assassin, 198'300, 11, 2'987), 11'010'000,
          64'900, 2'145, 1'480},
-        {pvp::PvpKind::Death, 410.0, player("Nezekan", game::AionClass::Templar, 226'900, 5, 3'318, "Dawnwardens"),
+        {pvp::PvpKind::Death, 410.0, player("Nezekan", game::AionClass::Templar, 226'900, 4, 3'318, "Dawnwardens", 1),
          12'030'000, 141'200, -1'000, 0},
         {pvp::PvpKind::Kill, 905.0, player("Marchutan", game::AionClass::Gladiator, 187'600, 14, 2'811), 15'010'000,
          98'700, 4'230, 2'650},

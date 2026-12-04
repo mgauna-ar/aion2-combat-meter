@@ -61,6 +61,8 @@ constexpr uint32_t WarningLight = rgb(0xFB, 0xBF, 0x24);
 constexpr uint32_t Danger = rgb(0xEF, 0x44, 0x44);
 constexpr uint32_t DangerLight = rgb(0xF8, 0x71, 0x71);
 constexpr uint32_t Violet = rgb(0xA8, 0x55, 0xF7);
+/// A transformed player's badge, on a page: the overlay's colors::Transform.
+constexpr uint32_t VioletLight = rgb(0xC0, 0x84, 0xFC);
 /// A killed boss's outcome dot.
 constexpr uint32_t Gold = rgb(0xF5, 0xC5, 0x42);
 /// DPS figures, as the overlay draws them.

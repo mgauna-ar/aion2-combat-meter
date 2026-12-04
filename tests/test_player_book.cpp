@@ -54,6 +54,39 @@ proto::Damage hit(proto::EntityId actor, proto::EntityId target) {
     return d;
 }
 
+/// The server's clock at capture time `ts`, as the heartbeats say: the same, in ms.
+[[nodiscard]] uint64_t server_ms(Micros ts) { return ts / kMicrosPerMilli; }
+
+/// The Nov 13 Abyss capture's two transformations: Guardian Lord I and II.
+constexpr uint32_t kLordOne = 45003501;
+constexpr uint32_t kLordTwo = 45001001;
+constexpr uint64_t kTransformMs = 1'200'000;
+
+/// A transformation on `target`, put on at `ts` (or, `listed`, listed in their record
+/// with `left_ms` of it to run).
+proto::BuffApplied transformation(proto::EntityId target, uint32_t buff_id, uint32_t instance, Micros ts,
+                                  bool listed = false, uint64_t left_ms = kTransformMs) {
+    proto::BuffApplied b;
+    b.target = target;
+    b.caster = listed ? 0 : target;
+    b.instance = instance;
+    b.buff_id = buff_id;
+    b.level = 1;
+    b.duration_ms = kTransformMs;
+    b.expires_server_ms = server_ms(ts) + left_ms;
+    b.listed = listed;
+    return b;
+}
+
+/// Another player's record whose end read, a transformation's instance in it or not.
+proto::Identity record(proto::EntityId id, const char* name, uint32_t transform_instance = 0) {
+    proto::Identity i = player(id, name);
+    i.combat_power = 203'643;
+    i.abyss_rank = 4;
+    i.transform_instance = transform_instance;
+    return i;
+}
+
 /// The local player (faction 1) on `map`, over connection 2.
 PlayerBook on_map(uint32_t map) {
     PlayerBook book;
@@ -256,6 +289,99 @@ TEST_CASE(PlayerBook, HpAndStepsAreTheirs) {
     // The local player leaves only their own id's view: they are never in the book.
     TEST_ASSERT_EQ(book.on_left_view(proto::LeftView{kMe, 4}, 2).removed, proto::EntityId{0});
     TEST_ASSERT_EQ(book.local(), kMe);
+}
+
+TEST_CASE(PlayerBook, ATransformationListedInARecordRunsToItsEnd) {
+    PlayerBook book = on_map(20);
+    book.on_heartbeat(server_ms(at(1)), at(1));
+    // The capture's General: 857.4 s left of 1,200, listed after their record.
+    book.on_identity(record(227, "Nezekan", 79), 2, at(2));
+    TEST_ASSERT(book.find(227)->transformed_at(at(2)));
+    TEST_ASSERT_EQ(book.find(227)->transform_tier, uint8_t{0});
+    book.on_effect(transformation(227, kLordOne, 79, at(2), true, 857'400), 2, at(2));
+    const MapPlayer& general = *book.find(227);
+    TEST_ASSERT_EQ(general.transform_tier, uint8_t{1});
+    TEST_ASSERT_EQ(general.transform_effect, kLordOne);
+    TEST_ASSERT_EQ(general.transform_until, at(2) + 857'400 * kMicrosPerMilli);
+    TEST_ASSERT(general.transformed_at(at(859)));
+    TEST_ASSERT_FALSE(general.transformed_at(at(860)));
+    // One listed as over by now is no transformation.
+    book.on_identity(record(228, "Kaisinel"), 2, at(3));
+    book.on_effect(transformation(228, kLordOne, 12, at(3), true, 0), 2, at(3));
+    TEST_ASSERT_FALSE(book.find(228)->transformed_at(at(3)));
+}
+
+TEST_CASE(PlayerBook, ATransformationPutOnInViewEndsWithItsRemoval) {
+    PlayerBook book = on_map(20);
+    book.on_heartbeat(server_ms(at(1)), at(1));
+    book.on_identity(record(227, "Nezekan"), 2, at(2));
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(2)));
+    book.on_effect(transformation(227, kLordTwo, 231, at(5)), 2, at(5));
+    TEST_ASSERT(book.find(227)->transformed_at(at(6)));
+    TEST_ASSERT_EQ(book.find(227)->transform_tier, uint8_t{2});
+    TEST_ASSERT_EQ(book.find(227)->transform_until, at(1205));
+    // Their HP at 0 leaves it: the kill notice comes after, and they leave view soon.
+    proto::RemainingHp hp;
+    hp.id = 227;
+    hp.has_hp = true;
+    book.on_values(hp, 2);
+    TEST_ASSERT(book.find(227)->dead);
+    TEST_ASSERT(book.find(227)->transformed_at(at(7)));
+    // Another effect taken off says nothing of it; its own does.
+    book.on_effect_removed(proto::BuffRemoved{227, 22101031}, 2);
+    TEST_ASSERT(book.find(227)->transformed_at(at(8)));
+    book.on_effect_removed(proto::BuffRemoved{227, kLordOne}, 2);
+    TEST_ASSERT(book.find(227)->transformed_at(at(8)));
+    book.on_effect_removed(proto::BuffRemoved{227, kLordTwo}, 2);
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(8)));
+    TEST_ASSERT_EQ(book.find(227)->transform_tier, uint8_t{0});
+    // A scroll is no transformation.
+    book.on_effect(transformation(227, 22101031, 232, at(9)), 2, at(9));
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(9)));
+    // Nor is one over another connection, whose ids are another map's.
+    book.on_effect(transformation(227, kLordTwo, 233, at(10)), 1, at(10));
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(10)));
+}
+
+TEST_CASE(PlayerBook, ARecordSaysWhetherTheyAreTransformed) {
+    PlayerBook book = on_map(20);
+    // Its word alone, with no effect to name the tier.
+    book.on_identity(record(227, "Nezekan", 79), 2, at(2));
+    TEST_ASSERT(book.find(227)->transformed_at(at(2)));
+    TEST_ASSERT_EQ(book.find(227)->transform_until, Micros{0});
+    // A record whose end did not read says nothing.
+    book.on_identity(player(227, "Nezekan"), 2, at(3));
+    TEST_ASSERT(book.find(227)->transformed_at(at(3)));
+    // The same instance again keeps what an effect said of it.
+    book.on_effect(transformation(227, kLordOne, 79, at(4)), 2, at(4));
+    book.on_identity(record(227, "Nezekan", 79), 2, at(5));
+    TEST_ASSERT_EQ(book.find(227)->transform_tier, uint8_t{1});
+    // A record that read and carries none: it ended unseen.
+    book.on_identity(record(227, "Nezekan"), 2, at(6));
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(6)));
+    // A transformation's 1a 92 ends one only the record spoke of.
+    book.on_identity(record(227, "Nezekan", 80), 2, at(7));
+    book.on_effect_removed(proto::BuffRemoved{227, kLordTwo}, 2);
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(7)));
+}
+
+TEST_CASE(PlayerBook, ATransformationGoesWithThePlayer) {
+    PlayerBook book = on_map(20);
+    book.on_identity(record(227, "Nezekan", 79), 2, at(2));
+    book.on_left_view(proto::LeftView{227, 1}, 2);
+    // Back in view, their record says again.
+    book.on_identity(record(227, "Nezekan"), 2, at(30));
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(30)));
+    // Someone else on their id is not.
+    book.on_identity(record(227, "Nezekan", 79), 2, at(31));
+    book.on_identity(player(227, "Israphel"), 2, at(32));
+    TEST_ASSERT_FALSE(book.find(227)->transformed_at(at(32)));
+    // A reload of the map keeps them; another map forgets them.
+    book.on_identity(record(228, "Kaisinel", 12), 2, at(33));
+    book.on_map_load(proto::MapLoad{2, 20}, 2, at(40));
+    TEST_ASSERT(book.find(228)->transformed_at(at(40)));
+    book.on_map_load(proto::MapLoad{3, 23}, 2, at(50));
+    TEST_ASSERT(book.find(228) == nullptr);
 }
 
 TEST_CASE(AbyssRanks, NamesTheSeasonsNineteen) {

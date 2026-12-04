@@ -145,3 +145,36 @@ TEST_CASE(SkillNames, ItemEffectsSortByTheirIdsFirstDigits) {
     TEST_ASSERT(item_effect(12'000'161) == ItemEffect::None);      // the bosses' Burn
     TEST_ASSERT(item_effect(22'999'999) == ItemEffect::None);      // not listed
 }
+
+TEST_CASE(SkillNames, TransformationsAreNamedSo) {
+    // The Nov 13 Abyss capture's two, listed in their records: a General's and a
+    // Marshal's, each put on by themselves for 1,200 s.
+    TEST_ASSERT(is_transformation(45003501));
+    TEST_ASSERT_EQ(transform_tier(45003501), uint8_t{1});
+    TEST_ASSERT_EQ(transform_tier(45001001), uint8_t{2});
+    TEST_ASSERT_EQ(transform_tier(45003001), uint8_t{4});
+    TEST_ASSERT_EQ(transform_tier(50301), uint8_t{3});
+    // A scroll, a candy that turns its eater into a Shugo, a monster's: none.
+    TEST_ASSERT_FALSE(is_transformation(22101031));
+    TEST_ASSERT_FALSE(is_transformation(42000101));
+    TEST_ASSERT_FALSE(is_transformation(12000131));
+    TEST_ASSERT_EQ(transform_tier(22101031), uint8_t{0});
+    TEST_ASSERT_FALSE(is_transformation(0));
+    TEST_ASSERT_EQ(std::string(tier_numeral(2)), std::string("II"));
+    TEST_ASSERT_EQ(std::string(tier_numeral(5)), std::string("V"));
+    TEST_ASSERT(tier_numeral(0).empty());
+    TEST_ASSERT(tier_numeral(6).empty());
+}
+
+TEST_CASE(SkillNames, EachGuardianLordIdHasATier) {
+    // The 14 "Transform:" rows effects.tsv held on 2026-12-04, all "Guardian Lord I"
+    // to "IV": the badge shows the tier, so each must read one.
+    size_t transformations = 0;
+    for (uint32_t id : {50101u, 50201u, 50301u, 9000100u, 45001001u, 45002001u, 45003001u, 45003501u, 45004001u,
+                        45005001u, 45006001u, 45006501u, 45009001u, 45501001u}) {
+        TEST_ASSERT(is_transformation(id));
+        TEST_ASSERT(transform_tier(id) >= 1);
+        ++transformations;
+    }
+    TEST_ASSERT_EQ(transformations, size_t{14});
+}

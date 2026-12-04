@@ -8,8 +8,10 @@ self-update. What a user sees and sets is in this plugin's [`README.md`](README.
 
 **What it is:** `PowerPlugin` (a `game::Plugin`) owns one part, `PowerTracker`, fed
 on the engine thread and the capture clock: identities (`33 36`, `45 36`), casts
-(`02 38`), damage (`04 38`), own values (`00 8D`), map loads (`21 36`), the party's roster (`02 97`), and for
-distance the movement packets and effects (`2a 38`, `2b 38`). It keeps its own record
+(`02 38`), damage (`04 38`), own values (`00 8D`), map loads (`21 36`), the party's roster (`02 97`), for
+distance the movement packets and effects (`2a 38`, `2b 38`), and for
+transformations effects put on and taken off (`2a 38`, `2b 38`, `1a 92`) and the
+heartbeats (`00 36`), whose clock their ends are on. It keeps its own record
 of who is on the map, and who fought whom there: no fight of the meter's, no NPC.
 That record is a `game::PlayerBook`, whose rules are written down here (Who is on
 the map, Enemies): the PvP plugin keeps one too, and marks the same enemies. The
@@ -76,6 +78,29 @@ carried no figure shows "-".
   player's own) at 0 marks them, above 0 clears it. A dead player stays listed
   until their `47 36`, but is no threat (below). A new holder of their id starts
   alive.
+- **Transformed** (`MapPlayer::transformed_at`, `transform_tier`; the repository's
+  Transformations): a "Transform: Guardian Lord" running on them, which high Abyss
+  ranks put on. What a transformation is, is `game::is_transformation` and
+  `transform_tier`: its own name in `effects.tsv`, so a new tier or a re-import needs
+  no code.
+  - **Their record says so** (`on_identity`): a transform instance in its end
+    marks them; a record whose end read with none (its combat power read) clears it,
+    one that ended unseen. A record whose end did not read changes nothing.
+  - **The effect says which, and until when** (`on_effect`, `note_transform`): one
+    listed in their record, or a `2a 38` or `2b 38` of one on them, sets the tier,
+    the effect, the instance and its end, the server's clock taken to the capture's
+    by the heartbeats (`game::ServerClock`, the Auras' rule: a listed end is the
+    truth, a live one within `kExpirySlack`). A permanent one has no end. A listed
+    one already over, or a marker of no length, clears it, when its instance is the
+    one running.
+  - **A `1a 92` of the running one ends it** (`on_effect_removed`), by its effect id.
+  - **It is the player's**, kept on their `MapPlayer`: it goes wherever they go (left
+    view, another map, a newer connection) and moves with a character come back
+    under a new id, as the figure does.
+  - **A death does not end it.** The dead leave view in a second or two, and their
+    record says again as they come back; and a victim's HP 0 comes some 50 ms before
+    the kill notice, which must still find their killer, or them, transformed.
+  - On the current connection only, as everything the book takes.
 
 ## 🎯 The target
 
@@ -155,9 +180,26 @@ carried no figure shows "-".
   distance's only while the layout draws distances. An enemy's name is red, the
   target's bold, a dead player's dimmed. The settings are a tab away, as on the PvP
   page.
+- **Transformed players are marked** (`PowerRow::transformed`, `transform_tier`), the
+  user's calls (2026-12-04): a violet badge after the name, `ICON_SPARKLE` and the
+  tier's numeral (`transform_badge`: "✦II", "✦" where no effect named it), and a
+  warning line, not a new order.
+  - **The badge takes its room first** (`RowExtras::fit`, `RowWidths::badge`): the
+    rank is fitted to what the name and the badge leave, and the name is cut for
+    the badge, which is never dropped. A mark that can drop out is no warning.
+  - **The warning** (`PowerSnapshot::transformed_threats`: transformed threats, so
+    hostile, alive and within `kEnemyRange` or at no known distance): a bold violet
+    line above the target's and the rows (`transform_warning`: "✦ 1 transformed
+    enemy near"), locked or not, list on or off. `power_layout` carries the count,
+    and a layout with one is never `empty()`, so Hide when empty keeps the overlay
+    up for it.
+  - **The page** writes the badge after the name in the Players tab
+    (`ui::player_cell`'s badge, the PvP page's too) and on the target's tile, and
+    counts the transformed threats on the in-view tile.
 - **Hide when empty** (`hide_when_empty`): while locked, `power_shown` hides the
-  overlay when `power_layout(...).empty()` (no target, no rows), which the UI thread
-  works out each frame into `OverlayConditions::power_empty`.
+  overlay when `power_layout(...).empty()` (no target, no rows, no transformed
+  threat), which the UI thread works out each frame into
+  `OverlayConditions::power_empty`.
 - **Never empty in a crowd.** The list once went away above `list_max_players`, and
   in a town that read as the overlay losing its players a few seconds after it
   showed them. A crowd shows its strongest instead.
@@ -294,9 +336,13 @@ carried no figure shows "-".
 ## 🧪 Tests
 
 `tests/test_combat_power.cpp` (the tracker, the layout, the rows' rank and gear score
-and where they fit), `tests/test_player_book.cpp` (the book's rules on their own) and
-`tests/test_parser.cpp` (the record's end, built by `wire::player_body` in each shape
-the capture showed, and the side). To check a real capture: `aion2meter-replay
+and where they fit, the transformed rows, the badge and the warning),
+`tests/test_player_book.cpp` (the book's rules on their own, transformations
+included), `tests/test_skill_names.cpp` (which effects are transformations, and
+their tiers) and `tests/test_parser.cpp` (the record's end, built by
+`wire::player_body` in each shape the capture showed, a transformed player's
+included, and the side). To check a real capture: `aion2meter-replay
 <capture> --events` prints `cp N`, `rank N`, `level N il N`, `faction`, `side`,
-`mask` and `flags` per player, and `--enemies` who the plugin takes for an enemy,
-when, and why (side, fought, faction).
+`mask`, `flags` and `transform N` (the instance) per player, and `--enemies` who the
+plugin takes for an enemy, when, and why (side, fought, faction), and whether they
+are transformed.

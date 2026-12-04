@@ -4,6 +4,7 @@
 
 #include "app/ui/views.hpp"
 
+#include "app/display_format.hpp"
 #include "app/power_view.hpp"
 #include "app/ui/icons.hpp"
 #include "app/ui/page.hpp"
@@ -33,7 +34,10 @@ void figures(const AppFrameInput& in) {
 
     const bool has_target = p.target.id != 0;
     const std::string target_value = has_target ? format_power(p.target.combat_power) : std::string("-");
-    const std::string target_note = has_target ? p.target.name : std::string("Use a skill on a player");
+    const std::string target_note =
+        !has_target             ? std::string("Use a skill on a player")
+        : p.target.transformed ? p.target.name + "  " + transform_badge(p.target.transform_tier)
+                                : p.target.name;
     // The second tile follows the list's order: the strongest, or the nearest.
     const bool listed = !p.players.empty();
     const bool by_distance =
@@ -44,10 +48,11 @@ void figures(const AppFrameInput& in) {
         by_distance ? format_distance(first.distance_m) : listed ? format_power(first.combat_power) : std::string("-");
     const std::string top_note = listed ? first.name : std::string("No players in view yet");
     const std::string in_view = std::to_string(p.in_view);
-    const std::string in_view_note =
+    std::string in_view_note =
         p.hostile_in_view == 0 ? std::string("Other players on this map")
                                : std::to_string(p.hostile_in_view) + (p.hostile_in_view == 1 ? " enemy" : " enemies") +
                                      " among them";
+    if (p.transformed_threats != 0) in_view_note += ", " + std::to_string(p.transformed_threats) + " transformed";
 
     const StatTileSpec tiles[] = {
         {"##tile_power_target", ICON_CROSSHAIR, "TARGET", target_value.c_str(),
@@ -111,7 +116,10 @@ void players_tab(const AppFrameInput& in) {
     // The PvP page's columns, in its order; the distance last, and only where the
     // overlay draws one.
     const Column cols[] = {
-        {"Player", 0.0f, "Red for an enemy, bold for your target, dimmed once dead.", 0},
+        {"Player", 0.0f,
+         "Red for an enemy, bold for your target, dimmed once dead. A violet sparkle marks one transformed, with "
+         "their transformation's tier.",
+         0},
         {"Abyss rank", 150.0f, "Their rank in the Abyss, from the record the game sends of each player.", 2},
         {"GS", 50.0f, "Their gear score: the item level their record carries.", 3},
         {"CP", 70.0f, "Their combat power, as their character page shows it.", 1},
@@ -127,7 +135,8 @@ void players_tab(const AppFrameInput& in) {
             const uint32_t name_color = r.dead      ? colors::TextDim
                                         : r.hostile ? colors::DangerLight
                                                     : class_or(r.cls, colors::TextBody);
-            player_cell(0, r.name, r.cls, name_color, r.id == target);
+            player_cell(0, r.name, r.cls, name_color, r.id == target,
+                        r.transformed ? transform_badge(r.transform_tier) : std::string());
             const std::string_view rank = game::abyss_rank_name(r.abyss_rank);
             cell(1, rank.empty() || r.dead ? colors::TextDim : colors::Gold,
                  rank.empty() ? std::string("-") : std::string(rank));
