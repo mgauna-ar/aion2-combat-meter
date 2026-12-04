@@ -31,12 +31,22 @@ constexpr uint32_t kMap = 20;
 
 [[nodiscard]] Micros at(double seconds) { return kStart + from_seconds(seconds); }
 
+/// A player of `faction`, as their record says them on map 20 or 21: the Abyss side
+/// with it, which where both factions meet is the faction (the Nov 13 capture's 67
+/// records).
 proto::Identity player(EntityId id, const char* name, uint8_t faction) {
     proto::Identity i;
     i.id = id;
     i.name = name;
     i.server = 9;
     i.faction = faction;
+    i.side = faction;
+    return i;
+}
+
+/// The same record off the Abyss (an arena's): no side.
+proto::Identity unsided(proto::Identity i) {
+    i.side = 0;
     return i;
 }
 
@@ -205,8 +215,8 @@ TEST_CASE(Pvp, InsideAnInstanceTheLastHitSaysWhoKilled) {
     // skill each time. The opponent is of the same faction: an enemy by the fight.
     Session s;
     s.feed(proto::MapLoad{1, 61}, 0);
-    s.feed(own(), 0.1);
-    s.feed(player(227, "Nezekan", 1), 1);
+    s.feed(unsided(own()), 0.1);
+    s.feed(unsided(player(227, "Nezekan", 1)), 1);
     s.feed(proto::SkillCast{kMe, kTemplarSkill, 227, true}, 5);
     s.feed(hit(kMe, 227, kTemplarSkill, 5'000), 5);
     s.feed(notice(227, 0, kTemplarSkill), 6);
@@ -276,9 +286,9 @@ TEST_CASE(Pvp, ARecordSaysWhetherTheOtherPlayerWasTransformed) {
 TEST_CASE(Pvp, InsideAnInstanceTheKillersTransformationIsTheBooksAtTheNotice) {
     Session s;
     s.feed(proto::MapLoad{1, 61}, 0);
-    s.feed(own(), 0.1);
+    s.feed(unsided(own()), 0.1);
     s.feed(proto::Heartbeat{at(0.1) / kMicrosPerMilli}, 0.1);
-    s.feed(player(227, "Nezekan", 1), 1);
+    s.feed(unsided(player(227, "Nezekan", 1)), 1);
     // Their first hit before they transformed; the killing blow after.
     s.feed(proto::SkillCast{227, kOtherTemplarSkill, kMe, true}, 5);
     s.feed(hit(227, kMe, kOtherTemplarSkill, 7'000), 5);

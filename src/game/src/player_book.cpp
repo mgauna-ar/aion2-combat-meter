@@ -114,6 +114,10 @@ BookChange PlayerBook::on_identity(const proto::Identity& identity, uint32_t con
     // Fights are the character's: one who fought, left view and came back is
     // still marked, and a new holder of the id is not.
     player.fought = m_fought.contains(character_key(player.name, player.server));
+    // Each record says War Mode; the effect it lists next, on an open map, says it
+    // again.
+    player.war_mode = identity.war_mode();
+    player.war_mode_effect = 0;
     if (identity.has_position) {
         player.has_position = true;
         player.at = identity.position;
@@ -149,7 +153,17 @@ EnemyBy PlayerBook::enemy_by(const MapPlayer& player) const {
     if (m_local_faction == 0 || player.faction == 0 || player.faction == m_local_faction) return EnemyBy::None;
     // A dungeon's party mixes both factions, and no one else is in there.
     if (is_party_instance(m_map_id)) return EnemyBy::None;
+    // An open map: the other faction can fight only in War Mode.
+    if (war_mode_decides(player)) return player.war_mode ? EnemyBy::WarMode : EnemyBy::None;
     return EnemyBy::Faction;
+}
+
+bool PlayerBook::war_mode_decides(const MapPlayer& player) const {
+    // An arena, a battlefield, an instance: everyone inside can fight, and the
+    // record's bit, set or not, counts for nothing. Every Abyss record carries a
+    // side, and everyone there can fight too: the Nov 13 and Nov 27 captures'
+    // enemies who did had the bit clear, as had the arena's opponent.
+    return !is_dungeon(m_map_id) && player.side == 0 && m_local_side == 0;
 }
 
 EnemyBy PlayerBook::enemy_by(EntityId id) const {
@@ -209,6 +223,12 @@ void PlayerBook::on_position(const proto::Position& position, uint32_t connectio
 void PlayerBook::on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts) {
     if (!current(connection)) return;
     if (is_transformation(effect.buff_id)) note_transform(effect, ts);
+    if (is_war_mode_effect(effect.buff_id)) {
+        if (const auto player = m_players.find(effect.target); player != m_players.end()) {
+            player->second.war_mode = true;
+            player->second.war_mode_effect = effect.buff_id;
+        }
+    }
     // A record's listed effects say where no one stands now.
     if (!effect.listed) place(effect.caster, effect.caster_position);
 }
@@ -231,12 +251,33 @@ void PlayerBook::note_transform(const proto::BuffApplied& effect, Micros ts) {
 }
 
 void PlayerBook::on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection) {
-    if (!current(connection) || !is_transformation(removed.buff_id)) return;
+    if (!current(connection)) return;
+    const bool transformation = is_transformation(removed.buff_id);
+    const bool war_mode = is_war_mode_effect(removed.buff_id);
+    if (!transformation && !war_mode) return;
     const auto found = m_players.find(removed.target);
     if (found == m_players.end()) return;
     MapPlayer& player = found->second;
     // 1a 92 names the effect: theirs, or one only their record spoke of.
-    if (player.transform_effect == removed.buff_id || player.transform_effect == 0) end_transform(player);
+    if (transformation && (player.transform_effect == removed.buff_id || player.transform_effect == 0)) {
+        end_transform(player);
+    }
+    // War Mode switched off; not a level's effect giving way to the next one's, which
+    // may come first.
+    if (war_mode && (player.war_mode_effect == removed.buff_id || player.war_mode_effect == 0)) {
+        player.war_mode = false;
+        player.war_mode_effect = 0;
+    }
+}
+
+void PlayerBook::on_war_mode(const proto::WarMode& switched, uint32_t connection) {
+    if (!current(connection)) return;
+    const auto found = m_players.find(switched.id);
+    if (found == m_players.end()) return;
+    MapPlayer& player = found->second;
+    player.war_mode = switched.on;
+    // Off, the effect goes too; on, it follows.
+    if (!switched.on) player.war_mode_effect = 0;
 }
 
 BookChange PlayerBook::on_values(const proto::RemainingHp& values, uint32_t connection) {

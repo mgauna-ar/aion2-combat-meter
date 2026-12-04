@@ -166,6 +166,25 @@ TEST_CASE(SkillNames, TransformationsAreNamedSo) {
     TEST_ASSERT(tier_numeral(6).empty());
 }
 
+TEST_CASE(SkillNames, WarModesEffectsAreNamedSo) {
+    // The pvp-mode-switch capture: Guardian Level 1 on the local player 0.9 s after
+    // they switched War Mode on, and listed in the record of every town player whose
+    // War Mode bit was set; Level 2 on one in the Nov 11 town.
+    TEST_ASSERT(is_war_mode_effect(10014));
+    TEST_ASSERT(is_war_mode_effect(10016));
+    // The invader's half, by its name: not seen yet.
+    TEST_ASSERT(is_war_mode_effect(10015));
+    TEST_ASSERT(is_war_mode_effect(10017));
+    // Their neighbours are not: an arena's Tempered Soul, a dungeon's unnamed mark,
+    // a beginner's buff.
+    TEST_ASSERT_FALSE(is_war_mode_effect(10013));
+    TEST_ASSERT_FALSE(is_war_mode_effect(10018));
+    TEST_ASSERT_FALSE(is_war_mode_effect(10019));
+    // Nor a transformation, whose name says Guardian too.
+    TEST_ASSERT_FALSE(is_war_mode_effect(45003501));
+    TEST_ASSERT_FALSE(is_war_mode_effect(0));
+}
+
 TEST_CASE(SkillNames, EachGuardianLordIdHasATier) {
     // The 14 "Transform:" rows effects.tsv held on 2026-12-04, all "Guardian Lord I"
     // to "IV": the badge shows the tier, so each must read one.

@@ -504,13 +504,27 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       above), whose record came 2.2 s before their first skill.
     - The Combat Power plugin takes the other side for an enemy, whatever the
       faction (plugins/combat_power/AGENTS.md, Enemies).
-  - **The mask** (`Identity::mask`, kept as sent; its bits are not known). Byte 0 of
-    the local player's own was 0x5f in their 9 records from Oct 17 to Nov 18 and
-    0x5e in the same-faction Abyss capture's 3, War Mode on (the user), and 0xde in
-    the pvp-mode-switch capture's 2, before they turned it on: bit 0x80 set with it
-    off, clear with it on. No other player's record seen (~570) has 0x80 set (War
-    Mode, below). Bit 0x01 went from set to clear between Nov 18 and Nov 27, War
-    Mode or not: the Nov 25 patch, perhaps.
+  - **The mask** (`Identity::mask`, kept as sent, byte 0 first on the wire). One bit
+    is known: **bit 0x02 of byte 3 is War Mode** (`Identity::war_mode`; War Mode,
+    below), anyone's.
+    - **Other players':** in the town records of four captures (Oct 17, Nov 11,
+      Nov 27), the 28 with the bit set (byte 3 `03`) listed War Mode's effect,
+      "Spacetime Guardian" (Effects, below), and the 149 with it clear (`01`, or
+      `00` for three low-level characters) listed none.
+    - **The local player's own:** byte 3 was 0x2b with War Mode on (the
+      same-faction Abyss capture, the user's word; Nov 11's town, where its effect
+      came right after the record) and 0x28 with it off (the pvp-mode-switch
+      capture before the switch; Oct 17's town, with no effect).
+    - **In the Abyss and the instances it counts for nothing.** It stays as
+      switched (13 of the Nov 13 Abyss capture's 58 records, 3 of Ludra's 4), and
+      no effect is listed there. The two Abyss captures' enemies who fought the
+      local player had it clear, as had the arena's opponent.
+    - **Byte 0 is not War Mode,** as read until 2026-12-04. The local player's was
+      0x5f in their 9 records from Oct 17 to Nov 18, 0x5e in the same-faction Abyss
+      capture's 3 and 0xde in the pvp-mode-switch capture's 2. Its bit 0x80 matched
+      the switch in the two captures the user named, but was clear on Oct 17 with
+      War Mode off. What it says is not known, nor bit 0x01's, which went from set
+      to clear between Nov 18 and Nov 27 (the Nov 25 patch, perhaps).
   - `scan_identities` finds record look-alikes in packets the parser does not read.
     The meter names no one by them: in the second capture 16 of its 38 carried a real
     character's name, none with that character's id. They came in bursts with the
@@ -723,7 +737,12 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     turned it on. `53 36` came in the same instant, to them alone: `01 00 00 01`,
     then the server's Unix ms, equal to the heartbeat's to the millisecond (the
     switch's time, for its cooldown, perhaps); not decoded. Neither appears in
-    another capture.
+    another capture. 0.9 s later a `2a 38` put War Mode's effect on them, "Spacetime
+    Guardian Level 1" (Effects, below).
+    - **Another player's War Mode** comes with their record (Identity, the mask),
+      and on an open map with the effect it lists. The Combat Power and PvP plugins
+      mark a player of the other faction there only in War Mode
+      (plugins/combat_power/AGENTS.md, Enemies).
   - **Left view `47 36`:** id varint, a byte, a byte (00 in most; 4F or 46 in a
     few). Someone left the local player's view; whoever comes back is sent again.
     - In the PvP capture 62 of its 68 named players (53 of the 58 there). Of the 15
@@ -855,6 +874,20 @@ capture, where all 17,182 records parse):
   `game::EffectBook` keeps an item's effect its target put on itself through both
   (`kept_through`); skills' effects still go with a death. A new map drops them, its
   ids being others, and the player's record on it lists them again (Identity, above).
+- **War Mode's effects** (`game::is_war_mode_effect`): an effect whose own name in
+  `effects.tsv` starts "Spacetime Guardian " or "Spacetime Disruptor ": Level 1 and
+  2 of each (10014 to 10017), permanent.
+  - **The Guardian is War Mode in the open world.** A player's record lists it exactly
+    where its War Mode bit is set (Identity, the mask: 28 of 177 town records), Level
+    2 on one of them. It was put on the local player 0.9 s after their `54 36`, by a
+    `2a 38`.
+  - **None in the Abyss or an instance,** the bit set or not.
+  - **The Disruptor has not been seen:** the invader's half, by its name, and taken
+    for War Mode the same.
+  - `game::PlayerBook` keeps another player's War Mode from their record, then a
+    `2a 38` or `2b 38` of the effect, its `1a 92` (unless another level's took its
+    place), or a `54 36` of theirs. That the game sends these for another player
+    switching in view is assumed (Unknowns, below).
 - **Transformations** (`game::is_transformation`, `transform_tier`): an effect whose
   own name in `effects.tsv` starts "Transform: ", all "Transform: Guardian Lord I" to
   "IV" (14 ids: 50101, 50201, 50301 and 9000100 among the "other" rows, and ten items,
@@ -1061,22 +1094,26 @@ the three captures read as a point on their map):
 - **the byte some listed effects carry before their position** (Identity, above), and
   what decides it;
 - **who is an enemy where neither the faction nor the side says.** The Combat Power
-  and PvP plugins mark the other faction, the other Abyss side, and whoever fights
-  the local player or their party (`game::PlayerBook`;
+  and PvP plugins mark the other faction (on an open map, in War Mode alone), the
+  other Abyss side, and whoever fights the local player or their party (`game::PlayerBook`;
   plugins/combat_power/AGENTS.md, Enemies). Still
   open: a battlefield's teams before they fight (an arena's record carries no
   side), whether a rift sends a side, and whether any map but a dungeon mixes the
   factions as allies. The Combat Meter uses none of these yet: to it they are
   players like the party, so a PvP fight starts nothing and a hit on them counts
   for nothing (plugins/combat_meter/AGENTS.md, Party and Healing);
-- **other players' War Mode.** In a rift, a player of the other faction with War
-  Mode off can neither attack nor be attacked (the user). The local player's own is
-  in their record's mask, bit 0x80 of byte 0 (Identity, above), but no other
-  player's seen has that bit set, so it is not known whether theirs is there, nor
-  whether `54 36` comes for another player who switches in view. A rift capture with players known to be in
-  and out of War Mode would settle it (`--events` prints each record's `mask`,
-  `flags` and `side`). Until then the Combat Power plugin marks the other faction
-  whatever their War Mode, the user's call (2026-11-27);
+- **other players' War Mode in a rift.** In a rift, a player of the other faction
+  with War Mode off can neither attack nor be attacked (the user). Their record's
+  bit says it, and in the open world the effect it lists (Identity, the mask; War
+  Mode's effects). That was read off town records of the local player's own faction.
+  No capture has a player of the other faction outside the Abyss, so these are
+  assumed: that theirs says it alike, that an invader's effect is the Disruptor, and
+  that a `2a 38`, `1a 92` or `54 36` comes for another player switching in view. A
+  rift capture with players known to be in and out of War Mode would settle it
+  (`--events` prints `war` on each record with the bit, `--auras` the effects,
+  `--enemies` who the plugins mark for it). Nor is it known whether the local
+  player's own War Mode matters: the plugins mark a player of the other faction in
+  War Mode whatever the local player's;
 - **the block in the local player's own record that says where they are:** `0e`, a
   byte, the map id (u16, twice, apart), two sub-zone ids (u16 each, 2103 and 2103
   before a teleport within map 1010, 2082 and 2103 after), then their position.
@@ -1130,7 +1167,7 @@ capture, one tray and one updater, around them.
 | Combat Meter | `plugins/combat_meter` | fights: damage, healing, damage taken, the boss, the history; the meter overlay | on |
 | Auras | `plugins/auras` | effects on the local player and theirs on their target, their cooldowns; the aura overlay | off |
 | Ping | `plugins/ping` | the latency to the game server off the game's own pong, the heartbeats' jitter, a graph; the ping overlay | off |
-| Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, the other Abyss side, whoever fights the local player or their party), the transformed marked and a transformed enemy near warned of; the combat power overlay | off |
+| Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, in War Mode outside the Abyss and the instances, the other Abyss side, whoever fights the local player or their party), the transformed marked and a transformed enemy near warned of; the combat power overlay | off |
 | PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score, combat power and whether they were transformed; the PvP overlay | off |
 
 - **One table names them.** `include/aion2/plugin_registry.hpp` holds each plugin's id,
@@ -1252,7 +1289,7 @@ public: GitHub's API shows a private repository's releases to no anonymous calle
 | `make fixtures` | anywhere | Your own captures against their `.expected.txt`. |
 | `aion2meter-replay --deaths --active --effects` | anywhere | A capture's fight detail, to check against what happened in game. |
 | `aion2meter-replay --ping` | anywhere | A capture's pongs, and per connection how their echo and the heartbeats spread. |
-| `aion2meter-replay --enemies` | anywhere | Who the Combat Power plugin takes for an enemy, when, and why: their side, a fight, their faction. |
+| `aion2meter-replay --enemies` | anywhere | Who the Combat Power plugin takes for an enemy, when, and why: their side, a fight, their faction, and on an open map their War Mode. |
 | `aion2meter-replay --pvp` | anywhere | The PvP plugin's kills, deaths and assists as it made them, each with its points, and the session's tally. |
 | CI `build-windows` | GitHub | The only MSVC build: the app, ctest, the replay smoke test, the zip. |
 | CI `installer` | GitHub (windows-2022, which has NSIS) | The installer around that exe, installed and uninstalled on the runner (`try-installer.ps1`). The release job takes the SHA-256 of every asset. |

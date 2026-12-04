@@ -40,10 +40,10 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
 - **A player who dies** fades in the list until they are gone, and an enemy stops
   leading it.
 - **Enemies come first, in red.** An enemy has a red name and leads the list, ahead
-  of everyone else. One of the other faction, or of the other side in the Abyss, is
-  marked from the moment they come into view, before they have done anything;
-  anyone else from the first skill between you. See below for who counts as an
-  enemy.
+  of everyone else. One of the other faction in War Mode, or of the other side in the
+  Abyss, is marked from the moment they come into view, before they have done
+  anything; anyone else from the first skill between you. See below for who counts
+  as an enemy.
 - **Transformed players are marked.** High Abyss ranks can transform (Guardian
   Lord I to IV). A transformed player has a violet ✦ after their name, with the
   transformation's tier ("✦II"); where a row is short of room, their rank goes
@@ -119,8 +119,13 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
 
 ## Who counts as an enemy
 
-- **The other faction.** Every player's record says which of the two factions they
-  are, and so does yours. A player whose faction is not yours is an enemy.
+- **The other faction, in War Mode.** Every player's record says which of the two
+  factions they are, and so does yours, and whether they have War Mode on. In the
+  open world (your lands, theirs, a rift) a player of the other faction is an enemy
+  while their War Mode is on: with it off they cannot attack you or be attacked.
+  Switching it on or off in front of you changes their mark. In the Abyss, an arena or
+  a battlefield everyone can fight, and the other faction is an enemy whatever their
+  War Mode.
 - **In the Abyss, the other side, whatever the faction.** The Abyss can pair your
   faction against itself (Elyos against Elyos). There every player's record also
   says which side they fight on, and so does yours: one on the other side is an
@@ -137,9 +142,11 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
   never marked, whatever their faction or side. Dungeon parties mix both factions,
   so the faction marks no one there. An arena or a battlefield is no such dungeon:
   the other faction there is marked.
-- **Rifts: War Mode is not read yet.** In a rift, a player of the other faction with
-  War Mode off cannot attack you or be attacked, but is marked all the same: how the
-  game says another player's War Mode has not been found yet.
+- **War Mode, as the game says it.** A player's War Mode is in the record the game
+  sends as they come into view, and in the Spacetime Guardian effect it puts on them
+  in the open world. Your own faction's War Mode was checked against both in town.
+  No recording has caught the other faction in a rift yet, so that the game says
+  theirs the same way is assumed.
 - **Out of reach, they lose their place, not their colour.** An enemy more than
   200 m from where you last used a skill stops leading the list, as does one who is
   dead. Their name stays red.

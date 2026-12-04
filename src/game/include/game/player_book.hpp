@@ -23,8 +23,15 @@ enum class EnemyBy : uint8_t {
     Fight,
     /// Their Abyss side is not the local player's (proto::Identity::side).
     Side,
-    /// Their faction is not the local player's, outside a dungeon.
+    /// Their faction is not the local player's, where that alone makes them one: an
+    /// arena, a battlefield, an instance below the dungeons (game::is_dungeon), the
+    /// Abyss before the local player's side is known. Not a dungeon
+    /// (game::is_party_instance), and not an open map, which asks WarMode.
     Faction,
+    /// Their faction is not the local player's, on an open map (no instance, and their
+    /// record says no Abyss side), and they are in War Mode (MapPlayer::war_mode).
+    /// There, one of the other faction with it off can neither attack nor be attacked.
+    WarMode,
 };
 
 /// Another player on the map, as their records and what they did say.
@@ -52,6 +59,12 @@ struct MapPlayer {
     uint8_t side{0};
     /// Whether they fought the local player or their party on this map.
     bool fought{false};
+    /// In War Mode, as far as was last said: their record's bit
+    /// (proto::Identity::war_mode), a 54 36 of theirs, or a War Mode effect
+    /// (game::is_war_mode_effect) listed in their record, put on in view, or taken off.
+    bool war_mode{false};
+    /// That effect; 0 for none known (the record's bit, or a 54 36, alone).
+    uint32_t war_mode_effect{0};
     /// Capture time of the identity that named them last.
     Micros seen{0};
     /// Transformed, as far as was last said: a transformation (game::is_transformation,
@@ -119,7 +132,13 @@ struct BookChange {
  *     before they do anything), one on the other side is, whatever their faction:
  *     the Abyss can pair a faction against itself;
  *   - else one of the other faction (Identity::faction) is, but in a dungeon
- *     (game::is_party_instance), whose parties mix both.
+ *     (game::is_party_instance), whose parties mix both, and on an open map (no
+ *     instance, no Abyss side in their record) only in War Mode: one with it off
+ *     can neither attack nor be attacked there.
+ * - **War Mode:** their record's bit (Identity::war_mode), as they come into view;
+ *   then a 54 36 of theirs, or a War Mode effect (game::is_war_mode_effect, "Spacetime
+ *   Guardian Level 1") put on or taken off in view. Their record lists that effect on
+ *   an open map exactly when the bit is set.
  * - **Transformed:** a transformation (game::is_transformation) on a player, listed
  *   in their record or put on in view, until its stated end or its 1a 92; their
  *   record's own word (Identity::transform_instance) where its end read. A death
@@ -154,10 +173,14 @@ public:
     /// not kept here.
     void on_position(const proto::Position& position, uint32_t connection);
     /// An effect put on or renewed, or listed in a record: a live one says where its
-    /// caster stands, and a transformation on a player that they are transformed.
+    /// caster stands, a transformation on a player that they are transformed, and a
+    /// War Mode effect that they are in War Mode.
     void on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts);
-    /// 1a 92: a transformation taken off a player ends it.
+    /// 1a 92: a transformation taken off a player ends it, and a War Mode effect
+    /// their War Mode.
     void on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection);
+    /// 54 36: a player switched War Mode. The local player's own is not kept here.
+    void on_war_mode(const proto::WarMode& switched, uint32_t connection);
     /// 00 36: the server's clock, for when a transformation ends.
     void on_heartbeat(uint64_t server_ms, Micros ts) noexcept { m_clock.on_heartbeat(server_ms, ts); }
     /// 47 36: a player left view, and the book.
@@ -206,6 +229,9 @@ private:
     void place(EntityId id, const proto::Point& at);
     /// A transformation on a player, put on, renewed, listed or ended by a record.
     void note_transform(const proto::BuffApplied& effect, Micros ts);
+    /// Whether War Mode decides it for `player` of the other faction: an open map,
+    /// neither an instance nor the Abyss (whose records carry a side).
+    [[nodiscard]] bool war_mode_decides(const MapPlayer& player) const;
 
     std::unordered_map<EntityId, MapPlayer> m_players;
     EntityId m_local{0};

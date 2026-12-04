@@ -148,6 +148,7 @@ void Report::note_enemies(const proto::ParsedEvent& pe) {
     const bool may_change = std::holds_alternative<proto::Identity>(pe.event) ||
                             std::holds_alternative<proto::BuffApplied>(pe.event) ||
                             std::holds_alternative<proto::BuffRemoved>(pe.event) ||
+                            std::holds_alternative<proto::WarMode>(pe.event) ||
                             std::holds_alternative<proto::SkillCast>(pe.event) ||
                             std::holds_alternative<proto::PartyRoster>(pe.event) ||
                             std::holds_alternative<proto::MapLoad>(pe.event) ||
@@ -171,6 +172,7 @@ void Report::note_enemies(const proto::ParsedEvent& pe) {
             case combat_power::EnemyBy::Fight: why = "fought"; break;
             case combat_power::EnemyBy::Side: why = "side " + std::to_string(side); break;
             case combat_power::EnemyBy::Faction: why = "faction " + std::to_string(faction); break;
+            case combat_power::EnemyBy::WarMode: why = "faction " + std::to_string(faction) + ", war mode"; break;
             case combat_power::EnemyBy::None: break;
         }
         std::printf("%+.3f  %s %u \"%s\" (%s)%s\n", t, before == m_enemies.end() ? "enemy+   " : "enemy~   ", id,
@@ -378,6 +380,7 @@ void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegist
                 // The mask as its bytes come on the wire, byte 0 first.
                 std::printf(" mask %02x%02x%02x%02x flags %02x", e.mask & 0xFFu, (e.mask >> 8) & 0xFFu,
                             (e.mask >> 16) & 0xFFu, (e.mask >> 24) & 0xFFu, unsigned{e.flags});
+                if (e.war_mode()) std::printf(" war");
                 if (e.combat_power != 0) std::printf(" cp %u", e.combat_power);
                 if (e.abyss_rank != 0) std::printf(" rank %u", unsigned{e.abyss_rank});
                 if (e.transform_instance != 0) std::printf(" transform %u", e.transform_instance);

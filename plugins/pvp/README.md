@@ -66,8 +66,9 @@ sent or looked up.
   skill; a death to the enemy whose last hit on you did, else to the last enemy who hit
   you.
 - **An enemy** is one the [Combat Power](../combat_power/README.md#who-counts-as-an-enemy)
-  plugin would mark: the other faction, the other side in the Abyss, anyone who fights
-  you or your party, never a member of your party. The PvP plugin keeps its own
+  plugin would mark: the other faction (in the open world, only with War Mode on),
+  the other side in the Abyss, anyone who fights you or your party, never a member
+  of your party. The PvP plugin keeps its own
   record of them, so it does not need that plugin on.
 - **Damage** is your hits on enemies and theirs on you, your summons' and theirs
   included, heals left out: a hit on an ally counts for nothing. A record's damage is

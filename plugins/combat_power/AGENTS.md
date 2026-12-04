@@ -11,7 +11,8 @@ on the engine thread and the capture clock: identities (`33 36`, `45 36`), casts
 (`02 38`), damage (`04 38`), own values (`00 8D`), map loads (`21 36`), the party's roster (`02 97`), for
 distance the movement packets and effects (`2a 38`, `2b 38`), and for
 transformations effects put on and taken off (`2a 38`, `2b 38`, `1a 92`) and the
-heartbeats (`00 36`), whose clock their ends are on. It keeps its own record
+heartbeats (`00 36`), whose clock their ends are on, and for War Mode those effects
+too and its switch (`54 36`). It keeps its own record
 of who is on the map, and who fought whom there: no fight of the meter's, no NPC.
 That record is a `game::PlayerBook`, whose rules are written down here (Who is on
 the map, Enemies): the PvP plugin keeps one too, and marks the same enemies. The
@@ -101,6 +102,23 @@ carried no figure shows "-".
     record says again as they come back; and a victim's HP 0 comes some 50 ms before
     the kill notice, which must still find their killer, or them, transformed.
   - On the current connection only, as everything the book takes.
+- **War Mode** (`MapPlayer::war_mode`, `war_mode_effect`; the repository's War
+  Mode): the game's switch for fighting the other faction outside the Abyss. It
+  decides whether a player of the other faction on an open map is an enemy
+  (Enemies, below).
+  - **Their record says so** (`on_identity`): its mask's bit
+    (`Identity::war_mode`), each record, either way. Any effect known before is
+    dropped: the record lists it again.
+  - **So does its effect** (`on_effect`): a War Mode effect
+    (`game::is_war_mode_effect`, "Spacetime Guardian Level 1") listed in their record,
+    or a `2a 38` or `2b 38` of one on them, sets it and keeps the effect's id. On an
+    open map a record lists one exactly where its bit is set.
+  - **Its `1a 92` clears it** (`on_effect_removed`), when it is the effect kept or
+    none is: one level's effect giving way to the next's, in either order, keeps it.
+  - **A `54 36` of theirs** (`on_war_mode`) sets it either way. The game has been
+    seen sending one to the local player only, for their own switch.
+  - It is the player's, as the transformation is, and on the current connection
+    only.
 
 ## 🎯 The target
 
@@ -221,7 +239,12 @@ carried no figure shows "-".
   4. **Faction** (`EnemyBy::Faction`): else one whose faction (`Identity::faction`)
      is known and is not the local player's, outside a dungeon
      (`game::is_party_instance`: 600000 and up, so not an arena or a battlefield,
-     whose other side is inside).
+     whose other side is inside), where no War Mode is asked: an instance
+     (`game::is_dungeon`: an arena, a battlefield), or the Abyss (their record or
+     the local player's carries a side).
+  5. **War Mode** (`EnemyBy::WarMode`): on an open map, anywhere else (the open
+     world, a rift, a map not known yet), one of the other faction only while in War
+     Mode (`MapPlayer::war_mode`; `PlayerBook::war_mode_decides`).
 - **Why the side:** the Abyss pairs servers, and can pair a faction against itself.
   The user was matched Elyos against Elyos (2026-11-27), and the faction marked no
   one. In that capture all 22 records read faction 1; 21 read side 2, the local
@@ -276,10 +299,21 @@ carried no figure shows "-".
   - It leans on the local player's position, stale as that can be (below): an
     enemy may keep or lose the lead a little late. The red name does not depend
     on it.
-- **Not yet: War Mode.** In a rift, a player of the other faction with War Mode
-  off can neither attack nor be attacked, and is marked all the same. The game's
-  word for another player's War Mode has not been found (the repository's Unknowns);
-  the user's call (2026-11-27) is to keep them marked until it is.
+- **Why War Mode:** in a rift, a player of the other faction with War Mode off can
+  neither attack nor be attacked (the user). They were marked all the same until
+  2026-12-04, before their War Mode was read, and the user saw them listed with Only
+  enemies on.
+  - **Not in the Abyss or an instance:** everyone there fights, War Mode or not. The
+    Abyss captures' enemies who fought the local player had the bit clear, as had the
+    arena's opponent.
+  - **A fight marks them all the same,** War Mode or not: a press between players was
+    an attack in every capture.
+  - **The local player's own War Mode is not asked.** Whether one of the other
+    faction in War Mode can fight a local player with it off is not known (the
+    repository's Unknowns).
+  - **Not seen yet:** a player of the other faction outside the Abyss. The rule
+    rests on the local player's own faction's town records (the repository's
+    Identity, the mask), and on the game saying it alike of the other.
 - **A battlefield's teams** are told apart by the faction, and by a fight: whether a
   battlefield sends a side is not known.
 - **The view** (`power_layout`) lists the threats first, or with `enemies_first`
@@ -338,11 +372,12 @@ carried no figure shows "-".
 `tests/test_combat_power.cpp` (the tracker, the layout, the rows' rank and gear score
 and where they fit, the transformed rows, the badge and the warning),
 `tests/test_player_book.cpp` (the book's rules on their own, transformations
-included), `tests/test_skill_names.cpp` (which effects are transformations, and
-their tiers) and `tests/test_parser.cpp` (the record's end, built by
+included, and War Mode on an open map, in the Abyss and in an arena),
+`tests/test_skill_names.cpp` (which effects are transformations, and their tiers,
+and which are War Mode's) and `tests/test_parser.cpp` (the record's end, built by
 `wire::player_body` in each shape the capture showed, a transformed player's
-included, and the side). To check a real capture: `aion2meter-replay
+included, the side and the War Mode bit). To check a real capture: `aion2meter-replay
 <capture> --events` prints `cp N`, `rank N`, `level N il N`, `faction`, `side`,
-`mask`, `flags` and `transform N` (the instance) per player, and `--enemies` who the
-plugin takes for an enemy, when, and why (side, fought, faction), and whether they
-are transformed.
+`mask`, `flags`, `war` (the War Mode bit) and `transform N` (the instance) per
+player, and `--enemies` who the plugin takes for an enemy, when, and why (side,
+fought, faction, or faction with war mode), and whether they are transformed.

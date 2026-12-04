@@ -66,11 +66,19 @@ struct Identity {
     /// not where the Abyss pairs a faction against itself: there it is all that
     /// tells the two sides apart (AGENTS.md, Identity).
     uint8_t side{0};
-    /// The u32 after the id, as sent. What its bits say is not known: bit 0x80 of
-    /// byte 0 of the local player's own followed their War Mode (clear in the 12
-    /// records with it on, set in the 2 with it off), and no other player's seen so
-    /// far has it set (AGENTS.md, Identity).
+    /// The u32 after the id, as sent (read little-endian: byte 0 is its low byte).
+    /// One bit is known, War Mode (kWarModeBit, war_mode()); what the rest say is not
+    /// (AGENTS.md, Identity).
     uint32_t mask{0};
+    /// Bit 0x02 of the mask's byte 3: War Mode on, the game's switch for fighting the
+    /// other faction outside the Abyss. In every town record of four captures (177
+    /// other players') it was set exactly where the player's record listed "Spacetime
+    /// Guardian Level 1" or "Level 2" (game::is_war_mode_effect), and the local
+    /// player's own (byte 3 0x2b with it on, 0x28 with it off) followed their switch.
+    static constexpr uint32_t kWarModeBit = 0x0200'0000;
+    /// War Mode on, as the record says (kWarModeBit). In the Abyss and the instances
+    /// the bit stays as switched, but counts for nothing there: everyone can fight.
+    [[nodiscard]] bool war_mode() const noexcept { return (mask & kWarModeBit) != 0; }
     /// The u8 after the mask, as sent: bit 0 says a name follows; 0x10 in another
     /// player's record and 0x08 in the local player's own that a side does.
     uint8_t flags{0};
@@ -346,9 +354,10 @@ struct ChainWithdrawn {
 
 /// 54 36: a player's War Mode, the game's switch for fighting the other faction
 /// outside the Abyss, turned on or off. Seen once, for the local player as they
-/// switched it on: their id, then 01. A 53 36 came with it, to them alone
-/// (AGENTS.md, War Mode). Whether the game tells others when someone switches is
-/// not known.
+/// switched it on: their id, then 01. A 53 36 came with it, to them alone, and
+/// 0.9 s later a 2a 38 of "Spacetime Guardian Level 1" on them (AGENTS.md, War
+/// Mode). Whether the game tells others when someone switches is not known; a
+/// player's record says it as they come into view (Identity::war_mode).
 struct WarMode {
     EntityId id{0};
     bool on{false};

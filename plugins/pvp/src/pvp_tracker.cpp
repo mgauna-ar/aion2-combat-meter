@@ -52,6 +52,9 @@ void PvpTracker::on_event(const proto::ParsedEvent& event) {
                 m_book.on_effect(e, connection, ts);
             } else if constexpr (std::is_same_v<T, proto::BuffRemoved>) {
                 m_book.on_effect_removed(e, connection);
+            } else if constexpr (std::is_same_v<T, proto::WarMode>) {
+                // Whether the other faction is an enemy on an open map.
+                m_book.on_war_mode(e, connection);
             } else if constexpr (std::is_same_v<T, proto::Heartbeat>) {
                 m_book.on_heartbeat(e.server_ms, ts);
             } else if constexpr (std::is_same_v<T, proto::KillNotice>) {

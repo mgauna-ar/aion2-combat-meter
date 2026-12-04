@@ -83,6 +83,16 @@ enum class ItemEffect : uint8_t {
 /// 0 for an effect that is no transformation, or one whose name gives no numeral.
 [[nodiscard]] uint8_t transform_tier(uint32_t buff_id) noexcept;
 
+/// Whether an effect says its player is in War Mode: its own name in
+/// src/game/data/effects.tsv starts "Spacetime Guardian " or "Spacetime Disruptor "
+/// (10014 to 10017, Level 1 and 2). Permanent, and in the open world only: a
+/// player's record lists it there exactly when its War Mode bit is set
+/// (proto::Identity::war_mode), and the local player got Guardian Level 1 0.9 s after
+/// switching War Mode on. Not in the Abyss or an instance, the bit set or not. The
+/// Disruptor has not been seen: the invader's half, by its name. By name, as
+/// is_transformation, so an import that adds a level needs no code.
+[[nodiscard]] bool is_war_mode_effect(uint32_t buff_id) noexcept;
+
 /// A tier as its names write it, "I" to "V"; empty for 0 or past V.
 [[nodiscard]] std::string_view tier_numeral(uint8_t tier) noexcept;
 

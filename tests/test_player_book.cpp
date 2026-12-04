@@ -87,6 +87,30 @@ proto::Identity record(proto::EntityId id, const char* name, uint32_t transform_
     return i;
 }
 
+/// Spacetime Guardian Level 1 and 2: War Mode's effects (game::is_war_mode_effect).
+constexpr uint32_t kGuardianOne = 10014;
+constexpr uint32_t kGuardianTwo = 10016;
+
+/// A player of `faction` whose record says War Mode (Identity::kWarModeBit) or not.
+proto::Identity flagged(proto::EntityId id, const char* name, uint8_t faction, bool war_mode = true) {
+    proto::Identity i = player(id, name, faction);
+    i.mask = 0x0120'a001 | (war_mode ? proto::Identity::kWarModeBit : 0u);
+    return i;
+}
+
+/// War Mode's effect on `target`, as a record lists it (`listed`) or put on in view.
+proto::BuffApplied war_mode_effect(proto::EntityId target, uint32_t buff_id, bool listed) {
+    proto::BuffApplied b;
+    b.target = target;
+    b.caster = listed ? target : 0;
+    b.instance = 61;
+    b.buff_id = buff_id;
+    b.level = 1;
+    b.permanent = true;
+    b.listed = listed;
+    return b;
+}
+
 /// The local player (faction 1) on `map`, over connection 2.
 PlayerBook on_map(uint32_t map) {
     PlayerBook book;
@@ -177,11 +201,11 @@ TEST_CASE(PlayerBook, TheLocalPlayerIsTheirOwnRecordsOrValuesId) {
 }
 
 TEST_CASE(PlayerBook, AnEnemyIsAskedInOrder) {
-    // The other faction, outside a dungeon.
+    // The other faction, outside a dungeon and in War Mode.
     PlayerBook book = on_map(20);
-    book.on_identity(player(227, "Nezekan", 2), 2, at(2));
+    book.on_identity(flagged(227, "Nezekan", 2), 2, at(2));
     book.on_identity(player(228, "Zikel", 1), 2, at(2));
-    TEST_ASSERT(book.enemy_by(227) == EnemyBy::Faction);
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::WarMode);
     TEST_ASSERT(book.enemy_by(228) == EnemyBy::None);
     TEST_ASSERT(book.enemy_by(999) == EnemyBy::None);
 
@@ -201,6 +225,88 @@ TEST_CASE(PlayerBook, AnEnemyIsAskedInOrder) {
     PlayerBook dungeon = on_map(600072);
     dungeon.on_identity(player(227, "Nezekan", 2), 2, at(2));
     TEST_ASSERT(dungeon.enemy_by(227) == EnemyBy::None);
+}
+
+TEST_CASE(PlayerBook, OnAnOpenMapTheOtherFactionIsAnEnemyOnlyInWarMode) {
+    // A rift's players of the other faction: with War Mode off they can neither
+    // attack nor be attacked.
+    PlayerBook book = on_map(1010);
+    book.on_identity(flagged(227, "Nezekan", 2, false), 2, at(2));
+    book.on_identity(flagged(228, "Zikel", 2), 2, at(2));
+    book.on_identity(flagged(229, "Lumiel", 1), 2, at(2));
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::None);
+    TEST_ASSERT_FALSE(book.find(227)->war_mode);
+    TEST_ASSERT(book.enemy_by(228) == EnemyBy::WarMode);
+    TEST_ASSERT(book.find(228)->war_mode);
+    // War Mode makes no enemy of one's own faction.
+    TEST_ASSERT(book.enemy_by(229) == EnemyBy::None);
+
+    // Switched on in view: their 54 36, or the effect put on.
+    book.on_war_mode(proto::WarMode{227, true}, 2);
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::WarMode);
+    book.on_war_mode(proto::WarMode{227, false}, 2);
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::None);
+    book.on_effect(war_mode_effect(227, kGuardianOne, false), 2, at(3));
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::WarMode);
+    TEST_ASSERT_EQ(book.find(227)->war_mode_effect, kGuardianOne);
+    // The next level's effect taking the first's place, in either order, keeps it.
+    book.on_effect(war_mode_effect(227, kGuardianTwo, false), 2, at(4));
+    book.on_effect_removed(proto::BuffRemoved{227, kGuardianOne}, 2);
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::WarMode);
+    // Its effect taken off: switched off.
+    book.on_effect_removed(proto::BuffRemoved{227, kGuardianTwo}, 2);
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::None);
+    // Over an older connection, nothing.
+    book.on_war_mode(proto::WarMode{227, true}, 1);
+    book.on_effect(war_mode_effect(227, kGuardianOne, false), 1, at(5));
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::None);
+
+    // The record lists the effect where it sets the bit; a record says it again
+    // each time, whatever was said before.
+    book.on_identity(flagged(228, "Zikel", 2, false), 2, at(6));
+    TEST_ASSERT(book.enemy_by(228) == EnemyBy::None);
+    book.on_identity(flagged(228, "Zikel", 2), 2, at(7));
+    book.on_effect(war_mode_effect(228, kGuardianOne, true), 2, at(7));
+    TEST_ASSERT(book.enemy_by(228) == EnemyBy::WarMode);
+    TEST_ASSERT_EQ(book.find(228)->war_mode_effect, kGuardianOne);
+    // A record off War Mode with the effect listed still: the effect says it.
+    book.on_identity(flagged(228, "Zikel", 2, false), 2, at(8));
+    book.on_effect(war_mode_effect(228, kGuardianOne, true), 2, at(8));
+    TEST_ASSERT(book.enemy_by(228) == EnemyBy::WarMode);
+
+    // A fight marks one with War Mode off all the same.
+    book.on_identity(flagged(230, "Triniel", 2, false), 2, at(9));
+    book.on_cast(press(230, kMe), 2);
+    TEST_ASSERT(book.enemy_by(230) == EnemyBy::Fight);
+
+    // No map load seen yet (the meter started mid-map): War Mode decides too.
+    PlayerBook unknown;
+    unknown.on_identity(own(kMe), 2, at(1));
+    unknown.on_identity(flagged(227, "Nezekan", 2, false), 2, at(2));
+    TEST_ASSERT(unknown.enemy_by(227) == EnemyBy::None);
+}
+
+TEST_CASE(PlayerBook, InTheAbyssAndTheArenasTheFactionNeedsNoWarMode) {
+    // An arena: the other side is inside, and everyone fights. The arena capture's
+    // opponent had the bit clear.
+    PlayerBook arena = on_map(61);
+    arena.on_identity(flagged(227, "Nezekan", 2, false), 2, at(2));
+    TEST_ASSERT(arena.enemy_by(227) == EnemyBy::Faction);
+    // The Abyss before the local player's record says their side: a record with a
+    // side is the Abyss's. Its enemies who fought had the bit clear.
+    PlayerBook abyss;
+    abyss.on_map_load(proto::MapLoad{1, 20}, 2, at(0));
+    abyss.on_identity(own(kMe), 2, at(1));
+    proto::Identity foe = flagged(227, "Nezekan", 2, false);
+    foe.side = 2;
+    abyss.on_identity(foe, 2, at(2));
+    TEST_ASSERT(abyss.enemy_by(227) == EnemyBy::Faction);
+    // Once the local player's side is known, the side decides, War Mode or not.
+    abyss.on_identity(own(kMe, 1), 2, at(3));
+    TEST_ASSERT(abyss.enemy_by(227) == EnemyBy::Side);
+    // A record there with no side said: the Abyss still, by the local player's.
+    abyss.on_identity(flagged(228, "Zikel", 2, false), 2, at(4));
+    TEST_ASSERT(abyss.enemy_by(228) == EnemyBy::Faction);
 }
 
 TEST_CASE(PlayerBook, TheAbyssSideComesBeforeTheFaction) {
