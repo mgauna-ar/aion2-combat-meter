@@ -7,6 +7,7 @@
 #include "protocol/packet_parser.hpp"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -271,6 +272,28 @@ TEST_CASE(Parser, APlayersRecordSaysTheirFaction) {
     // Neither of the two: not known, rather than a third side.
     TEST_ASSERT_EQ(faction_of(opcode::OtherPlayer, other(7, false)), uint8_t{0});
     TEST_ASSERT_EQ(faction_of(opcode::OtherPlayer, identity_body(502, "Israphel", kServer, 3)), uint8_t{0});
+}
+
+TEST_CASE(Parser, APlayersRecordSaysTheirWarMode) {
+    PacketParser p;
+    const auto read = [&](uint16_t op, const Bytes& body) { return only<Identity>(parse_one(p, op, body)); };
+    // Bit 0x02 of the mask's byte 3: 03 20 a0 03 in the town records that listed
+    // Spacetime Guardian, 03 20 a0 01 in the rest.
+    const auto with_mask = [](Bytes body, uint64_t id, std::array<uint8_t, 4> mask) {
+        std::copy(mask.begin(), mask.end(), body.begin() + static_cast<std::ptrdiff_t>(varint_size(id)));
+        return body;
+    };
+    const Bytes plain = player_body(227, "Nezekan", kServer, 134'667);
+    const Identity on = read(opcode::OtherPlayer, with_mask(plain, 227, {0x03, 0x20, 0xa0, 0x03}));
+    TEST_ASSERT(on.war_mode());
+    TEST_ASSERT_EQ(on.mask, 0x03a02003u);
+    TEST_ASSERT_EQ(on.combat_power, 134'667u);
+    TEST_ASSERT_FALSE(read(opcode::OtherPlayer, with_mask(plain, 227, {0x03, 0x20, 0xa0, 0x01})).war_mode());
+    // The local player's own: 0x2b with it on, 0x28 with it off.
+    const Bytes mine = own_player_body(501, "Ariel", kServer);
+    TEST_ASSERT(read(opcode::OwnCharacter, with_mask(mine, 501, {0x5e, 0x91, 0xc3, 0x2b})).war_mode());
+    TEST_ASSERT_FALSE(read(opcode::OwnCharacter, with_mask(mine, 501, {0xde, 0x81, 0xc3, 0x28})).war_mode());
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
 }
 
 TEST_CASE(Parser, APlayersRecordSaysTheirAbyssSide) {

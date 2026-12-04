@@ -202,10 +202,14 @@ public:
     /// A step, or a skill that moved someone: a listed player's, or the local player's.
     void on_position(const proto::Position& position, uint32_t connection, Micros ts);
     /// An effect put on or renewed: it says where its caster stands. A
-    /// transformation, put on or listed, marks the player transformed.
+    /// transformation, put on or listed, marks the player transformed, and a War Mode
+    /// effect in War Mode.
     void on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts);
-    /// 1a 92: a transformation taken off ends it.
+    /// 1a 92: a transformation taken off ends it, and a War Mode effect the player's
+    /// War Mode.
     void on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection);
+    /// 54 36: a listed player switched War Mode.
+    void on_war_mode(const proto::WarMode& switched, uint32_t connection) { m_book.on_war_mode(switched, connection); }
     /// 00 36: the server's clock, for when a transformation ends.
     void on_heartbeat(uint64_t server_ms, Micros ts) noexcept { m_book.on_heartbeat(server_ms, ts); }
     /// 47 36: a listed player left view, and the list.

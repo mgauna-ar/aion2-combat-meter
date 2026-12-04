@@ -117,8 +117,16 @@ namespace {
 
 constexpr std::string_view kTransformPrefix = "Transform: ";
 constexpr std::string_view kNumerals[] = {"I", "II", "III", "IV", "V"};
+constexpr std::string_view kWarModePrefixes[] = {"Spacetime Guardian ", "Spacetime Disruptor "};
 
 } // namespace
+
+bool is_war_mode_effect(uint32_t buff_id) noexcept {
+    const EffectRow* row = find_effect(buff_id);
+    if (row == nullptr) return false;
+    const std::string_view name = row->name;
+    return std::ranges::any_of(kWarModePrefixes, [&](std::string_view prefix) { return name.starts_with(prefix); });
+}
 
 bool is_transformation(uint32_t buff_id) noexcept {
     const EffectRow* row = find_effect(buff_id);

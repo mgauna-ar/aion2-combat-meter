@@ -40,10 +40,13 @@ proto::Identity own(EntityId id) {
     return i;
 }
 
-/// A player of `faction`, standing `metres` east of the origin.
-proto::Identity placed(EntityId id, const char* name, uint32_t power, uint8_t faction, float metres) {
+/// A player of `faction`, standing `metres` east of the origin, in War Mode unless
+/// said: one of the other faction is an enemy then, on an open map as anywhere else.
+proto::Identity placed(EntityId id, const char* name, uint32_t power, uint8_t faction, float metres,
+                       bool war_mode = true) {
     proto::Identity i = player(id, name, power);
     i.faction = faction;
+    if (war_mode) i.mask = proto::Identity::kWarModeBit;
     i.has_position = true;
     i.position = proto::Point{metres * 100.0f, 0.0f, 2400.0f};
     return i;
@@ -690,7 +693,7 @@ TEST_CASE(CombatPower, ASideOtherThanTheLocalPlayersIsAnEnemyWhateverTheirFactio
     t.on_identity(sided(311, "Marchutan", 2, 0), 2, at(12));
     const PowerSnapshot town = t.snapshot(at(13));
     TEST_ASSERT_FALSE(row_named(town, "Hadis").hostile);
-    TEST_ASSERT(row_named(town, "Marchutan").enemy_by == EnemyBy::Faction);
+    TEST_ASSERT(row_named(town, "Marchutan").enemy_by == EnemyBy::WarMode);
     // A party member is none, whatever their side.
     PowerTracker grouped;
     grouped.on_map_load(proto::MapLoad{1, 20}, 2, at(0));
@@ -700,6 +703,65 @@ TEST_CASE(CombatPower, ASideOtherThanTheLocalPlayersIsAnEnemyWhateverTheirFactio
     roster.members = {proto::PartyMember{"Ariel"}, proto::PartyMember{"Zikel"}};
     grouped.on_party(roster);
     TEST_ASSERT_FALSE(row_named(grouped.snapshot(at(3)), "Zikel").hostile);
+}
+
+TEST_CASE(CombatPower, OnAnOpenMapOnlyTheOtherFactionInWarModeIsAnEnemy) {
+    // A rift into the local player's lands: two of the other faction, one with War
+    // Mode on. The one with it off can neither attack nor be attacked.
+    PowerPlugin plugin;
+    proto::ParsedEvent e;
+    e.connection = 2;
+    e.ts = at(0);
+    e.event = proto::MapLoad{1, 1010};
+    plugin.on_event(e);
+    proto::Identity me = own(kMe);
+    me.has_position = true;
+    me.position = proto::Point{0.0f, 0.0f, 2400.0f};
+    e.ts = at(1);
+    e.event = me;
+    plugin.on_event(e);
+    e.ts = at(2);
+    e.event = placed(300, "Zikel", 204'221, 2, 30.0f);
+    plugin.on_event(e);
+    e.event = placed(301, "Nezekan", 215'000, 2, 20.0f, false);
+    plugin.on_event(e);
+    e.event = placed(302, "Lumiel", 90'000, 1, 10.0f);
+    plugin.on_event(e);
+    PowerSnapshot s = plugin.snapshot(at(3));
+    TEST_ASSERT_EQ(s.enemies_in_view, 1u);
+    TEST_ASSERT_EQ(s.enemies.size(), size_t{1});
+    TEST_ASSERT_EQ(s.enemies[0].name, std::string("Zikel"));
+    TEST_ASSERT(s.enemies[0].enemy_by == EnemyBy::WarMode);
+    TEST_ASSERT_FALSE(row_named(s, "Nezekan").hostile);
+    // Only enemies lists the one in War Mode alone.
+    app::PowerSettings settings;
+    settings.only_enemies = true;
+    app::PowerLayout layout = app::power_layout(s, settings);
+    TEST_ASSERT_EQ(layout.rows.size(), size_t{1});
+    TEST_ASSERT_EQ(layout.rows[0].name, std::string("Zikel"));
+    TEST_ASSERT_EQ(layout.more, 0u);
+
+    // Switched on in view (its 54 36), and off by its effect taken off.
+    e.ts = at(4);
+    e.event = proto::WarMode{301, true};
+    plugin.on_event(e);
+    s = plugin.snapshot(at(5));
+    TEST_ASSERT_EQ(s.enemies_in_view, 2u);
+    TEST_ASSERT(row_named(s, "Nezekan").hostile);
+    proto::BuffApplied guardian;
+    guardian.target = 300;
+    guardian.instance = 61;
+    guardian.buff_id = 10014;  // Spacetime Guardian Level 1
+    guardian.permanent = true;
+    e.event = guardian;
+    plugin.on_event(e);
+    e.ts = at(6);
+    e.event = proto::BuffRemoved{300, 10014};
+    plugin.on_event(e);
+    s = plugin.snapshot(at(7));
+    TEST_ASSERT_FALSE(row_named(s, "Zikel").hostile);
+    TEST_ASSERT_EQ(s.enemies_in_view, 1u);
+    TEST_ASSERT_EQ(s.enemies[0].name, std::string("Nezekan"));
 }
 
 TEST_CASE(CombatPower, WhoeverFightsIsAnEnemyWhateverTheirFaction) {

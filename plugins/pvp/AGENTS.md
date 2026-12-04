@@ -13,8 +13,9 @@ casts (`02 38`), damage (`04 38`), ticks (`05 38`), spawns (`41 36`, for a summo
 owner), map loads (`21 36`), leaving view (`47 36`), the party's roster (`02 97`), the
 kill notice (`04 8d`), the local player's points (`73 e2`, `ab ff`), and effects put
 on and taken off (`2a 38`, `2b 38`, `1a 92`) with the heartbeats (`00 36`), for who is
-transformed. Who is on the map, who of them is an enemy and who is transformed, is a
-`game::PlayerBook` of its own.
+transformed and who is in War Mode, as War Mode's switch (`54 36`) is too. Who is on
+the map, who of them is an enemy and who is transformed, is a `game::PlayerBook` of
+its own.
 
 The app draws it: the PvP overlay (`src/app/src/pvp_view.cpp`) and the PvP page
 (`src/app/src/ui/view_pvp.cpp`).
@@ -39,10 +40,11 @@ score is the item level the record carries (`Identity::item_level`).
 - **The book's rules are the Combat Power plugin's,** moved into `src/game` so each
   plugin keeps one, as with `game::EffectBook`: players from `45 36`, one row a
   character (name and server), the local player, ids belong to a map, leaving view,
-  dead from HP, who is transformed, and who is an enemy (a party member never; then a
-  fight, the Abyss side, the faction outside `is_party_instance`). They are written
+  dead from HP, who is transformed, who is in War Mode, and who is an enemy (a party
+  member never; then a fight, the Abyss side, the faction outside
+  `is_party_instance`, and on an open map only in War Mode). They are written
   down once, in [`plugins/combat_power/AGENTS.md`](../combat_power/AGENTS.md) (Who is
-  on the map, Transformed, Enemies).
+  on the map, Transformed, War Mode, Enemies).
 - **What the plugin keeps by id follows the book** (`follow_book`, from each
   `BookChange`): another map, or a newer connection, takes the exchanges and the
   summons' owners with it, their ids being the map's. A reload of the same map keeps
