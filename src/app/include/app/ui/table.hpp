@@ -57,8 +57,10 @@ void effect_cell(int column, uint32_t buff_id, uint32_t source_skill, uint32_t c
 
 /// A player's name in their class's colour, after their class's emblem.
 void player_cell(int column, const std::string& name, game::AionClass cls);
-/// The same in `color`, and in bold with `bold`: a row a page marks.
-void player_cell(int column, const std::string& name, game::AionClass cls, uint32_t color, bool bold);
+/// The same in `color`, and in bold with `bold`: a row a page marks. A `badge`
+/// (transform_badge, for a transformed player) follows the name in violet.
+void player_cell(int column, const std::string& name, game::AionClass cls, uint32_t color, bool bold,
+                 const std::string& badge = {});
 
 /// A row's colour: its class's, the accent for the local player whose class is not
 /// known, and grey for anyone else's.

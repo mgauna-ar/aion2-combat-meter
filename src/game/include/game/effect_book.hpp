@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/micros.hpp"
+#include "game/server_clock.hpp"
 #include "protocol/events.hpp"
 
 #include <cstddef>
@@ -89,8 +90,8 @@ public:
     /// capture. A map load keeps what was put on or renewed this close before it.
     static constexpr Micros kMapLoadLead = 2 * kMicrosPerSecond;
     /// A stated end further than this from the stated duration is not believed: the
-    /// record's duration, from its arrival, stands in. Renewals ran up to 1.4 s apart.
-    static constexpr Micros kExpirySlack = 5 * kMicrosPerSecond;
+    /// record's duration, from its arrival, stands in (ServerClock).
+    static constexpr Micros kExpirySlack = ServerClock::kExpirySlack;
     /// How long an instance that ran out is kept for its 1a 92. The server sends one
     /// as an instance runs its course, 0 to 100 ms after the end the book computes
     /// (median 49 ms); pruned before it came, it took a live instance of the same
@@ -128,14 +129,13 @@ public:
     [[nodiscard]] const std::unordered_map<EntityId, Instances>& all() const noexcept { return m_on; }
     /// Instances running on `id` at `now`.
     [[nodiscard]] size_t instances_on(EntityId id, Micros now) const;
-    /// When an effect stated to end at `b.expires_server_ms` ends on the capture clock.
+    /// When an effect stated to end at `b.expires_server_ms` ends on the capture clock
+    /// (ServerClock::expiry).
     [[nodiscard]] Micros expiry(const proto::BuffApplied& b, Micros ts) const noexcept;
 
 private:
     std::unordered_map<EntityId, Instances> m_on;
-    /// The server clock less the capture clock, in µs, from the last heartbeat.
-    int64_t m_server_offset{0};
-    bool m_have_offset{false};
+    ServerClock m_clock;
 };
 
 } // namespace aion2::game

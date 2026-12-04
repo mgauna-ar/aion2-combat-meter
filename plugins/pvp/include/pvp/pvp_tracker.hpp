@@ -41,6 +41,12 @@ struct Opponent {
     /// A killer's legion, as their kill notice named it: empty for a kill or an
     /// assist, which name none, and for a killer in no legion.
     std::string legion;
+    /// Transformed as it happened (game::MapPlayer::transformed_at): a "Transform:
+    /// Guardian Lord" on them, which high Abyss ranks put on. Its tier
+    /// (game::transform_tier), 0 where no effect has named it. Never for one known
+    /// by the kill notice alone.
+    bool transformed{false};
+    uint8_t transform_tier{0};
 
     bool operator==(const Opponent&) const = default;
 };
@@ -114,8 +120,9 @@ struct PvpSnapshot {
  * @brief The local player's kills, deaths and assists against other players, and
  * what each earned or cost.
  *
- * Who is a player, who is the local player and who of them is an enemy are a
- * game::PlayerBook's, which the plugin keeps its own of. What it adds:
+ * Who is a player, who is the local player, who of them is an enemy and who is
+ * transformed are a game::PlayerBook's, which the plugin keeps its own of. What it
+ * adds:
  *
  * - **The exchange** with each hostile character (name and server): the damage the
  *   local player and their summons dealt them, and took from them and theirs, from
@@ -206,7 +213,7 @@ private:
     [[nodiscard]] EntityId owner_of(EntityId id) const;
     /// The exchange with the player `id`; nullptr for no player in the book.
     [[nodiscard]] Exchange* exchange_with(EntityId id);
-    [[nodiscard]] static Opponent opponent_of(const game::MapPlayer& player);
+    [[nodiscard]] static Opponent opponent_of(const game::MapPlayer& player, Micros now);
     void add(PvpRecord record);
 
     game::PlayerBook m_book;

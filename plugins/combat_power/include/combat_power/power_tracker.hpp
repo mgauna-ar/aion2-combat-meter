@@ -49,6 +49,11 @@ struct PowerRow {
     uint8_t abyss_rank{0};
     uint8_t level{0};
     uint32_t item_level{0};
+    /// Transformed at the snapshot's time (game::MapPlayer::transformed_at): a
+    /// "Transform: Guardian Lord" on them, which high Abyss ranks put on. Its tier
+    /// (game::transform_tier), 0 where no effect has named it.
+    bool transformed{false};
+    uint8_t transform_tier{0};
 
     [[nodiscard]] bool has_distance() const noexcept { return distance_m >= 0.0f; }
 
@@ -92,6 +97,9 @@ struct PowerSnapshot {
     uint32_t in_view{0};
     uint32_t hostile_in_view{0};
     uint32_t enemies_in_view{0};
+    /// How many of those leading the lists (hostile, alive, near) are transformed:
+    /// the overlay warns of them, locked or not.
+    uint32_t transformed_threats{0};
     uint32_t map_id{0};
     /// Whether the local player's position is known, and how long ago it was last
     /// said: the game does not send them their own steps, so every distance is from
@@ -134,6 +142,9 @@ struct PowerSnapshot {
  *   one about to engage. They stay marked either way.
  * - **Who is in view:** the book's players. Dead (their HP, 00 8D, at 0) they stay
  *   listed until they leave view, but lead nothing.
+ * - **Transformed:** as the book says (game::PlayerBook, Transformed), at the
+ *   snapshot's time. Every row carries it, and the snapshot counts the threats who
+ *   are (`transformed_threats`): nothing else of the lists changes for it.
  * - **Distance** is between a player's last position and the local player's, in
  *   metres (the game's units are centimetres). Other players' positions come all
  *   the time: their record as they come into view, every step they take. The local
@@ -190,8 +201,13 @@ public:
     void on_map_load(const proto::MapLoad& map, uint32_t connection, Micros ts);
     /// A step, or a skill that moved someone: a listed player's, or the local player's.
     void on_position(const proto::Position& position, uint32_t connection, Micros ts);
-    /// An effect put on or renewed: it says where its caster stands.
+    /// An effect put on or renewed: it says where its caster stands. A
+    /// transformation, put on or listed, marks the player transformed.
     void on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts);
+    /// 1a 92: a transformation taken off ends it.
+    void on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection);
+    /// 00 36: the server's clock, for when a transformation ends.
+    void on_heartbeat(uint64_t server_ms, Micros ts) noexcept { m_book.on_heartbeat(server_ms, ts); }
     /// 47 36: a listed player left view, and the list.
     void on_left_view(const proto::LeftView& left, uint32_t connection);
     /// 02 97: who the local player's party is now.
@@ -202,18 +218,19 @@ public:
     [[nodiscard]] EntityId local() const noexcept { return m_book.local(); }
     [[nodiscard]] size_t players() const noexcept { return m_book.size(); }
     [[nodiscard]] PowerSnapshot snapshot(Micros now) const;
-    /// Every listed player who is an enemy, with why (`enemy_by`): uncut, unordered,
-    /// and with no distance, for aion2meter-replay --enemies. The snapshot's lists
-    /// are cut to what the view can show.
-    [[nodiscard]] std::vector<PowerRow> all_enemies() const;
+    /// Every listed player who is an enemy at `now`, with why (`enemy_by`): uncut,
+    /// unordered, and with no distance, for aion2meter-replay --enemies. The
+    /// snapshot's lists are cut to what the view can show.
+    [[nodiscard]] std::vector<PowerRow> all_enemies(Micros now) const;
 
 private:
     /// Keeps the target and the local player's position in step with what the book
     /// did: who left it, who came back under a new id, a new map.
     void follow_book(const game::BookChange& change, EntityId named, Micros ts);
     void aim(EntityId target, Micros ts);
-    /// A row of the player, with no distance and nothing the book says of them.
-    [[nodiscard]] static PowerRow row_of(const game::MapPlayer& player);
+    /// A row of the player at `now`, with no distance and nothing the book says of
+    /// them.
+    [[nodiscard]] static PowerRow row_of(const game::MapPlayer& player, Micros now);
     /// A hostile player near enough to lead the lists; at any distance while the
     /// local player's position cannot be measured from (`measurable` false).
     [[nodiscard]] bool threat(const game::MapPlayer& player, bool measurable) const;

@@ -36,6 +36,12 @@ std::string name_suffix(std::string_view name) { return name.empty() ? std::stri
 
 std::string map_suffix(uint32_t map_id) { return name_suffix(game::map_name(map_id)); }
 
+/// " transformed II" for a transformed player (its tier's numeral, where known).
+std::string transformed_suffix(bool transformed, uint8_t tier) {
+    if (!transformed) return {};
+    return " transformed" + name_suffix(game::tier_numeral(tier));
+}
+
 std::string modifiers(uint8_t m, bool crit, uint8_t direction) {
     std::string out;
     const auto add = [&out](const char* s) {
@@ -137,8 +143,11 @@ void Report::note_enemies(const proto::ParsedEvent& pe) {
         m_side_faction[id->id] = {id->side, id->faction};
     }
     m_power.on_event(pe);
-    // Only these change who is an enemy: who is who and where, a press, the party.
+    // Only these change who is an enemy (who is who and where, a press, the party),
+    // or whether one is transformed (an effect, put on or taken off).
     const bool may_change = std::holds_alternative<proto::Identity>(pe.event) ||
+                            std::holds_alternative<proto::BuffApplied>(pe.event) ||
+                            std::holds_alternative<proto::BuffRemoved>(pe.event) ||
                             std::holds_alternative<proto::SkillCast>(pe.event) ||
                             std::holds_alternative<proto::PartyRoster>(pe.event) ||
                             std::holds_alternative<proto::MapLoad>(pe.event) ||
@@ -146,11 +155,14 @@ void Report::note_enemies(const proto::ParsedEvent& pe) {
                             std::holds_alternative<proto::RemainingHp>(pe.event);
     if (!may_change) return;
     std::map<uint32_t, combat_power::PowerRow> now;
-    for (combat_power::PowerRow& row : m_power.tracker().all_enemies()) now.emplace(row.id, std::move(row));
+    for (combat_power::PowerRow& row : m_power.tracker().all_enemies(pe.ts)) now.emplace(row.id, std::move(row));
     const double t = rel(pe.ts);
     for (const auto& [id, row] : now) {
         const auto before = m_enemies.find(id);
-        if (before != m_enemies.end() && before->second.enemy_by == row.enemy_by) continue;
+        if (before != m_enemies.end() && before->second.enemy_by == row.enemy_by &&
+            before->second.transformed == row.transformed && before->second.transform_tier == row.transform_tier) {
+            continue;
+        }
         const auto known = m_side_faction.find(id);
         // {} rather than {0, 0}: MSVC takes two int literals for a narrowing (C4244).
         const auto [side, faction] = known != m_side_faction.end() ? known->second : std::pair<uint8_t, uint8_t>{};
@@ -161,8 +173,8 @@ void Report::note_enemies(const proto::ParsedEvent& pe) {
             case combat_power::EnemyBy::Faction: why = "faction " + std::to_string(faction); break;
             case combat_power::EnemyBy::None: break;
         }
-        std::printf("%+.3f  %s %u \"%s\" (%s)\n", t, before == m_enemies.end() ? "enemy+   " : "enemy~   ", id,
-                    name(row.name, id).c_str(), why.c_str());
+        std::printf("%+.3f  %s %u \"%s\" (%s)%s\n", t, before == m_enemies.end() ? "enemy+   " : "enemy~   ", id,
+                    name(row.name, id).c_str(), why.c_str(), transformed_suffix(row.transformed, row.transform_tier).c_str());
     }
     for (const auto& [id, row] : m_enemies) {
         if (!now.contains(id)) std::printf("%+.3f  enemy-    %u \"%s\"\n", t, id, name(row.name, id).c_str());
@@ -248,6 +260,7 @@ void Report::print_pvp(const pvp::PvpPlugin& plugin) const {
             std::printf(" rank %u %s", unsigned{o.abyss_rank}, std::string(game::abyss_rank_name(o.abyss_rank)).c_str());
         }
         if (o.item_level != 0) std::printf(" il %u", o.item_level);
+        std::printf("%s", transformed_suffix(o.transformed, o.transform_tier).c_str());
         std::printf("  %s (%u)  damage %" PRIu64 "  rp %s  ap %s\n", game::skill_label(r->skill).c_str(), r->skill,
                     r->damage, points(r->has_ranking_points, r->ranking_points, r->ranking_points_unknown).c_str(),
                     points(r->has_abyss_points, r->abyss_points, r->abyss_points_unknown).c_str());
@@ -367,6 +380,7 @@ void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegist
                             (e.mask >> 16) & 0xFFu, (e.mask >> 24) & 0xFFu, unsigned{e.flags});
                 if (e.combat_power != 0) std::printf(" cp %u", e.combat_power);
                 if (e.abyss_rank != 0) std::printf(" rank %u", unsigned{e.abyss_rank});
+                if (e.transform_instance != 0) std::printf(" transform %u", e.transform_instance);
                 if (e.level != 0) std::printf(" level %u il %u", unsigned{e.level}, e.item_level);
                 if (e.ranking_points != 0) std::printf(" rp %" PRIu64, e.ranking_points);
                 if (e.has_position) {

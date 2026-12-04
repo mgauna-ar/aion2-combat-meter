@@ -65,6 +65,25 @@ proto::KillNotice notice(EntityId victim, EntityId killer, uint32_t skill, std::
     return k;
 }
 
+/// The Nov 13 Abyss capture's transformations: Guardian Lord I and II.
+constexpr uint32_t kLordOne = 45003501;
+constexpr uint32_t kLordTwo = 45001001;
+
+/// A transformation on `target` put on at `seconds`, 1,200 s of it, or listed in
+/// their record with `left_s` to run. The heartbeats' server clock is the capture's.
+proto::BuffApplied transformation(EntityId target, uint32_t buff_id, uint32_t instance, double seconds,
+                                  bool listed = false, double left_s = 1'200.0) {
+    proto::BuffApplied b;
+    b.target = target;
+    b.caster = listed ? 0 : target;
+    b.instance = instance;
+    b.buff_id = buff_id;
+    b.duration_ms = 1'200'000;
+    b.expires_server_ms = (at(seconds) + from_seconds(left_s)) / kMicrosPerMilli;
+    b.listed = listed;
+    return b;
+}
+
 /// A tracker fed on one connection, the capture clock in seconds.
 struct Session {
     PvpTracker t;
@@ -209,6 +228,67 @@ TEST_CASE(Pvp, InsideAnInstanceTheLastHitSaysWhoKilled) {
     // A death long after the last hit, to no one named: none.
     s.feed(notice(kMe, 0, kOtherTemplarSkill), 60);
     TEST_ASSERT_EQ(s.t.snapshot().deaths, 1u);
+}
+
+TEST_CASE(Pvp, ARecordSaysWhetherTheOtherPlayerWasTransformed) {
+    Session s = open_world();
+    s.feed(proto::Heartbeat{at(1) / kMicrosPerMilli}, 1);
+    // The enemy transforms in view, and kills the local player.
+    s.feed(transformation(kFoe, kLordTwo, 231, 5), 5);
+    s.feed(hit(kFoe, kMe, kCombustion, 3'000), 10);
+    s.feed(notice(kMe, kFoe, kCombustion, "Zikel"), 11);
+    PvpSnapshot snap = s.t.snapshot();
+    TEST_ASSERT(snap.feed[0].kind == PvpKind::Death);
+    TEST_ASSERT(snap.feed[0].opponent.transformed);
+    TEST_ASSERT_EQ(snap.feed[0].opponent.transform_tier, uint8_t{2});
+
+    // A transformed enemy killed: their HP 0 comes before the notice, and they were
+    // still transformed as they fell.
+    proto::Identity other = player(kOtherFoe, "Triniel", 2);
+    other.combat_power = 203'643;
+    other.transform_instance = 79;
+    s.feed(other, 20);
+    s.feed(transformation(kOtherFoe, kLordOne, 79, 20, true, 857.4), 20);
+    s.feed(proto::SkillCast{kMe, kTemplarSkill, kOtherFoe, true}, 25);
+    s.feed(hit(kMe, kOtherFoe, kTemplarSkill, 9'000), 25);
+    proto::RemainingHp hp;
+    hp.id = kOtherFoe;
+    hp.has_hp = true;
+    s.feed(hp, 26);
+    s.feed(notice(kOtherFoe, kMe, kTemplarSkill, "Ariel"), 26.05);
+    snap = s.t.snapshot();
+    TEST_ASSERT(snap.feed[0].kind == PvpKind::Kill);
+    TEST_ASSERT(snap.feed[0].opponent.transformed);
+    TEST_ASSERT_EQ(snap.feed[0].opponent.transform_tier, uint8_t{1});
+    // The record keeps it as it was: the transformation's end changes nothing.
+    s.feed(proto::BuffRemoved{kFoe, kLordTwo}, 30);
+    TEST_ASSERT(s.t.snapshot().feed[1].opponent.transformed);
+
+    // Its 1a 92 ended the first enemy's: their next kill of the local player says so.
+    s.feed(hit(kFoe, kMe, kCombustion, 3'000), 40);
+    s.feed(notice(kMe, kFoe, kCombustion, "Zikel"), 41);
+    TEST_ASSERT_FALSE(s.t.snapshot().feed[0].opponent.transformed);
+    // A killer out of view, named by the notice alone: not known to be.
+    s.feed(notice(kMe, 31'337, kCombustion, "Hadis"), 50);
+    TEST_ASSERT_FALSE(s.t.snapshot().feed[0].opponent.transformed);
+}
+
+TEST_CASE(Pvp, InsideAnInstanceTheKillersTransformationIsTheBooksAtTheNotice) {
+    Session s;
+    s.feed(proto::MapLoad{1, 61}, 0);
+    s.feed(own(), 0.1);
+    s.feed(proto::Heartbeat{at(0.1) / kMicrosPerMilli}, 0.1);
+    s.feed(player(227, "Nezekan", 1), 1);
+    // Their first hit before they transformed; the killing blow after.
+    s.feed(proto::SkillCast{227, kOtherTemplarSkill, kMe, true}, 5);
+    s.feed(hit(227, kMe, kOtherTemplarSkill, 7'000), 5);
+    s.feed(transformation(227, kLordTwo, 14, 6), 6);
+    s.feed(hit(227, kMe, kOtherTemplarSkill, 7'000), 8);
+    s.feed(notice(kMe, 0, kOtherTemplarSkill), 9);
+    const PvpSnapshot snap = s.t.snapshot();
+    TEST_ASSERT_EQ(snap.deaths, 1u);
+    TEST_ASSERT(snap.feed[0].opponent.transformed);
+    TEST_ASSERT_EQ(snap.feed[0].opponent.transform_tier, uint8_t{2});
 }
 
 TEST_CASE(Pvp, AHealOnAnAllyIsNoAssist) {

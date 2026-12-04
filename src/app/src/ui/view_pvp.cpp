@@ -138,7 +138,10 @@ void session_tab(const pvp::PvpSnapshot& p, AppActions& out) {
     const Column cols[] = {
         {"Time", 52.0f, nullptr, 3},
         {"Result", 74.0f, nullptr, 0},
-        {"Player", 0.0f, "Whom you killed or helped kill, or who killed you, as the game showed them then.", 0},
+        {"Player", 0.0f,
+         "Whom you killed or helped kill, or who killed you, as the game showed them then. A violet sparkle marks one "
+         "who was transformed, with their transformation's tier.",
+         0},
         {"Abyss rank", 150.0f, "Their rank in the Abyss, from the record the game sends of each player.", 4},
         {"GS", 50.0f, "Their gear score: the item level their record carries.", 5},
         {"CP", 70.0f, "Their combat power, as their character page shows it.", 2},
@@ -162,7 +165,9 @@ void session_tab(const pvp::PvpSnapshot& p, AppActions& out) {
                                  pvp_kind_label(r.kind));
                 ImGui::PopFont();
             }
-            player_cell(2, r.opponent.name.empty() ? std::string("?") : r.opponent.name, r.opponent.cls);
+            player_cell(2, r.opponent.name.empty() ? std::string("?") : r.opponent.name, r.opponent.cls,
+                        class_or(r.opponent.cls, colors::TextBody), false,
+                        r.opponent.transformed ? transform_badge(r.opponent.transform_tier) : std::string());
             const std::string_view rank = game::abyss_rank_name(r.opponent.abyss_rank);
             cell(3, colors::Gold, rank.empty() ? std::string("-") : std::string(rank));
             cell(4, colors::TextBody, r.opponent.item_level != 0 ? format_grouped(r.opponent.item_level) : "-");

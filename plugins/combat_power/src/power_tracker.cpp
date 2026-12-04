@@ -93,7 +93,7 @@ void PowerTracker::on_identity(const proto::Identity& identity, uint32_t connect
     if (!change.ignored && identity.own && identity.has_position) place_local(identity.position, ts);
 }
 
-PowerRow PowerTracker::row_of(const game::MapPlayer& player) {
+PowerRow PowerTracker::row_of(const game::MapPlayer& player, Micros now) {
     PowerRow row;
     row.id = player.id;
     row.name = player.name;
@@ -104,6 +104,8 @@ PowerRow PowerTracker::row_of(const game::MapPlayer& player) {
     row.abyss_rank = player.abyss_rank;
     row.level = player.level;
     row.item_level = player.item_level;
+    row.transformed = player.transformed_at(now);
+    if (row.transformed) row.transform_tier = player.transform_tier;
     return row;
 }
 
@@ -144,10 +146,14 @@ void PowerTracker::on_position(const proto::Position& position, uint32_t connect
 }
 
 void PowerTracker::on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts) {
-    m_book.on_effect(effect, connection);
+    m_book.on_effect(effect, connection, ts);
     // A record's listed effects say where no one stands now.
     if (effect.listed || !m_book.current(connection)) return;
     if (effect.caster != 0 && effect.caster == m_book.local()) place_local(effect.caster_position, ts);
+}
+
+void PowerTracker::on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection) {
+    m_book.on_effect_removed(removed, connection);
 }
 
 void PowerTracker::on_values(const proto::RemainingHp& values, uint32_t connection) {
@@ -193,12 +199,12 @@ void PowerTracker::on_map_load(const proto::MapLoad& map, uint32_t connection, M
 
 void PowerTracker::clear() { *this = PowerTracker{}; }
 
-std::vector<PowerRow> PowerTracker::all_enemies() const {
+std::vector<PowerRow> PowerTracker::all_enemies(Micros now) const {
     std::vector<PowerRow> out;
     for (const auto& entry : m_book.players()) {
         const EnemyBy by = m_book.enemy_by(entry.second);
         if (by == EnemyBy::None) continue;
-        PowerRow row = row_of(entry.second);
+        PowerRow row = row_of(entry.second, now);
         row.enemy_by = by;
         row.hostile = true;
         out.push_back(std::move(row));
@@ -218,7 +224,7 @@ PowerSnapshot PowerTracker::snapshot(Micros now) const {
 
     // A row with its distance worked out: only for the few a snapshot carries.
     const auto full_row = [&](const game::MapPlayer& player) {
-        PowerRow row = row_of(player);
+        PowerRow row = row_of(player, now);
         row.enemy_by = m_book.enemy_by(player);
         row.hostile = row.enemy_by != EnemyBy::None;
         row.threat = threat(player, measurable);
@@ -247,12 +253,15 @@ PowerSnapshot PowerTracker::snapshot(Micros now) const {
     }
     s.hostile_in_view = static_cast<uint32_t>(
         std::count_if(everyone.begin(), everyone.end(), [](const Ranked& r) { return r.key.threat; }));
+    s.transformed_threats = static_cast<uint32_t>(std::count_if(everyone.begin(), everyone.end(), [&](const Ranked& r) {
+        return r.key.threat && r.player->transformed_at(now);
+    }));
 
     // Of a crowd, the first kMaxListed in each order the view can pick: cut in one
     // order and sorted in another, a list loses the rows that lead the second (the
     // nearest enemy, cut for being the weakest). Enemies lead the orders that put the
     // threats first, so no crowd of allies hides one.
-    const auto listable = [](std::vector<Ranked>& rows) {
+    const auto listable = [now](std::vector<Ranked>& rows) {
         const auto cut = static_cast<std::ptrdiff_t>(std::min(rows.size(), kMaxListed));
         std::vector<Ranked> kept;
         kept.reserve(static_cast<size_t>(cut) * std::size(kOrders));
@@ -269,7 +278,7 @@ PowerSnapshot PowerTracker::snapshot(Micros now) const {
         std::vector<PowerRow> out;
         out.reserve(kept.size());
         for (const Ranked& r : kept) {
-            PowerRow row = row_of(*r.player);
+            PowerRow row = row_of(*r.player, now);
             row.enemy_by = r.by;
             row.hostile = r.by != EnemyBy::None;
             row.threat = r.key.threat;

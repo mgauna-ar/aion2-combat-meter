@@ -280,8 +280,9 @@ float record_height(float scale) { return 2.0f * ImGui::GetTextLineHeight() + 8.
 
 /// One record across the content width, two lines high, tinted by what it was:
 /// - the other player's emblem;
-/// - their name in bold, their Abyss rank after it in gold, and under them their gear
-///   score and combat power (the killing skill, for a killer the notice alone named);
+/// - their name in bold, a violet badge after it when they were transformed, their
+///   Abyss rank after that in gold, and under them their gear score and combat power
+///   (the killing skill, for a killer the notice alone named);
 /// - what it earned or cost: the ranking points over the Abyss Points;
 /// - at the right edge, KILL, ASSIST or DEATH over the damage exchanged with them.
 void draw_record(const pvp::PvpRecord& r, const PvpLayout& layout, const FeedColumns& cols, float scale) {
@@ -341,17 +342,28 @@ void draw_record(const pvp::PvpRecord& r, const PvpLayout& layout, const FeedCol
 
     const float middle_w = middle_end - name_x;
     if (middle_w <= 0.0f) return;
+    // A transformed opponent's badge is never left out: the name is cut for it, and
+    // the rank goes first.
+    const float gap = 6.0f * scale;
+    const std::string badge = r.opponent.transformed ? transform_badge(r.opponent.transform_tier) : std::string();
+    const float badge_w = badge.empty() ? 0.0f : chrome::bold_text_width(badge);
+    const float badge_room = badge.empty() ? 0.0f : badge_w + gap;
     float name_w = 0.0f;
     {
         const chrome::BoldScope bold;
-        const std::string name = chrome::fit(r.opponent.name.empty() ? std::string("?") : r.opponent.name, middle_w);
+        const std::string name = chrome::fit(r.opponent.name.empty() ? std::string("?") : r.opponent.name,
+                                             std::max(middle_w - badge_room, 0.0f));
         name_w = ImGui::CalcTextSize(name.c_str()).x;
         dl->AddText(ImVec2(name_x, y1), u32(colors::Text), name.c_str());
+        if (!badge.empty()) {
+            dl->AddText(ImVec2(name_x + name_w + gap, y1), u32(chrome::lighten(colors::Transform, 0.15f)),
+                        badge.c_str());
+        }
     }
     const std::string_view rank = game::abyss_rank_name(r.opponent.abyss_rank);
     if (!rank.empty()) {
         const chrome::CaptionScope caption;
-        const float rank_x = name_x + name_w + 6.0f * scale;
+        const float rank_x = name_x + name_w + gap + badge_room;
         const float room = middle_end - rank_x;
         if (room > 2.0f * ImGui::CalcTextSize("...").x) {
             const std::string text = chrome::fit(std::string(rank), room);

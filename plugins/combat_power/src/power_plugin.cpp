@@ -17,6 +17,10 @@ void PowerPlugin::on_event(const proto::ParsedEvent& event) {
         m_tracker.on_position(*position, event.connection, event.ts);
     } else if (const auto* effect = std::get_if<proto::BuffApplied>(&event.event)) {
         m_tracker.on_effect(*effect, event.connection, event.ts);
+    } else if (const auto* removed = std::get_if<proto::BuffRemoved>(&event.event)) {
+        m_tracker.on_effect_removed(*removed, event.connection);
+    } else if (const auto* beat = std::get_if<proto::Heartbeat>(&event.event)) {
+        m_tracker.on_heartbeat(beat->server_ms, event.ts);
     } else if (const auto* roster = std::get_if<proto::PartyRoster>(&event.event)) {
         m_tracker.on_party(*roster);
     } else if (const auto* left = std::get_if<proto::LeftView>(&event.event)) {

@@ -7,6 +7,19 @@
 
 namespace aion2::game {
 
+namespace {
+
+/// What was known of a transformation, gone: it ended, or a record says there is none.
+void end_transform(MapPlayer& player) noexcept {
+    player.transformed = false;
+    player.transform_tier = 0;
+    player.transform_effect = 0;
+    player.transform_instance = 0;
+    player.transform_until = 0;
+}
+
+} // namespace
+
 std::string PlayerBook::character_key(const std::string& name, uint16_t server) {
     return name + '@' + std::to_string(server);
 }
@@ -105,6 +118,17 @@ BookChange PlayerBook::on_identity(const proto::Identity& identity, uint32_t con
         player.has_position = true;
         player.at = identity.position;
     }
+    // The record's word on a transformation, where its end read: none, or the
+    // instance of one, whose effect the record lists next and names.
+    if (identity.combat_power != 0) {
+        if (identity.transform_instance == 0) {
+            end_transform(player);
+        } else if (!player.transformed || player.transform_instance != identity.transform_instance) {
+            end_transform(player);
+            player.transformed = true;
+            player.transform_instance = identity.transform_instance;
+        }
+    }
     return change;
 }
 
@@ -182,10 +206,37 @@ void PlayerBook::on_position(const proto::Position& position, uint32_t connectio
     if (current(connection)) place(position.id, position.at);
 }
 
-void PlayerBook::on_effect(const proto::BuffApplied& effect, uint32_t connection) {
+void PlayerBook::on_effect(const proto::BuffApplied& effect, uint32_t connection, Micros ts) {
+    if (!current(connection)) return;
+    if (is_transformation(effect.buff_id)) note_transform(effect, ts);
     // A record's listed effects say where no one stands now.
-    if (effect.listed) return;
-    if (current(connection)) place(effect.caster, effect.caster_position);
+    if (!effect.listed) place(effect.caster, effect.caster_position);
+}
+
+void PlayerBook::note_transform(const proto::BuffApplied& effect, Micros ts) {
+    const auto found = m_players.find(effect.target);
+    if (found == m_players.end()) return;
+    MapPlayer& player = found->second;
+    const Micros until = effect.permanent ? 0 : m_clock.expiry(effect, ts);
+    if (!effect.permanent && (effect.duration_ms == 0 || until <= ts)) {
+        // A marker that ends as it starts, or a listed one over by now.
+        if (player.transform_instance == effect.instance) end_transform(player);
+        return;
+    }
+    player.transformed = true;
+    player.transform_tier = transform_tier(effect.buff_id);
+    player.transform_effect = effect.buff_id;
+    player.transform_instance = effect.instance;
+    player.transform_until = until;
+}
+
+void PlayerBook::on_effect_removed(const proto::BuffRemoved& removed, uint32_t connection) {
+    if (!current(connection) || !is_transformation(removed.buff_id)) return;
+    const auto found = m_players.find(removed.target);
+    if (found == m_players.end()) return;
+    MapPlayer& player = found->second;
+    // 1a 92 names the effect: theirs, or one only their record spoke of.
+    if (player.transform_effect == removed.buff_id || player.transform_effect == 0) end_transform(player);
 }
 
 BookChange PlayerBook::on_values(const proto::RemainingHp& values, uint32_t connection) {

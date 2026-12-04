@@ -113,6 +113,32 @@ std::string_view effect_name(uint32_t buff_id, uint32_t source_skill) noexcept {
     return skill != 0 ? skill_name(skill) : std::string_view{};
 }
 
+namespace {
+
+constexpr std::string_view kTransformPrefix = "Transform: ";
+constexpr std::string_view kNumerals[] = {"I", "II", "III", "IV", "V"};
+
+} // namespace
+
+bool is_transformation(uint32_t buff_id) noexcept {
+    const EffectRow* row = find_effect(buff_id);
+    return row != nullptr && std::string_view(row->name).starts_with(kTransformPrefix);
+}
+
+uint8_t transform_tier(uint32_t buff_id) noexcept {
+    if (!is_transformation(buff_id)) return 0;
+    const std::string_view name = find_effect(buff_id)->name;
+    const std::string_view last = name.substr(name.rfind(' ') + 1);
+    for (size_t i = 0; i < std::size(kNumerals); ++i) {
+        if (last == kNumerals[i]) return static_cast<uint8_t>(i + 1);
+    }
+    return 0;
+}
+
+std::string_view tier_numeral(uint8_t tier) noexcept {
+    return tier >= 1 && tier <= std::size(kNumerals) ? kNumerals[tier - 1] : std::string_view{};
+}
+
 uint32_t effect_key(uint32_t buff_id, uint32_t source_skill) noexcept {
     const uint32_t skill = effect_skill(buff_id, source_skill);
     return skill != 0 ? skill_key(skill) : buff_id;

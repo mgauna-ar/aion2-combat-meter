@@ -156,8 +156,10 @@ src/game/        aion2::game   what the game is, for every plugin
     data/effects.tsv → effect_table.inc first),
     map_names (data/maps.tsv → map_table.inc), npc_names (data/npcs.tsv → npc_table.inc),
     effect_book (the protocol's rules for effects: each plugin that reads them keeps one),
-    player_book (who is on the map and who of them is an enemy, by the same rule: the
-    Combat Power and PvP plugins keep one each), abyss_ranks (the season's 19 ranks)
+    server_clock (the heartbeats' clock, for the ends effects state: the two books'),
+    player_book (who is on the map, who of them is an enemy and who is transformed, by
+    the same rule: the Combat Power and PvP plugins keep one each), abyss_ranks (the
+    season's 19 ranks)
 plugins/combat_meter/  aion2::meter (include prefix meter/; its AGENTS.md and README.md)
     types, combatant_registry, encounter_engine, meter_settings, fight_json,
     history_store, pull_grouping, fight_detail (what a fight keeps beyond its totals),
@@ -537,9 +539,16 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       the record reads as one ending in a 00 more would (4,756 read 1,217,537). Where
       both read, a byte of 1 to 3 is taken for the inserted one: a figure's low byte
       is anything, so 1 to 3 there is that byte far more often than a figure's.
+    - **A transformed player's** has a u32 more between the rank and the figure:
+      the instance of their transformation's effect (`RecordTail::transform_instance`,
+      `Identity::transform_instance`; Transformations, below). The map-20 capture's
+      two such records carried 79 and 231, the instances their own lists gave
+      "Transform: Guardian Lord I" and "II". Read as no other shape, those two showed
+      no figure and no rank until 2026-12-04, which the user saw on the overlays:
+      203,643 and 217,168, a General's and a Marshal's. Tried only where the shapes
+      above do not read, whose bytes there are zeros.
     - **Not read yet:** 4 of the dungeon capture's records had a title and no rank
-      (13 bytes after the tag), and 2 of the map-20 capture's four bytes more
-      between the rank and the figure. Those show "-".
+      (13 bytes after the tag). Those show "-".
     - The item level is not among these fields: it comes some 400 bytes before them
       (Levels, below).
     - **33 36 does not end with it:** the local player's own record ends in a list of
@@ -846,6 +855,21 @@ capture, where all 17,182 records parse):
   `game::EffectBook` keeps an item's effect its target put on itself through both
   (`kept_through`); skills' effects still go with a death. A new map drops them, its
   ids being others, and the player's record on it lists them again (Identity, above).
+- **Transformations** (`game::is_transformation`, `transform_tier`): an effect whose
+  own name in `effects.tsv` starts "Transform: ", all "Transform: Guardian Lord I" to
+  "IV" (14 ids: 50101, 50201, 50301 and 9000100 among the "other" rows, and ten items,
+  45,001,001 to 45,501,001, with a token's icon the sheet lacks).
+  - **Seen on two players,** in the map-20 capture, each listed in their own record as
+    put on by themselves, 1,200 s long: Guardian Lord I (45,003,501, skill 4,500,350)
+    on a rank-4 General, Guardian Lord II (45,001,001) on a rank-3 Marshal. High
+    Abyss ranks transform (the user); an untransformed Marshal in the arena capture
+    read as any player. Their record's end carries its instance (Identity, above).
+  - `game::PlayerBook` keeps who is transformed, for the Combat Power and PvP plugins
+    (plugins/combat_power/AGENTS.md, Transformed): from the record and its list, a
+    `2a 38` or `2b 38` of one on a player, until its stated end or its `1a 92`.
+  - **Not yet seen live:** no capture has a player transforming in view, nor one
+    ending; that a `2a 38` and a `1a 92` carry them, as every other effect on players
+    in view does, is assumed (Unknowns, below).
 - **Skill used `01 38`:** three bytes (00 00 00 in 1,154 of 1,176), the skill u32. Only
   the local player's own: the hit with that skill follows 0.1 to 0.5 s later.
 - **Cooldown set `47 38`:** a count u8 (always 1), then per entry the skill u32 (the
@@ -983,6 +1007,13 @@ the three captures read as a point on their map):
   boss-sized death as a kill only when its HP came down to it;
 - whether the game's Total Heal counts heals before a fight's first hit: the meter's
   healing came to 97% of it;
+- **transformations** (Transformations, above): a player transforming or ending one
+  in view has not been captured, so the `2a 38` and `1a 92` the plugins take for them
+  are assumed. Nor is it known whether a death ends one (the book keeps it: the player
+  leaves view a second or two later, and their record says again as they come back),
+  what the "other" rows 50101, 50201, 50301 and 9000100 are beside the items, which
+  rank gives which tier (I on a General, II on a Marshal, in the one capture), or
+  whether the figure a transformed player's record carries counts the transformation;
 - **the damage Theostones' codes** (Skill codes, above): read off how often and how
   hard they hit, not stated by any source. Tier 2's (`30002xx`, the 15,000 stones)
   have not been seen. Whether a Poison or Bleed Theostone's tick (05 38) carries
@@ -1099,8 +1130,8 @@ capture, one tray and one updater, around them.
 | Combat Meter | `plugins/combat_meter` | fights: damage, healing, damage taken, the boss, the history; the meter overlay | on |
 | Auras | `plugins/auras` | effects on the local player and theirs on their target, their cooldowns; the aura overlay | off |
 | Ping | `plugins/ping` | the latency to the game server off the game's own pong, the heartbeats' jitter, a graph; the ping overlay | off |
-| Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, the other Abyss side, whoever fights the local player or their party); the combat power overlay | off |
-| PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score and combat power; the PvP overlay | off |
+| Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, the other Abyss side, whoever fights the local player or their party), the transformed marked and a transformed enemy near warned of; the combat power overlay | off |
+| PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score, combat power and whether they were transformed; the PvP overlay | off |
 
 - **One table names them.** `include/aion2/plugin_registry.hpp` holds each plugin's id,
   name, description, config section and default switch; the sidebar, the dashboard,

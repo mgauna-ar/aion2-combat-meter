@@ -88,6 +88,11 @@ struct Identity {
     /// game::abyss_rank_name names. 0 for none: the local player's own record, a
     /// record whose end has no title, and one outside 1 to kMaxAbyssRank.
     uint8_t abyss_rank{0};
+    /// A transformed player's transformation: the instance of its effect ("Transform:
+    /// Guardian Lord", listed among their effects after the record), from the end of
+    /// another player's record (read_record_tail). 0 for none, for a record whose end
+    /// did not read (combat_power 0), and for the local player's own.
+    uint32_t transform_instance{0};
     /// Their level and item level (the gear score their character page shows), from
     /// another player's record (read_levels); 0 for none, the local player's own
     /// record among them.

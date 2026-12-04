@@ -1,6 +1,7 @@
 #include "test_framework.hpp"
 #include "wire_builder.hpp"
 
+#include "app/display_format.hpp"
 #include "app/power_view.hpp"
 #include "combat_power/power_plugin.hpp"
 #include "combat_power/power_tracker.hpp"
@@ -77,6 +78,24 @@ proto::BuffApplied effect_from(EntityId caster, float x, float y, float z = 2400
     b.caster = caster;
     b.buff_id = 120'900'001;
     b.caster_position = proto::Point{x, y, z};
+    return b;
+}
+
+/// The server's clock at capture time `ts`, as the heartbeats say: the same, in ms.
+[[nodiscard]] uint64_t server_ms(Micros ts) { return ts / kMicrosPerMilli; }
+
+/// A "Transform: Guardian Lord" on `target` (45003501 is I, 45001001 II), put on at
+/// `ts`, or listed in their record with `left_ms` to run.
+proto::BuffApplied transformation(EntityId target, uint32_t buff_id, uint32_t instance, Micros ts, bool listed,
+                                  uint64_t left_ms = 1'200'000) {
+    proto::BuffApplied b;
+    b.target = target;
+    b.caster = listed ? 0 : target;
+    b.instance = instance;
+    b.buff_id = buff_id;
+    b.duration_ms = 1'200'000;
+    b.expires_server_ms = server_ms(ts) + left_ms;
+    b.listed = listed;
     return b;
 }
 
@@ -764,7 +783,7 @@ TEST_CASE(CombatPower, OnlyAPressBetweenThePartyAndAnotherPlayerMarksThem) {
     }
     TEST_ASSERT_EQ(s.enemies_in_view, 2u);
     // all_enemies, what aion2meter-replay --enemies follows, is the same two.
-    TEST_ASSERT_EQ(t.all_enemies().size(), size_t{2});
+    TEST_ASSERT_EQ(t.all_enemies(at(5)).size(), size_t{2});
 }
 
 TEST_CASE(CombatPower, EnemiesLeadBothListsAndNoCrowdHidesOne) {
@@ -1160,8 +1179,8 @@ TEST_CASE(CombatPower, RowsCarryTheRankAndLevelsTheirRecordGave) {
     TEST_ASSERT_EQ(s.enemies.size(), size_t{1});
     TEST_ASSERT_EQ(s.enemies[0].level, uint8_t{45});
     TEST_ASSERT_EQ(s.enemies[0].item_level, 2'700u);
-    TEST_ASSERT_EQ(t.all_enemies().size(), size_t{1});
-    TEST_ASSERT_EQ(t.all_enemies()[0].abyss_rank, uint8_t{6});
+    TEST_ASSERT_EQ(t.all_enemies(at(5)).size(), size_t{1});
+    TEST_ASSERT_EQ(t.all_enemies(at(5))[0].abyss_rank, uint8_t{6});
     // Sent again with an end that did not read: what it gave stays, as the figure does.
     t.on_identity(player(227, "Nezekan", 0), 2, at(5));
     s = t.snapshot(at(6));
@@ -1183,6 +1202,97 @@ TEST_CASE(PowerView, FormatsTheGearScoreAsThePvpOverlayDoes) {
     TEST_ASSERT_EQ(app::format_gear_score(3'169), std::string("3,169 GS"));
 }
 
+TEST_CASE(CombatPower, ATransformedEnemyNearIsMarkedAndCounted) {
+    PowerTracker t = open_world();
+    t.on_heartbeat(server_ms(at(1)), at(1));
+    // The Nov 13 Abyss capture's General, of the other faction here, 30 m off: their
+    // record says it, and lists the transformation, 857.4 s of it left.
+    proto::Identity general = placed(227, "Nezekan", 203'643, 2, 30.0f);
+    general.transform_instance = 79;
+    t.on_identity(general, 2, at(2));
+    t.on_effect(transformation(227, 45003501, 79, at(2), true, 857'400), 2, at(2));
+    // An ally transforms in view; an enemy far off is transformed too.
+    t.on_identity(placed(228, "Kaisinel", 217'168, 1, 20.0f), 2, at(2));
+    t.on_effect(transformation(228, 45001001, 231, at(2.5), false), 2, at(2.5));
+    t.on_identity(placed(229, "Zikel", 190'000, 2, 500.0f), 2, at(2));
+    t.on_effect(transformation(229, 45001001, 12, at(2), true), 2, at(2));
+
+    PowerSnapshot s = t.snapshot(at(3));
+    const auto row = [&](const char* name) {
+        const auto found = std::find_if(s.players.begin(), s.players.end(),
+                                        [&](const PowerRow& r) { return r.name == name; });
+        return found != s.players.end() ? *found : PowerRow{};
+    };
+    TEST_ASSERT(row("Nezekan").transformed);
+    TEST_ASSERT_EQ(row("Nezekan").transform_tier, uint8_t{1});
+    TEST_ASSERT(row("Nezekan").threat);
+    TEST_ASSERT(row("Kaisinel").transformed);
+    TEST_ASSERT_EQ(row("Kaisinel").transform_tier, uint8_t{2});
+    TEST_ASSERT_FALSE(row("Kaisinel").hostile);
+    TEST_ASSERT(row("Zikel").transformed);
+    TEST_ASSERT_FALSE(row("Zikel").threat);
+    // Only the enemy near counts: no ally, and none out of range.
+    TEST_ASSERT_EQ(s.transformed_threats, 1u);
+    TEST_ASSERT_EQ(t.all_enemies(at(3)).size(), size_t{2});
+    TEST_ASSERT(std::all_of(s.enemies.begin(), s.enemies.end(), [](const PowerRow& r) { return r.transformed; }));
+    // The target carries it.
+    t.on_cast(press(kMe, 227), 2, at(4));
+    s = t.snapshot(at(4));
+    TEST_ASSERT(s.target.transformed);
+    TEST_ASSERT_EQ(s.target.transform_tier, uint8_t{1});
+
+    // Its 1a 92 ends the ally's; the General's runs out at its stated end.
+    t.on_effect_removed(proto::BuffRemoved{228, 45001001}, 2);
+    t.on_effect(effect_from(kMe, 0.0f, 0.0f), 2, at(858));
+    s = t.snapshot(at(858));
+    TEST_ASSERT_FALSE(row("Kaisinel").transformed);
+    TEST_ASSERT(row("Nezekan").transformed);
+    TEST_ASSERT_EQ(s.transformed_threats, 1u);
+    t.on_effect(effect_from(kMe, 0.0f, 0.0f), 2, at(860));
+    s = t.snapshot(at(860));
+    TEST_ASSERT_FALSE(row("Nezekan").transformed);
+    TEST_ASSERT_EQ(row("Nezekan").transform_tier, uint8_t{0});
+    TEST_ASSERT_EQ(s.transformed_threats, 0u);
+}
+
+TEST_CASE(PowerView, ATransformedEnemyNearIsSaidAboveTheRows) {
+    PowerSnapshot s;
+    s.transformed_threats = 1;
+    app::PowerSettings settings;
+    settings.show_list = false;
+    // With the list off and no target, the warning alone keeps the overlay up.
+    const app::PowerLayout layout = app::power_layout(s, settings);
+    TEST_ASSERT_EQ(layout.transformed_threats, 1u);
+    TEST_ASSERT_FALSE(layout.empty());
+    TEST_ASSERT(app::power_layout(PowerSnapshot{}, settings).empty());
+    const std::string one = app::transform_warning(1);
+    TEST_ASSERT(one.ends_with(" 1 transformed enemy near"));
+    TEST_ASSERT(app::transform_warning(3).ends_with(" 3 transformed enemies near"));
+    TEST_ASSERT(app::transform_badge(2).ends_with("II"));
+    TEST_ASSERT_FALSE(app::transform_badge(0).ends_with("I"));
+}
+
+TEST_CASE(PowerView, ATransformedPlayersBadgeTakesTheRankRoomFirst) {
+    using app::RowExtras;
+    using app::RowWidths;
+    constexpr float kGap = 6.0f;
+    constexpr float kLeast = 20.0f;
+    // Room for the name, a whole rank and the gear scores' column without a badge
+    // (60 + 6 + 80 + 6 + 50 = 202); a 30-wide badge takes 36 of it first.
+    const RowWidths plain{210.0f, 60.0f, 80.0f, 50.0f, 0.0f};
+    const RowWidths transformed{210.0f, 60.0f, 80.0f, 50.0f, 30.0f};
+    TEST_ASSERT(RowExtras::fit({plain}, kGap, kLeast).gear_scores);
+    RowExtras e = RowExtras::fit({transformed}, kGap, kLeast);
+    TEST_ASSERT_FALSE(e.gear_scores);
+    TEST_ASSERT_EQ(e.ranks[0], 80.0f);
+    // Narrower: the rank is cut for the badge (140 - 36 - 60 - 6 = 38), and then left
+    // out, the badge still drawn.
+    e = RowExtras::fit({RowWidths{140.0f, 60.0f, 80.0f, 50.0f, 30.0f}}, kGap, kLeast);
+    TEST_ASSERT_EQ(e.ranks[0], 38.0f);
+    e = RowExtras::fit({RowWidths{120.0f, 60.0f, 80.0f, 50.0f, 30.0f}}, kGap, kLeast);
+    TEST_ASSERT_EQ(e.ranks[0], 0.0f);
+}
+
 TEST_CASE(PowerView, TheRowsShowTheRankAndGearScoreWhereThereIsRoom) {
     using app::RowExtras;
     using app::RowWidths;
@@ -1190,8 +1300,8 @@ TEST_CASE(PowerView, TheRowsShowTheRankAndGearScoreWhereThereIsRoom) {
     constexpr float kLeast = 20.0f;
     // Two rows with room for everything: each rank whole, and the gear scores in a
     // column as wide as the wider (50).
-    const RowWidths a{260.0f, 60.0f, 80.0f, 50.0f};
-    const RowWidths b{260.0f, 50.0f, 100.0f, 46.0f};
+    const RowWidths a{260.0f, 60.0f, 80.0f, 50.0f, 0.0f};
+    const RowWidths b{260.0f, 50.0f, 100.0f, 46.0f, 0.0f};
     RowExtras e = RowExtras::fit({a, b}, kGap, kLeast);
     TEST_ASSERT(e.gear_scores);
     TEST_ASSERT_EQ(e.ranks.size(), size_t{2});
@@ -1216,22 +1326,22 @@ TEST_CASE(PowerView, TheRowsShowTheRankAndGearScoreWhereThereIsRoom) {
 
     // A row with no gear score holds no column back, and its rank stops before it;
     // one with no rank needs room for its name and the column alone.
-    const RowWidths no_score{260.0f, 60.0f, 200.0f, 0.0f};
-    const RowWidths no_rank{260.0f, 190.0f, 0.0f, 50.0f};
+    const RowWidths no_score{260.0f, 60.0f, 200.0f, 0.0f, 0.0f};
+    const RowWidths no_rank{260.0f, 190.0f, 0.0f, 50.0f, 0.0f};
     e = RowExtras::fit({a, b, no_score, no_rank}, kGap, kLeast);
     TEST_ASSERT(e.gear_scores);
     TEST_ASSERT_EQ(e.ranks[2], 138.0f);  // 260 - 60 - 6 - (50 + 6)
     TEST_ASSERT_EQ(e.ranks[3], 0.0f);
 
     // Too little room for more than a stub of the rank: none.
-    e = RowExtras::fit({RowWidths{100.0f, 80.0f, 80.0f, 0.0f}}, kGap, kLeast);
+    e = RowExtras::fit({RowWidths{100.0f, 80.0f, 80.0f, 0.0f, 0.0f}}, kGap, kLeast);
     TEST_ASSERT_EQ(e.ranks[0], 0.0f);  // 14 left
     // A name cut to its row: neither.
-    e = RowExtras::fit({RowWidths{180.0f, 200.0f, 80.0f, 50.0f}}, kGap, kLeast);
+    e = RowExtras::fit({RowWidths{180.0f, 200.0f, 80.0f, 50.0f, 0.0f}}, kGap, kLeast);
     TEST_ASSERT_FALSE(e.gear_scores);
     TEST_ASSERT_EQ(e.ranks[0], 0.0f);
     // Nothing known of anyone: nothing.
-    e = RowExtras::fit({RowWidths{220.0f, 60.0f, 0.0f, 0.0f}}, kGap, kLeast);
+    e = RowExtras::fit({RowWidths{220.0f, 60.0f, 0.0f, 0.0f, 0.0f}}, kGap, kLeast);
     TEST_ASSERT_FALSE(e.gear_scores);
     TEST_ASSERT_EQ(e.ranks[0], 0.0f);
     TEST_ASSERT(RowExtras::fit({}, kGap, kLeast).ranks.empty());

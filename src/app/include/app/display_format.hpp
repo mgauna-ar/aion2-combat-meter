@@ -32,6 +32,9 @@ inline constexpr Rgb Unknown{0.42f, 0.48f, 0.60f};
 inline constexpr Rgb Local{0.30f, 0.58f, 1.00f};
 /// A death's skull: the app window's DangerLight.
 inline constexpr Rgb Death{0.97f, 0.44f, 0.44f};
+/// A transformed player's badge and the warning of one: a violet apart from an
+/// enemy's red, a rank's gold and a distance's yellow.
+inline constexpr Rgb Transform{0.75f, 0.52f, 1.00f};
 } // namespace colors
 
 /// The class's colour for bars and labels.
@@ -42,6 +45,14 @@ inline constexpr Rgb Death{0.97f, 0.44f, 0.44f};
 
 /// "999", "45.6k", "1.23M", "4.56B".
 [[nodiscard]] std::string format_amount(uint64_t value);
+
+/// A transformed player's badge: the sparkle and their transformation's tier, "✦II"
+/// (game::tier_numeral); the sparkle alone where no effect has named the tier.
+[[nodiscard]] std::string transform_badge(uint8_t tier);
+
+/// The combat power overlay's warning while transformed enemies lead its lists:
+/// "✦ 1 transformed enemy near", "✦ 2 transformed enemies near".
+[[nodiscard]] std::string transform_warning(uint32_t count);
 /// The same for a rate, with one decimal below a thousand.
 [[nodiscard]] std::string format_rate(double value);
 /// "62.3%".

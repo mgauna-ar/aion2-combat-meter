@@ -11,8 +11,10 @@ the points are under "Other opcodes", a player's rank and item level under
 engine thread and the capture clock: identities (`33 36`, `45 36`), values (`00 8D`),
 casts (`02 38`), damage (`04 38`), ticks (`05 38`), spawns (`41 36`, for a summon's
 owner), map loads (`21 36`), leaving view (`47 36`), the party's roster (`02 97`), the
-kill notice (`04 8d`) and the local player's points (`73 e2`, `ab ff`). Who is on the
-map, and who of them is an enemy, is a `game::PlayerBook` of its own.
+kill notice (`04 8d`), the local player's points (`73 e2`, `ab ff`), and effects put
+on and taken off (`2a 38`, `2b 38`, `1a 92`) with the heartbeats (`00 36`), for who is
+transformed. Who is on the map, who of them is an enemy and who is transformed, is a
+`game::PlayerBook` of its own.
 
 The app draws it: the PvP overlay (`src/app/src/pvp_view.cpp`) and the PvP page
 (`src/app/src/ui/view_pvp.cpp`).
@@ -37,10 +39,10 @@ score is the item level the record carries (`Identity::item_level`).
 - **The book's rules are the Combat Power plugin's,** moved into `src/game` so each
   plugin keeps one, as with `game::EffectBook`: players from `45 36`, one row a
   character (name and server), the local player, ids belong to a map, leaving view,
-  dead from HP, and who is an enemy (a party member never; then a fight, the Abyss
-  side, the faction outside `is_party_instance`). They are written down once, in
-  [`plugins/combat_power/AGENTS.md`](../combat_power/AGENTS.md) (Who is on the map,
-  Enemies).
+  dead from HP, who is transformed, and who is an enemy (a party member never; then a
+  fight, the Abyss side, the faction outside `is_party_instance`). They are written
+  down once, in [`plugins/combat_power/AGENTS.md`](../combat_power/AGENTS.md) (Who is
+  on the map, Transformed, Enemies).
 - **What the plugin keeps by id follows the book** (`follow_book`, from each
   `BookChange`): another map, or a newer connection, takes the exchanges and the
   summons' owners with it, their ids being the map's. A reload of the same map keeps
@@ -131,7 +133,21 @@ player's name and legion). Read so:
 - **The feed** holds `kMaxRecords` (100), newest first; `records_made()` counts every
   record, for `aion2meter-replay --pvp`.
 - **A record keeps the other player as they were** at the notice: class, combat
-  power, rank, level, item level, legion.
+  power, rank, level, item level, legion, and whether they were transformed and in
+  which tier (`Opponent::transformed`, `transform_tier`; `MapPlayer::transformed_at`
+  the notice's time).
+  - **A victim is still transformed at their kill:** their HP 0 comes some 50 ms
+    before the notice, and the book keeps a transformation through a death (the
+    Combat Power plugin's AGENTS.md, Transformed).
+  - **A killer an instance names no one for** is taken from the exchange, as they
+    were at their last hit; whether they are transformed is the book's at the
+    notice, by that id, while it is still the same character's (name and server).
+    One who left view since shows none.
+  - **One known by the notice alone** (out of view) is never marked: nothing says.
+  - **Switched on mid-map,** the plugin learns who is transformed as their records
+    come: a player already in view, transformed before, shows none until their
+    record comes again (they leave and return, or the next map) or a new effect of
+    it. The pipeline hands it no records (`keep_for_pvp`).
 - **Start over** (`reset(now)`): the page asks it, through
   `AppRuntime::request_pvp_reset`, an atomic the engine applies on its next pass. It
   zeroes the tally, the damage and the feed, and starts the session's clock again. It
@@ -160,6 +176,10 @@ player's name and legion). Read so:
 - **Only whole rows are drawn:** one the window's bottom would cut is left out.
 - **Figures:** `format_points` (+5,289, -1,000), `format_power_short` for the combat
   power (204k), the gear score whole (3,169 GS).
+- **A transformed opponent** has the Combat Power overlay's violet badge after their
+  name (`transform_badge`, "✦II"), in the feed (`draw_record`) and in the page's
+  Player cell (`ui::player_cell`): the name is cut for it, and the rank goes after
+  it, fitted to what is left. It is never dropped.
 - **No `show_in_dungeons_only`.** PvP is mostly the Abyss's, and Chaotic Reshanta is
   no dungeon (`is_dungeon`): the condition would hide the overlay where it is wanted.
 
@@ -167,8 +187,9 @@ player's name and legion). Read so:
 
 ## 🧪 Tests
 
-`tests/test_pvp.cpp` (the tracker, the view's figures and layout),
-`tests/test_player_book.cpp` (the book) and `tests/test_parser.cpp` (`04 8d`, `73 e2`,
+`tests/test_pvp.cpp` (the tracker, the view's figures and layout, a transformed
+killer or victim), `tests/test_player_book.cpp` (the book, transformations included)
+and `tests/test_parser.cpp` (`04 8d`, `73 e2`,
 `ab ff`, a record's rank and levels). To check a capture:
 `aion2meter-replay <capture> --pvp --anonymize`. The captures gave:
 

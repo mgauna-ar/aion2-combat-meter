@@ -290,6 +290,9 @@ struct PlayerSheet {
     uint32_t item_level{2'750};
     /// The list twice, as no real record had it.
     bool stats_twice{false};
+    /// A transformed player's: the instance of their transformation's effect, between
+    /// the rank and the combat power. 0 for none.
+    uint32_t transform_instance{0};
 };
 
 /// The stat list as the captures' records end it: a count, then a u16 key and an
@@ -315,7 +318,8 @@ inline Bytes stat_list(uint64_t level, uint32_t item_level) {
 /// faction), a byte, a flags byte, where the player stands, some 1,200 bytes of gear
 /// and looks (filler here, with the stat list and the levels some 400 bytes from the
 /// end), then the tag's u32, a title and a rank (u32 each), the combat power and
-/// five zeros, as `trailer` varies them. `abyss` makes it a record from the Abyss:
+/// five zeros, as `trailer` varies them (and a transformed player's transformation
+/// before the combat power, `sheet.transform_instance`). `abyss` makes it a record from the Abyss:
 /// flags 17 and the player's side after the class, `side` or, as where the two
 /// factions meet, the faction.
 inline Bytes player_body(uint64_t id, std::string_view name, uint16_t server, uint32_t combat_power,
@@ -349,6 +353,7 @@ inline Bytes player_body(uint64_t id, std::string_view name, uint16_t server, ui
     if (trailer != PlayerTrailer::Untitled) {
         put_le32(b, 1172);
         put_le32(b, sheet.rank);
+        if (sheet.transform_instance != 0) put_le32(b, sheet.transform_instance);
     }
     if (trailer == PlayerTrailer::Inserted) b.push_back(0x01);
     put_le32(b, combat_power);

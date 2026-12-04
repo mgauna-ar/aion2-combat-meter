@@ -44,12 +44,20 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
   marked from the moment they come into view, before they have done anything;
   anyone else from the first skill between you. See below for who counts as an
   enemy.
+- **Transformed players are marked.** High Abyss ranks can transform (Guardian
+  Lord I to IV). A transformed player has a violet ✦ after their name, with the
+  transformation's tier ("✦II"); where a row is short of room, their rank goes
+  first, then their name is cut, never the mark. While a transformed enemy is within
+  200 m, a violet line above the list says so ("✦ 1 transformed enemy near"), locked
+  or not, even with the list off. The game says so in the player's record as they
+  come into view, and when they transform or it ends in front of you (20 minutes,
+  in the one capture that has one).
 - **Sorted by distance** (a switch on the page, off unless you turn it on) the list
   is the nearest players instead, each with how far they are in metres, in a yellow
   badge right of the bars; it fades when it is more than 5 s old (see below). The bars
   still compare combat power. See below for what the distance is measured from.
 
-![The combat power overlay sorted by distance: an enemy 38 metres away in red at the top, then the two nearest players of your own faction, each with their Abyss rank, and nine more counted](../../docs/images/overlay-combat-power-distance.png)
+![The combat power overlay sorted by distance: a violet warning of one transformed enemy near over the list, the enemy 38 metres away in red at the top with the transformation's badge, then the two nearest players of your own faction, each with their Abyss rank, and nine more counted](../../docs/images/overlay-combat-power-distance.png)
 - **Only enemies** (a switch on the page, off unless you turn it on) lists enemies
   alone: every one in view, near or far, the ones within 200 m first, a dead one
   dimmed until they leave. Your target still shows, whoever they are, on a line of
@@ -61,6 +69,8 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
 - **A class emblem** appears once that player has used a skill: the game does not say
   the class, their skills do.
 - **"-"** means that player's record carried no figure the plugin could read.
+  Transformed players used to show "-" for their combat power and rank: their
+  record has one field more, which is now read.
 - **Not shown:** your own combat power, rank and gear score. The game does not send
   you yours the way it sends everyone else's.
 - **Hiding it:** locked, it can hide while the game is not in front, and outside
@@ -71,14 +81,16 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
 
 ![The Combat Power page: the plugin's switch; tiles for the target, the strongest player and how many are in view; and the players in view, each with their Abyss rank, gear score and combat power](../../docs/images/app-combat-power.png)
 
-- **The tiles:** your target's combat power, the strongest player's (sorted by
-  distance, the nearest player and how far they are), and how many players are in
-  view, the enemies among them counted.
+- **The tiles:** your target's combat power (and the ✦ when they are transformed),
+  the strongest player's (sorted by distance, the nearest player and how far they
+  are), and how many players are in view, the enemies among them counted, and the
+  transformed ones near.
 - **Players:** the players the overlay would list, in its order and with its "Only
   enemies", up to 12 whatever its own list shows, your target first when the list
   leaves them out. Each has their Abyss rank, gear score and combat power whole, and
   their distance while the overlay shows distances. An enemy's name is red, your
-  target's bold, a dead player's dimmed. A narrow window drops the columns that
+  target's bold, a dead player's dimmed, and a transformed player's followed by the
+  violet ✦ and its tier. A narrow window drops the columns that
   matter least first: the distance, then the gear score, then the rank.
 - **Settings:** what the overlay shows, its look and position, and where the figure
   comes from.

@@ -119,11 +119,17 @@ void player_cell(int column, const std::string& name, game::AionClass cls) {
     player_cell(column, name, cls, class_or(cls, colors::TextBody), false);
 }
 
-void player_cell(int column, const std::string& name, game::AionClass cls, uint32_t color, bool bold) {
+void player_cell(int column, const std::string& name, game::AionClass cls, uint32_t color, bool bold,
+                 const std::string& badge) {
     if (!ImGui::TableSetColumnIndex(column)) return;
     if (bold) ImGui::PushFont(bold_font());
     icon_text(class_icon(cls), color, name);
     if (bold) ImGui::PopFont();
+    if (badge.empty()) return;
+    ImGui::SameLine(0.0f, m(6.0f));
+    ImGui::PushFont(bold_font());
+    text_colored_u32(colors::VioletLight, "%s", badge.c_str());
+    ImGui::PopFont();
 }
 
 uint32_t row_color_u32(const meter::CombatantTotals& c) {
