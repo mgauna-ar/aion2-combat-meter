@@ -651,7 +651,7 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       1 damage a hit. The game's window counts neither those hits nor their damage.
     - Read as the code, the name's first bytes made "NPC #1818840325" and the like.
   - **Npc code:** the u32 after the mask, or after the name. Names come from `src/game/data/npcs.tsv`
-    (questlog.gg's 13,559 NPCs, 12,693 of them named, less 48 it misnames, and one
+    (questlog.gg's 13,632 NPCs, 12,714 of them named, less 16 it misnames, and one
     more of aion2.app's; metabot.gg agrees on the bosses compared): seven digits,
     2,000,000 to 2,990,928, one id per level or difficulty.
     - **questlog.gg's list, the user's call (2026-11-24).** aion2.app's lists (11,281)
@@ -659,14 +659,14 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       to 2301038) showed as "NPC #2301038". Nor did they list the boss mechanics and
       summons (2,920,xxx) the captures carry. Where both named an id they agreed but
       for a hyphen ("Grudge-Bearing") and one word ("Tundra Lagur").
-    - **866 of questlog.gg's are developers' identifiers**
+    - **918 of questlog.gg's are developers' identifiers**
       (`M_Summon_Kashapa_01_V01_018`, `Test_D1_DQ_Seal4_Buff`): no name to show,
       left out, so they read "NPC #code".
-    - **It misnames 48** (2026-12-16): its 2026-11-27 update called 54 ids
+    - **It misnames 16** (2026-12-17): its 2026-11-27 update called 54 ids
       "Terminator Bargott", where the list had 6. The rest are summons it named
-      otherwise, or gave an identifier, before: three still carry Tyrant Tassin's
-      portrait. The import passes over such a name (`MISAPPLIED`), and an id keeps
-      the name it had.
+      otherwise, or gave an identifier, before: three carried Tyrant Tassin's
+      portrait. By 2026-12-17 it had named 32 of them as before again. The import
+      passes over such a name (`MISAPPLIED`), and an id keeps the name it had.
     - A query of its list returns at most 1,000; the skill `after-game-patch` splits
       it by name prefix.
     - Checked against the first capture: all 10 mob spawns carried a listed code
@@ -771,15 +771,17 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     - **Not every instance does** (questlog.gg's map ids, below): the matched
       dungeons (Orcus's Grave, Fafnite Forge and two more) are 156000 to 156045,
       Ascension 200002 to 220027, Growth 160000 to 160005, the Abyss Corridor 503001
-      to 504006, the seal dungeons 310001 to 400002, the arenas 60 to 64, the Legion
+      to 504014, the seal dungeons 310001 to 400002, the arenas 60 to 64, the Legion
       airships 901 to 905, Pantheon 50, Chaotic Reshanta 20 to 23, the open world's
-      events 111002 to 510038. The one open-world id seen is the town's, 1010.
+      events 111002 to 510048 and Season 2's Abyss Outland 190, the housing 501 and
+      550. The one open-world id seen is the town's, 1010.
     - **Two rules, in `game`'s map_names, the one place that says either:**
       - `is_dungeon`, for the overlays' `show_in_dungeons_only` and
         `save_only_dungeons`: 600000 or more, or a row `maps.tsv` marks `dungeon`.
         The import marks every instance below but Chaotic Reshanta (the Abyss's
         open PvP) and the events, the user's call (2026-11-21): the arenas and
-        battlefields count, the airships too.
+        battlefields count, the airships too. Nor the housing Season 2 added (a
+        player's house and island), no place for a fight.
       - `is_party_instance`, for who is on the local player's side with nothing
         else to go by: 600000 or more alone. Only the group that entered is in
         there, so the meter counts everyone in view as party with no roster, and the
@@ -788,9 +790,12 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     - Names come from `src/game/data/maps.tsv`, one row per difficulty, such as
       Krao Cave 600002 (Exploration) and 600001 (Conquest). Two sources fill it
       (`tools/gen_map_table.py`): aion2.app's dungeon pages give each tier's name,
-      and questlog.gg's dungeon records (`database.getDungeon`) each instance's map
-      id, a name for every map aion2.app's pages do not give, and a difficulty for
-      its tier. 412 rows, 2026-11-21.
+      and questlog.gg's dungeon records (`dungeon.get`) each instance's map id, a
+      name for every map aion2.app's pages do not give, and a difficulty for its
+      tier. 459 rows, 2026-12-17.
+    - **A row neither site gives any more is kept.** questlog.gg's Season 2 update
+      replaced the Abyss Corridor's 16 records (503001 to 504010) with two (504013,
+      504014), and whether the game still loads the old ids is not known.
     - **A row is keyed by the map's id, not the instance's.** questlog.gg gives
       both: the same for most, not for 32 (Fire Temple Arena is instance 7, map
       60). The captures went by the map's: the arena capture's 61 is Impetusium
@@ -801,7 +806,8 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       600153 (maps 600144 to 600146) and the matched dungeons under 690001 to
       690046 (maps 156000 to 156045), which no map load would carry.
     - A tier added later gets an id of its own, with no pattern to guess it by:
-      Krao Cave's Conquest [Hard] is 600004, skipping 600003. A raid's normal tier is
+      Krao Cave's Conquest [Hard] is 600004, skipping 600003, which Season 2 gave a
+      stage tier (questlog.gg's "hard", 2026-12-16). A raid's normal tier is
       the site's Conquest (Abyssal Forge: Ludra 600082, its Hard tier 600083).
     - **aion2.app's pages leave tiers out:** Fire Temple's and Ferocious Horn Den's
       Hard tiers (600023, 600093) and Ludra's Easy tier (600081) are on questlog.gg
@@ -810,8 +816,10 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       Reshanta and the arenas have pages with no tier ids. questlog.gg names them
       all. Its difficulty is named as aion2.app names the tier, by category
       (`QUESTLOG_TIERS`: a party dungeon's "advanced" is Conquest [Hard]), except a
-      party dungeon's "hard", aion2.app's "Stage N", which questlog.gg does not
-      number: those come from aion2.app alone.
+      party dungeon's "hard", aion2.app's "Stage N", which questlog.gg numbers
+      apart (its `stage` is 17 where aion2.app's is Stage 1 of Submerged Life
+      Temple): those come from aion2.app alone, and the 32 Season 2 added, which
+      aion2.app's pages do not give yet (2026-12-17), read as the bare name.
     - Left out: questlog.gg's phasing layers of the open world ("World L A Layer
       01") and story instances ("G Daeva D1 02"), 323 records named as the game
       names them inside.
@@ -854,8 +862,8 @@ capture, where all 17,182 records parse):
     effects (12011, 80001). A skill's code names the effect better than the id: one
     Gladiator effect's id pointed at Ruinous Blow while its record named Leaping Slam.
   - **An effect's own name** comes from `src/game/data/effects.tsv`, before its
-    skill's: questlog.gg's status-effect database lists 2,714 effects by this id, with
-    the icon that tells an item's from a skill's. An item effect's row names that icon
+    skill's: questlog.gg's status-effect database lists 2,803 effects by this id
+    (2026-12-17), with the icon that tells an item's from a skill's. An item effect's row names that icon
     (the fourth column), and the icon sheet packs it: a scroll's effect shows the scroll. Checked on the second capture:
     120,900,001, which Punishment puts on for 20 s, is "Executor"; 22,101,031 and
     22,101,051, which a player put on themself for 300 s, are "Speed Scroll" and
@@ -864,7 +872,7 @@ capture, where all 17,182 records parse):
     - Item effects are 8 digits from 20,xxx,xxx (potions), 21,xxx,xxx (food) and
       22,xxx,xxx (scrolls); 30,010,131 is a Theostone's.
     - The id's own name can differ from the applying skill's: 111,000,071, which a
-      record named Leaping Slam for, is "Prepare for Battle".
+      record named Leaping Slam for, is "Furor" ("Prepare for Battle" until Season 2).
   - **Still with no name** (`aion2meter-replay --unnamed`; 40 ids in the second
     capture): permanent ones at login (4031 to 4115, 12011, 12031, 80001), short system
     marks (200 at 0.3 s with every dodge, 231, 10002 for 5 s on entering a map), and
@@ -1028,7 +1036,8 @@ the three captures read as a point on their map):
   stat (0.1% a point, capped at 60%, per metabot.gg). The table's figures, less the
   specialties picked, do not explain the second capture alone: Shield Smite (10 s, no
   cut picked) came back after 8.85 s, which needs 11.5% or more, while Warding Strike's
-  exact 47 38 figures (25 s after its cut, done in 23.1 s) allow about 7.6%. Which
+  exact 47 38 figures (25 s after its cut, done in 23.1 s) allow about 7.6%. Those
+  were Season 1's figures; Season 2's balance pass made them 7 s and 40 s. Which
   `4a 36` stat is Illusion is unknown. The Auras plugin learns each skill's figure
   instead (plugins/auras/AGENTS.md, Cooldowns);
 - whether a skill with a second use ("+1 consecutive use") recharges each use on its
