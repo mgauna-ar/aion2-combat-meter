@@ -91,7 +91,7 @@ TEST_CASE(SkillNames, EffectsTakeTheirSkillsName) {
     TEST_ASSERT_EQ(std::string(effect_name(181'900'211)), std::string("Undefeated Mantra"));
     TEST_ASSERT_EQ(std::string(effect_name(111'000'099, 11'190'137)), std::string("Leaping Slam"));
     // The effect's own name first of all: the one Leaping Slam puts on.
-    TEST_ASSERT_EQ(std::string(effect_name(111'000'071, 11'190'137)), std::string("Prepare for Battle"));
+    TEST_ASSERT_EQ(std::string(effect_name(111'000'071, 11'190'137)), std::string("Furor"));
     // An item's effect has its name, and says it is an item's.
     TEST_ASSERT_EQ(std::string(effect_name(20'111'011, 2'011'101)), std::string("Life Potion"));
     TEST_ASSERT(effect_kind(20'111'011) == EffectKind::Item);

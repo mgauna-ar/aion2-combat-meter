@@ -6,7 +6,7 @@
 # tools/gen_icon_sheet.py packs for the app.
 #
 # Source: questlog.gg's status-effect database
-# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-16. English names as
+# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-17. English names as
 # the site lists them. Regenerate with tools/gen_effect_table.py.
 100	Stun	other
 101	Trigger Activation	other
@@ -304,6 +304,8 @@
 1715	Test_AbnormalClear_SkillLevelChange	other
 1722	Test_activateskillByAttackAll	other
 1723	Test_activateskillByAddAbnormal	other
+1743	Vanquishing Daeva	other
+1746	Daeva Challenger	other
 2001	Collection Effect: Physical Attack	other
 2002	Collection Effect: Magic Attack	other
 2003	Collection Effect: Defense	other
@@ -313,6 +315,7 @@
 2007	Collection Effect: Divine Power Regen	other
 2008	For testing aerial combat_Health (MaxHP) increase	other
 3000	Oxygen Deficiency	other
+7901	Rampage	other
 9106	M3_Test_Lost HP %_EndDamage_AbnormalOwnerStat	other
 9201	For Testing_AdjustMinAddDamage	other
 9202	For Testing_AdjustMaxAddDamage	other
@@ -382,6 +385,10 @@
 9695	Rift Updraft	other
 9696	Outer Abyss Reshanta	other
 9721	Outer Abyss Reshanta	other
+9749	Battlefield Might	other
+9802	Outer Abyss Reshanta	other
+9803	Morale	other
+9804	Healing Reduction	other
 10000	Account Security	other
 10001	Rest	other
 10004	PC Cafe Premium Benefits	other
@@ -394,6 +401,8 @@
 10019	Sprout Daeva Buff	other
 10021	Team Blue Resurrection Base	other
 10022	Team Red Resurrection Base	other
+10023	Abyss Guardian	other
+10024	Odyle Energy Cube Extra Opening	other
 19001	Mortality Debuff	other
 19002	Item Drop and Obtain Restriction	other
 20001	Ariel's Rage	other
@@ -546,6 +555,87 @@
 1019404	Spirit Armor	other
 1019405	Spirit Armor	other
 1019406	Spirit Armor	other
+5000020	Outland Life Potion	item	Icon_Item_Usable_Potion_Outland_Red_A_001
+5000021	Outland Life Potion	item	Icon_Item_Usable_Potion_Outland_Red_A_001
+5001010	Equip Mushroom Transformation Bomb	other
+5001020	Equip Knockdown Bomb	other
+5001030	Equip Firebomb	other
+5001040	Stealth	other
+5001050	Invincible	other
+5001060	Immune	other
+5001080	Equip Magic Rope	other
+5003010	Special: Versatile Healer	other
+5003020	Special: Cure-All	other
+5003030	Special: Lone Wolf	other
+5003032	Lone Wolf	other
+5003040	Special: Keen Blade	other
+5003050	Special: Thick Skin	other
+5003060	Special: Magic Veil	other
+5003061	Protective Shield	other
+5003070	Special: Reverse Spell	other
+5003080	Special: Late Bloomer	other
+5003090	Special: Perfectionist	other
+5003100	Special: Survival Instincts	other
+5003101	Survival Instincts	other
+5003110	Special: Adaptive Combat	other
+5003120	Special: Corrupted Light	other
+5003130	Special: Spreading Venom	other
+5003131	Venom	other
+5003140	Special: Farsighted	other
+5003150	Special: Point-Blank	other
+5003160	Special: Berserker	other
+5003170	Special: Enhanced Stamina	other
+5003180	Special: Urgent Assist	other
+5003181	Clone	other
+5003190	Special: Earthshaker	other
+5003200	Special: Impact Mitigation	other
+5003210	Special: Combat Awareness	other
+5003220	Special: Tide of Victory	other
+5003221	Tide of Victory	other
+5003230	Special: Gigantism	other
+5003240	Special: Pacifist	other
+5003242	Pacifist	other
+5003250	Special: A Lively Start	other
+5003260	Special: Safety First	other
+5003261	Safety First	other
+5003270	Special: Rising Fury	other
+5003271	Rising Fury	other
+5003280	Special: Tide Turner	other
+5003290	Special: Rapid Spell	other
+5003300	Special: All-Seeing Eye	other
+5003310	Special: Immovable Force	other
+5003320	Special: No Pain No Gain	other
+5003330	Special: Reignition	other
+5003331	Reignition	other
+5003340	Special: Price of Blood	other
+5003350	Special: Mana Drain	other
+5003360	Special: Impregnable	other
+5003361	Protective Shield	other
+5003370	Special: The Final Stand	other
+5003380	Special: Fleet-Footed	other
+5003390	Special: Code of Chivalry	other
+5003400	Special: Graverobber	other
+5003410	Special: Scholar	other
+5003420	Special: Expert Mechanic	other
+5003430	Special: Alchemist	other
+5003440	Special: Wall Crusher	other
+5003450	Special: Gas Mask	item	Icon_GM_Creion_01_Helmet
+5003460	Special: Mutual Damage	other
+5003470	Special: Beast Bond	other
+5003480	Special: Revitalizating Steps	other
+5003490	Special: Pure Greed	other
+5003491	Special: Pure Greed	other
+5003500	Special: Fully Armed	other
+5009000	Lower Level Poison Contamination Level 1	other
+5009001	Lower Level Poison Contamination Level 2	other
+5009002	Lower Level Poison Contamination Level 3	other
+5009003	Middle Level Poison Contamination Level 1	other
+5009004	Middle Level Poison Contamination Level 2	other
+5009005	Middle Level Poison Contamination Level 3	other
+5009006	Upper Level Poison Contamination Level 1	other
+5009007	Upper Level Poison Contamination Level 2	other
+5009008	Upper Level Poison Contamination Level 3	other
+5009013	Ready	other
 9000100	Transform: Guardian Lord I	other
 10000001	Incapacitated Immunity	other
 10000002	Stagger	other
@@ -1520,10 +1610,11 @@
 27004081	Sweet Honey Cookie	item	Icon_Item_SUL_Event_Food_01
 27004091	White Dessert	item	Icon_Item_Usable_Food_Event_A_r_004
 27004101	Lovely Lollipop	item	Icon_Item_Usable_Food_Event_A_r_015
-27004131	Grilled Turkey	item	Icon_Item_Usable_Food_Event_A_r_014
+27004131	Harvest-Tide Round Ricecake	item	Icon_Item_Usable_Food_Event_A_r_014
 27004151	Halloween Candy	item	Icon_Item_Usable_Food_Event_A_r_006
 27004161	Halloween Cookie	item	Icon_Item_Usable_Food_Event_A_r_005
 27005011	Day of Deception	other
+27005031	Holiday Blessing	other
 28002011	Pamos Farm Juice	item	Icon_Item_Usable_Drink_Craft_A_c_001
 28002021	Tea of Serenity and Passion	item	Icon_Item_Usable_Drink_Craft_A_c_001
 28002031	Archaeologist's Vitality Juice	item	Icon_Item_Usable_Drink_Craft_A_c_001
@@ -1902,6 +1993,11 @@
 49005601	Protective Shield	other
 49005701	Mortal Strike	other
 49007021	Speed Pang!	other
+49008411	Crash!	other
+49008421	Crash!	other
+49008431	Crash!	other
+49008711	Crack!	other
+49008811	Farther!	other
 49100003	Kromede's Invitation: Dance	other
 49100004	Kromede's Invitation: Fear	other
 49100005	Kromede's Invitation: Confidence	other
@@ -1972,10 +2068,9 @@
 110100201	Block Increase	skill
 110800001	Blade Toss	skill
 110800101	Blade Toss	skill
-111000071	Prepare for Battle	skill
+111000071	Furor	skill
 111100001	Focused Block	skill
 111100301	Focused Block	skill
-111100381	Focused Block	skill
 111100401	Focused Block	skill
 111200001	Blood Absorption	skill
 111300001	Armor of Balance	skill
@@ -1985,6 +2080,7 @@
 111300401	Armor of Balance	skill
 111300501	Armor of Balance	skill
 111400001	Intimidating Roar	skill
+111900171	Leaping Slam	skill
 111900471	Leaping Slam	skill
 112300001	Rush	skill
 112400201	Wrath Wave	skill
@@ -2008,6 +2104,7 @@
 113900001	Wounded	skill
 113900081	Rage	skill
 113900201	Wounded	skill
+113900401	Wounded	skill
 113900481	Rage	skill
 113900501	Wounded	skill
 114000001	Lunge Stance	skill
@@ -2033,16 +2130,8 @@
 120700271	Doom Shield	skill
 120900001	Executor	skill
 120900201	Punishment	skill
-120900202	Punishment	skill
-120900211	Punishment	skill
-120900212	Punishment	skill
-120900221	Punishment	skill
-120900222	Punishment	skill
-120900231	Punishment	skill
-120900232	Punishment	skill
+120902501	Punishment	skill
 121100001	Shield of Protection	skill
-121100371	Shield of Protection	skill
-121100401	Shield of Protection	skill
 121200001	Shrink	skill
 121200101	Shrink	skill
 121200201	Shrink	skill
@@ -2073,6 +2162,7 @@
 122300301	Noble Armor	skill
 122300401	Noble Armor	skill
 122300501	Noble Armor	skill
+122400502	Power of Judgment	skill
 122500001	Comrade in Arms	skill
 122500002	Comrade in Arms	skill
 122500101	Comrade in Arms	skill
@@ -2130,6 +2220,7 @@
 127900021	Survival Willpower	skill
 128000012	Block Pain	skill
 130000011	Insignia	skill
+130000021	Bloodlust	skill
 130700271	Shadowstrike	skill
 130800001	Evasion Stance	skill
 130800371	Evasion Stance	skill
@@ -2156,7 +2247,6 @@
 133100201	Illusive Clone	skill
 133100301	Illusive Clone	skill
 133100401	Illusive Clone	skill
-133100501	Illusive Clone	skill
 133700001	Evasion Contract	skill
 133700101	Evasion Contract	skill
 133700201	Evasion Contract	skill
@@ -2181,6 +2271,7 @@
 140600001	Crimson Flames	skill
 140600201	Crimson Flames	skill
 140600401	Crimson Flames	skill
+140800071	Inspiration	skill
 140900071	Precision	skill
 140900171	Precision	skill
 141100071	Gale	skill
@@ -2192,7 +2283,6 @@
 141200571	Ambush Kick	skill
 141600201	Sealing Arrow	skill
 141600202	Sealing Arrow	skill
-141700301	Delayed Damage	skill
 141900001	Stealth	skill
 141900101	Stealth	skill
 141900201	Stealth	skill
@@ -2213,6 +2303,7 @@
 143100301	Vaizel's Authority	skill
 143100401	Vaizel's Authority	skill
 143100501	Vaizel's Authority	skill
+143300271	Barrage	skill
 143500001	Mother Nature's Breath	skill
 143500101	Mother Nature's Breath	skill
 143500201	Mother Nature's Breath	skill
@@ -2220,6 +2311,7 @@
 143500401	Mother Nature's Breath	skill
 143500501	Mother Nature's Breath	skill
 143800001	Supporting Fire	skill
+143800002	Protective Shield	skill
 143800101	Supporting Fire	skill
 143800401	Supporting Fire	skill
 143800501	Supporting Fire	skill
@@ -2228,13 +2320,14 @@
 150200001	Damage over Time	skill
 150400371	Firestorm	skill
 150500301	Delayed Damage	skill
+150600071	Overheated	skill
 150600261	Flames	skill
 150600271	Flames	skill
 150600281	Flames	skill
 150600291	Flames	skill
 150900001	Slow	skill
 150900201	Slow	skill
-151100301	Winter's Shackles	skill
+151100301	Winter's Fragment	skill
 151300201	Soul Freeze	skill
 151300202	Soul Freeze	skill
 151400001	Curse: Tree	skill
@@ -2321,6 +2414,7 @@
 157100071	Fire Mark	skill
 157100072	Fire Mark	skill
 157100081	Burn	skill
+157300071	Chill	skill
 157500071	Robe of Cold	skill
 157500072	Robe of Cold	skill
 157900081	Revitalization Contract	skill
@@ -2544,6 +2638,7 @@
 177700011	Prayer of Concentration	skill
 177900011	Survival Willpower	skill
 177900021	Survival Willpower	skill
+178000111	Radiant Benediction	skill
 180500401	Bursting Blow	skill
 180800401	Wave Blow	skill
 180900102	Rushing Smash	skill
@@ -2555,12 +2650,12 @@
 181400001	Focused Defense	skill
 181400371	Focused Defense	skill
 181400401	Focused Defense	skill
-181600011	Sprint Mantra	skill
-181600111	Sprint Mantra	skill
-181600211	Sprint Mantra	skill
-181600311	Sprint Mantra	skill
-181600411	Sprint Mantra	skill
-181600511	Sprint Mantra	skill
+181600001	Tempest's Call	skill
+181600101	Tempest's Call	skill
+181600201	Tempest's Call	skill
+181600301	Tempest's Call	skill
+181600401	Tempest's Call	skill
+181600501	Tempest's Call	skill
 181900011	Undefeated Mantra	skill
 181900111	Undefeated Mantra	skill
 181900211	Undefeated Mantra	skill
@@ -2614,6 +2709,7 @@
 190100571	Flurry	skill
 190700201	Whirlwind	skill
 190700202	Whirlwind	skill
+190900001	Martial Spirit	skill
 191300001	Rampage	skill
 191300002	Rampage	skill
 191300101	Rampage	skill
@@ -2668,21 +2764,13 @@
 191334502	Rampage	skill
 191700001	Chain Fist Available	skill
 191800001	Chain Fist Available	skill
-191900501	Exploding Fist [Delayed Damage]	skill
-191900502	Exploding Fist [Delayed Damage]	skill
-191900511	Exploding Fist [Delayed Damage]	skill
-191900512	Exploding Fist [Delayed Damage]	skill
-191900521	Exploding Fist [Delayed Damage]	skill
-191900522	Exploding Fist [Delayed Damage]	skill
-191900531	Exploding Fist [Delayed Damage]	skill
-191900532	Exploding Fist [Delayed Damage]	skill
 192000271	Exploding Fist	skill
 192800001	Ferocity	skill
 192800002	Restores Rage	skill
 192800101	Ferocity	skill
 192800201	Ferocity	skill
 192800301	Ferocity	skill
-192800401	Ferocity	skill
+192800501	Ferocity	skill
 192900101	Surging Cleave	skill
 192900301	Surging Cleave	skill
 193100001	Pulverize	skill
@@ -2711,7 +2799,7 @@
 193400002	Circulation [Normal]	skill
 193400003	Circulation [Rampage]	skill
 193500001	Focused Block	skill
-193500303	Focused Block	skill
+193500003	Focused Block	skill
 193600001	Unstoppable	skill
 193600101	Unstoppable	skill
 193600201	Unstoppable	skill

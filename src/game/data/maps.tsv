@@ -1,9 +1,9 @@
 # AION 2 map names by map id, as the map load (21 36) carries it, and which
 # are dungeons: an id of 600000 and up is one, named or not, and a row marked
 # `dungeon` is one below it (game::is_dungeon). Every instance is marked but
-# Chaotic Reshanta's and the open world's events'.
+# Chaotic Reshanta's, the open world's events' and the housing's.
 #
-# Sources, retrieved 2026-12-16: aion2.app's dungeon pages
+# Sources, retrieved 2026-12-17: aion2.app's dungeon pages
 # (aion2.app/db/dungeons/<name>), one row per difficulty tier with its tier's
 # name; and questlog.gg's dungeon records (questlog.gg/aion-2/en/db/dungeon/<id>),
 # which give each instance's map id and name every map aion2.app's pages do
@@ -27,6 +27,9 @@
 62	Odyle Shard Cradle	dungeon
 63	Stormslumber Snowfield	dungeon
 64	Sandstorm Temple	dungeon
+190	Abyss Outland
+501	Housing Indoor Small 001
+550	Housing Island A
 901	Altgard Legion Airship	dungeon
 902	Verteron Legion Airship	dungeon
 904	Eltnen Legion Airship	dungeon
@@ -277,6 +280,8 @@
 500041	Goldrin's Treasure
 500042	Odyle Flight Frenzy
 500043	Defend Shugo Merchants
+500052	On Thin Ice
+500053	Shugo's Dilemma
 502001	Accursed Sword
 503001	Abyss Corridor	dungeon
 503002	Abyss Corridor	dungeon
@@ -294,6 +299,8 @@
 504006	Abyss Corridor	dungeon
 504007	Abyss Corridor	dungeon
 504010	Abyss Corridor	dungeon
+504013	Abyss Corridor	dungeon
+504014	Abyss Corridor	dungeon
 510001	Odyle Flight Frenzy
 510002	Beritra Air Raid
 510003	Jump Jump
@@ -332,28 +339,51 @@
 510036	Goldrin's Treasure
 510037	Odyle Flight Frenzy
 510038	Defend Shugo Merchants
+510047	On Thin Ice
+510048	Shugo's Dilemma
 600001	Krao Cave (Conquest)	dungeon
 600002	Krao Cave (Exploration)	dungeon
+600003	Krao Cave	dungeon
 600004	Krao Cave (Conquest [Hard])	dungeon
 600011	Urugugu Canyon (Exploration)	dungeon
 600012	Urugugu Canyon (Conquest)	dungeon
 600013	Urugugu Canyon (Conquest [Hard])	dungeon
+600014	Urugugu Canyon	dungeon
 600021	Fire Temple (Exploration)	dungeon
 600022	Fire Temple (Conquest)	dungeon
 600023	Fire Temple (Conquest [Hard])	dungeon
+600024	Fire Temple	dungeon
 600031	Draupnir (Exploration)	dungeon
 600032	Draupnir (Conquest)	dungeon
 600033	Draupnir (Conquest [Hard])	dungeon
+600034	Draupnir	dungeon
 600041	Dying Dramata's Nest (Exploration)	dungeon
 600042	Dying Dramata's Nest (Conquest)	dungeon
+600043	Dying Dramata's Nest	dungeon
+600044	Dying Dramata's Nest	dungeon
+600045	Dying Dramata's Nest	dungeon
+600046	Dying Dramata's Nest	dungeon
+600047	Dying Dramata's Nest	dungeon
+600048	Dying Dramata's Nest	dungeon
+600049	Dying Dramata's Nest	dungeon
 600051	Deus Research Base (Exploration)	dungeon
+600052	Deus Research Base (Conquest)	dungeon
 600053	Deus Research Base (Stage 1)	dungeon
+600054	Deus Research Base	dungeon
 600055	Deus Research Base (Stage 2)	dungeon
+600056	Deus Research Base	dungeon
+600057	Deus Research Base	dungeon
 600058	Deus Research Base (Stage 3)	dungeon
+600059	Deus Research Base	dungeon
 600061	Shattered Arkanis (Exploration)	dungeon
+600062	Shattered Arkanis (Conquest)	dungeon
 600063	Shattered Arkanis (Stage 1)	dungeon
+600064	Shattered Arkanis	dungeon
 600065	Shattered Arkanis (Stage 2)	dungeon
+600066	Shattered Arkanis	dungeon
+600067	Shattered Arkanis	dungeon
 600068	Shattered Arkanis (Stage 3)	dungeon
+600069	Shattered Arkanis	dungeon
 600071	Vakron Sky Island (Exploration)	dungeon
 600072	Vakron Sky Island (Conquest)	dungeon
 600073	Vakron Sky Island (Conquest [Hard])	dungeon
@@ -379,13 +409,26 @@
 610011	Submerged Life Temple (Stage 2)	dungeon
 610012	Submerged Life Temple (Stage 3)	dungeon
 610013	Submerged Life Temple (Stage 4)	dungeon
+610014	Submerged Life Temple	dungeon
+610015	Submerged Life Temple	dungeon
+610016	Submerged Life Temple	dungeon
+610017	Submerged Life Temple	dungeon
+610018	Submerged Life Temple	dungeon
+610019	Submerged Life Temple	dungeon
 610020	Mirror of Scarlet Desire (Stage 1)	dungeon
 610021	Mirror of Scarlet Desire (Stage 2)	dungeon
 610022	Mirror of Scarlet Desire (Stage 3)	dungeon
 610023	Mirror of Scarlet Desire (Stage 4)	dungeon
+610041	Dying Dramata's Nest	dungeon
+610042	Dying Dramata's Nest	dungeon
+610043	Dying Dramata's Nest	dungeon
 610044	Dying Dramata's Nest (Conquest [Hard])	dungeon
+610051	Deus Research Base	dungeon
 610052	Deus Research Base (Stage 4)	dungeon
+610053	Deus Research Base	dungeon
+610061	Shattered Arkanis	dungeon
 610062	Shattered Arkanis (Stage 4)	dungeon
+610063	Shattered Arkanis	dungeon
 610070	Abyssal Horn Den (Stage 1)	dungeon
 610071	Abyssal Horn Den (Stage 2)	dungeon
 610072	Abyssal Horn Den (Stage 3)	dungeon

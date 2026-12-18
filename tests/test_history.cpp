@@ -300,7 +300,7 @@ TEST_CASE(History, WorthSavingOnlyInDungeons) {
     f.map_id = dungeon;
     TEST_ASSERT(worth_saving(f, s));
     // A dungeon newer than the map table has no name, and is saved all the same.
-    f.map_id = 600003;
+    f.map_id = 600009;
     TEST_ASSERT(worth_saving(f, s));
     // An arena, its id below the dungeons', is one by the map table.
     f.map_id = 61;  // Impetusium Arena

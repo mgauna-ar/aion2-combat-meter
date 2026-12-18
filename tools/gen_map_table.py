@@ -24,7 +24,7 @@ tier names (only its pages say "Stage 2"), and names from questlog.gg every map
 aion2.app's pages do not give, its tier from the record's difficulty.
 
 The import rewrites the rows above the TSV's "# By hand" line and keeps that line and
-everything after it. It reads pages you downloaded yourself (see
+everything after it, and a row above it that neither site gives any more. It reads pages you downloaded yourself (see
 .claude/skills/after-game-patch): this script never touches the network.
 """
 import argparse
@@ -52,8 +52,10 @@ QUESTLOG_SKIP = {"instancelayer", "quest"}
 
 # questlog.gg's categories that are no dungeon to game::is_dungeon, the user's call
 # (2026-11-21): Chaotic Reshanta, the Abyss's open PvP zones, and the events that
-# come and go in the open world.
-QUESTLOG_OPEN = {"abyss", "fieldevent"}
+# come and go in the open world (Season 2's Abyss Outland among them). And the
+# housing Season 2 added (2026-12-16), a player's house and island: no place for a
+# fight.
+QUESTLOG_OPEN = {"abyss", "fieldevent", "housing"}
 
 DUNGEON = "dungeon"
 
@@ -205,6 +207,17 @@ def import_pages(folder):
             rows[map_id] = (name, d.get("mainCategory") not in QUESTLOG_OPEN)
             from_questlog += 1
     print(f"named {from_questlog} maps from questlog.gg that aion2.app's pages do not give")
+    # A map neither site gives any more keeps its row: questlog.gg's Season 2 update
+    # (2026-12-16) replaced the Abyss Corridor's records (503001 to 504010) with two
+    # new ones, and whether the game still loads the old ids is not known. A name for
+    # an id no map load carries does no harm.
+    kept = 0
+    for map_id, row in read_maps(TSV).items():
+        if map_id not in rows and map_id not in hand_ids:
+            rows[map_id] = row
+            kept += 1
+    if kept:
+        print(f"kept the TSV's row for {kept} maps neither site gives now")
     today = datetime.date.today().isoformat()
     hand = hand_section(TSV)  # read before the TSV is truncated below
     with open(TSV, "w", encoding="utf-8", newline="\n") as f:
@@ -212,7 +225,7 @@ def import_pages(folder):
             "# AION 2 map names by map id, as the map load (21 36) carries it, and which\n"
             "# are dungeons: an id of 600000 and up is one, named or not, and a row marked\n"
             "# `dungeon` is one below it (game::is_dungeon). Every instance is marked but\n"
-            "# Chaotic Reshanta's and the open world's events'.\n"
+            "# Chaotic Reshanta's, the open world's events' and the housing's.\n"
             "#\n"
             f"# Sources, retrieved {today}: aion2.app's dungeon pages\n"
             "# (aion2.app/db/dungeons/<name>), one row per difficulty tier with its tier's\n"

@@ -1,7 +1,7 @@
 # AION 2 monster and NPC names by npc code, the u32 a spawn (41 36) carries
 # after its mask. Every mob spawn in the first capture carried one of these.
 #
-# Sources, retrieved 2026-12-16: questlog.gg's NPC database
+# Sources, retrieved 2026-12-17: questlog.gg's NPC database
 # (questlog.gg/aion-2/en/db/npcs), every difficulty's id of a boss and the
 # mechanics and summons among them; and aion2.app's monster and NPC lists
 # (aion2.app/db/monsters, aion2.app/db/npcs) for the ids questlog.gg does not
@@ -555,6 +555,7 @@
 2090718	Nathara
 2090719	Eternal Ludra
 2090720	Terminator Bargott
+2090723	Kromede's Desire
 2090773	Training Scarecrow (Specimen)
 2090816	Balance Test 1
 2090817	Balance Test 1
@@ -1774,6 +1775,8 @@
 2200227	Defective Test Subject
 2200228	Defective Test Subject
 2200229	Lepharist Laboratory Pugilist
+2200255	Ruins Klaw
+2200256	Ruins Stripe Bee
 2290000	Daminu Forest Kerubar
 2290001	Sky Island Fenix
 2290002	Drakan Combatant
@@ -5408,6 +5411,8 @@
 2500175	Frost Tayga
 2500177	Giant Fire Spirit
 2500180	Valter's Obsession
+2500181	Cave Moss Spider
+2500182	Cave Moss Dionae
 2590000	Twisted Drana Mutant
 2590001	Toxic Aura Pool
 2590002	Insane Daeva
@@ -6275,6 +6280,11 @@
 2680000	Odyle Shard Storm
 2680015	Shard Catalyst
 2680034	Sandstorm
+2680058	Beritra Air Raiders Captain
+2680059	Division Commander Radbima
+2680060	High Commander Nahid
+2680061	Beritra Strike Force Captain
+2680084	Training Scarecrow
 2700000	Sura Knight
 2700001	Sura Mage
 2700002	Sura Knight
@@ -8145,8 +8155,8 @@
 2920216	Executioner Nua
 2920218	Mutated Aullaeu Guardian
 2920222	Modified Bargott
-2920223	Wraith Giselle (Specimen)
-2920224	Wraith Giselle (Specimen)
+2920223	Wraith Giselle
+2920224	Wraith Giselle
 2920225	Odylium Ore
 2920226	Fire Spirit
 2920227	Wind Spirit
@@ -8357,6 +8367,10 @@
 2920587	Offspring 20/None/Exceed
 2920588	Offspring 20/All/None
 2920591	Mau Sentry's Soul
+2920594	Kaisinel's Illusion
+2920595	Kaisinel's Illusion
+2920596	Kaisinel's Illusion
+2920597	Kaisinel's Illusion
 2920599	Offspring 20/Exceed/Exceed
 2920600	Offspring 20/All/Exceed
 2920602	Condensed Energy
@@ -8375,6 +8389,7 @@
 2920628	Explosion Trap
 2920629	Explosion Trap
 2920630	Explosion Trap
+2920635	Kaisinel's Illusion
 2920637	Divine Aura
 2920638	Divine Aura
 2920639	Divine Aura
@@ -8406,7 +8421,10 @@
 2920705	Wind Spirit
 2920706	Earth Spirit
 2920707	Water Spirit
+2920709	Kaisinel's Illusion
 2920710	Kaisinel's Minion
+2920711	Kaisinel's Illusion
+2920712	Kaisinel's Illusion
 2920721	Balaur Flag
 2920727	Mau Sentry's Soul
 2920730	Watchdog Kwapo
@@ -8421,12 +8439,15 @@
 2920795	Mutated Gerod
 2920796	Mutated Gerod
 2920797	Mutated Gerod
-2920802	Wraith Giselle (Specimen)
-2920803	Wraith Giselle (Specimen)
+2920802	Wraith Giselle
+2920803	Wraith Giselle
 2920804	Fafnir's Poison Blood Pool
 2920809	Afflicted Bakarma
 2920812	Distorted Rift Hammer
 2920815	Afflicted Bakarma
+2920821	Fortress Guardian Notun
+2920822	Fortress Guardian Notun
+2920823	Fortress Guardian Notun
 2920843	Afflicted Bakarma
 2920844	Afflicted Bakarma
 2920849	Blazing Totem
@@ -8503,6 +8524,7 @@
 2920972	Time Bomb
 2920973	Klaw
 2920974	Terminator Bargott
+2920976	Kaisinel's Illusion
 2920978	Afflicted Bakarma
 2920985	Decaying Durvati
 2920986	Devouring Klawfly
@@ -9908,12 +9930,14 @@
 2944104	Mercenary
 2944105	Latesran Southern Ridge Guard
 2944106	Latesran Southern Ridge Guard
+2944108	Command Merchant
 2944111	Storage Manager
 2944112	General Goods Merchant
 2944113	Mercenary
 2944114	Mercenary
 2944115	Latesran Northern Ridge Guard
 2944116	Latesran Northern Ridge Guard
+2944118	Command Merchant
 2950000	Blacksmith Merchant
 2950001	Handicraft Merchant
 2950002	Adventurer's Mark Merchant
@@ -11051,15 +11075,18 @@
 2959435	Villager
 2959491	Halloween Pumpkin Coin Trader
 2959492	Halloween Pumpkin Coin Trader
-2959493	Record Keeper
 2959494	Torukiki
-2959495	Carpentry Merchant
 2959496	Tobikhi
-2959506	Event Emcee
-2959507	1-Year Anniversary Cake
-2959508	1-Year Anniversary Cake
-2959509	Anniversary Coin Trader
-2959510	Anniversary Coin Trader
+2959513	Strange Old Man
+2959514	Lato
+2959515	Odylla
+2959516	Feena
+2959517	Lurudolph
+2959518	Santaru
+2959519	Messenger of Holiday Blessings
+2959520	Messenger of Holiday Blessings
+2959521	Festive Bell Trader
+2959522	Festive Bell Trader
 2960001	Phazkhi
 2965101	Ambushed Shugo Merchant
 2965102	First Shugo
@@ -11190,6 +11217,7 @@
 2968357	Shugo Psychologist
 2968358	Psychologist's Assistant
 2968359	Psychologist's Lugi
+2968360	Shugo Ecologist
 2969000	General Goods Merchant
 2969001	Storage Manager
 2969002	General Goods Merchant
@@ -11933,15 +11961,18 @@
 2989552	Research Team Member
 2989553	Research Team Member
 2989661	Halloween Pumpkin Coin Trader
-2989663	Record Keeper
 2989664	Koh
-2989665	Carpentry Merchant
 2989666	Bing
-2989677	Event Emcee
-2989678	1-Year Anniversary Cake
-2989679	1-Year Anniversary Cake
-2989680	Anniversary Coin Trader
-2989681	Anniversary Coin Trader
+2989685	Strange Old Man
+2989686	Darkan
+2989687	Arsena
+2989688	Miles
+2989689	Lurudolph
+2989690	Santaru
+2989691	Messenger of Holiday Blessings
+2989692	Messenger of Holiday Blessings
+2989693	Festive Bell Trader
+2989694	Festive Bell Trader
 2990000	Zumion Villager
 2990001	Refugee Child
 2990002	Refugee Child

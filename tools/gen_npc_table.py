@@ -69,6 +69,7 @@ IDENTIFIER = re.compile(r"[A-Za-z0-9]*_[A-Za-z0-9_]*")
 # named 54 ids "Terminator Bargott", 48 of them summons the TSV had under other names
 # or none: three still carry Tyrant Tassin's portrait (UT_256_MOB_Tasin_02), and the
 # TSV named them Tyrant Tassin, Afflicted Bakarma, Devouring Klawfly and the like.
+# By 2026-12-17 it had given 32 of them those names again, and 16 were left.
 # For such a name questlog.gg's word is taken only where the TSV already gives it;
 # any other id keeps the TSV's name, or aion2.app's, or goes unnamed.
 MISAPPLIED = {"Terminator Bargott"}

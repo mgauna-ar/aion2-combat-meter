@@ -357,13 +357,15 @@ size_t cooling(const std::vector<CooldownEntry>& shown, Micros now) {
 } // namespace
 
 TEST_CASE(Cooldowns, TheTableLessThePickedSpecialties) {
-    // Warding Strike: 30 s, specialty 1 cuts 5 s. Cast as 12350130: 1 and 3 picked.
-    TEST_ASSERT_EQ(listed_cooldown_ms(12'350'130), uint32_t{25'000});
-    TEST_ASSERT_EQ(listed_cooldown_ms(12'350'030), uint32_t{30'000});
-    // Shield Rush and Shield Smite: specialty 4 cuts 10 s and 2 s.
+    // Warding Strike: 45 s since Season 2, specialty 1 cuts 5 s. Cast as 12350130: 1
+    // and 3 picked.
+    TEST_ASSERT_EQ(listed_cooldown_ms(12'350'130), uint32_t{40'000});
+    TEST_ASSERT_EQ(listed_cooldown_ms(12'350'030), uint32_t{45'000});
+    // Shield Rush: specialty 4 cuts 10 s. Shield Smite's no longer cuts any (7 s).
     TEST_ASSERT_EQ(listed_cooldown_ms(12'430'240), uint32_t{10'000});
-    TEST_ASSERT_EQ(listed_cooldown_ms(12'100'030), uint32_t{10'000});
-    TEST_ASSERT_EQ(listed_cooldown_ms(12'100'040), uint32_t{8'000});
+    TEST_ASSERT_EQ(listed_cooldown_ms(12'430'030), uint32_t{20'000});
+    TEST_ASSERT_EQ(listed_cooldown_ms(12'100'030), uint32_t{7'000});
+    TEST_ASSERT_EQ(listed_cooldown_ms(12'100'040), uint32_t{7'000});
     // A stigma keeps every specialty it unlocked, counted by the tens digit: Taunt's
     // third cuts 5 s.
     TEST_ASSERT(find_cooldown(12'120'000) != nullptr && find_cooldown(12'120'000)->stigma);
@@ -381,7 +383,7 @@ TEST_CASE(Cooldowns, AUseStartsTheEstimateAndTheServerCorrectsIt) {
     auto shown = c.snapshot(t);
     TEST_ASSERT_EQ(shown.size(), size_t{1});
     TEST_ASSERT_EQ(shown[0].label, std::string("Warding Strike"));
-    TEST_ASSERT_EQ(shown[0].ready_at, t + 25 * kSec);
+    TEST_ASSERT_EQ(shown[0].ready_at, t + 40 * kSec);
     TEST_ASSERT(!shown[0].exact);
 
     // Vicious Strike's specialty cut it: the server says what is left.
@@ -397,46 +399,53 @@ TEST_CASE(Cooldowns, AUseStartsTheEstimateAndTheServerCorrectsIt) {
     TEST_ASSERT_EQ(shown[0].ready_at, t + 2 * kSec);
     // The gap across that cut and reset teaches nothing.
     c.on_used(12'350'130, t + 3 * kSec);
-    TEST_ASSERT_EQ(c.estimate_ms(12'350'130), uint64_t{25'000});
+    TEST_ASSERT_EQ(c.estimate_ms(12'350'130), uint64_t{40'000});
 }
 
 TEST_CASE(Cooldowns, TheQuickestReuseShortensTheEstimate) {
-    // Shield Smite, 10 s by the table, used again after 8.85 s: the character's
-    // cooldown reduction, which the table does not know.
+    // Shield Smite, 7 s by the table since Season 2, used again after 6.2 s: the
+    // character's cooldown reduction, which the table does not know.
     CooldownTracker c;
     c.on_used(12'100'030, at_s(0));
-    c.on_used(12'100'030, at_s(9.5));
-    TEST_ASSERT_EQ(c.estimate_ms(12'100'030), uint64_t{9'500});
-    c.on_used(12'100'030, at_s(18.35));
-    TEST_ASSERT_EQ(c.estimate_ms(12'100'030), uint64_t{8'850});
-    TEST_ASSERT_EQ(c.snapshot(at_s(18.35))[0].ready_at, at_s(18.35) + 8'850'000);
+    c.on_used(12'100'030, at_s(6.5));
+    TEST_ASSERT_EQ(c.estimate_ms(12'100'030), uint64_t{6'500});
+    c.on_used(12'100'030, at_s(12.7));
+    TEST_ASSERT_EQ(c.estimate_ms(12'100'030), uint64_t{6'200});
+    TEST_ASSERT_EQ(c.snapshot(at_s(12.7))[0].ready_at, at_s(12.7) + 6'200'000);
     // A slower reuse changes nothing; one under half the figure is a trigger.
     c.on_used(12'100'030, at_s(40));
-    c.on_used(12'100'030, at_s(43));
-    TEST_ASSERT_EQ(c.estimate_ms(12'100'030), uint64_t{8'850});
-    // Other specialties picked: start again from the table.
+    c.on_used(12'100'030, at_s(42));
+    TEST_ASSERT_EQ(c.estimate_ms(12'100'030), uint64_t{6'200});
+    // Other specialties picked that leave the figure as it was keep what was learned:
+    // Shield Smite's no longer cut it.
     c.on_used(12'100'040, at_s(60));
-    TEST_ASSERT_EQ(c.estimate_ms(12'100'040), uint64_t{8'000});
+    TEST_ASSERT_EQ(c.estimate_ms(12'100'040), uint64_t{6'200});
+    // Ones that change it start again from the table: Shield Rush's fourth cuts 10 s.
+    c.on_used(12'430'030, at_s(70));
+    c.on_used(12'430'030, at_s(88));
+    TEST_ASSERT_EQ(c.estimate_ms(12'430'030), uint64_t{18'000});
+    c.on_used(12'430'240, at_s(100));
+    TEST_ASSERT_EQ(c.estimate_ms(12'430'240), uint64_t{10'000});
 }
 
 TEST_CASE(Cooldowns, ThePluginShowsTheLocalPlayersAndForgetsAnotherCharacters) {
     AuraPlugin e = setup();
     e.on_event(ev(at_s(1), proto::SkillUsed{12'100'030}));
-    e.on_event(ev(at_s(9), proto::SkillUsed{12'100'030}));
-    TEST_ASSERT_EQ(e.snapshot(at_s(9)).cooldowns.size(), size_t{1});
-    TEST_ASSERT_EQ(e.snapshot(at_s(9)).cooldowns[0].ready_at, at_s(17));
+    e.on_event(ev(at_s(7), proto::SkillUsed{12'100'030}));
+    TEST_ASSERT_EQ(e.snapshot(at_s(7)).cooldowns.size(), size_t{1});
+    TEST_ASSERT_EQ(e.snapshot(at_s(7)).cooldowns[0].ready_at, at_s(13));
 
     // Logged in as someone else: nothing learned carries over.
     e.on_event(ev(at_s(20), player(kMe + 1, "Zikel", true)));
     e.on_event(ev(at_s(21), proto::SkillUsed{12'100'030}));
-    TEST_ASSERT_EQ(e.snapshot(at_s(21)).cooldowns[0].ready_at, at_s(31));
+    TEST_ASSERT_EQ(e.snapshot(at_s(21)).cooldowns[0].ready_at, at_s(28));
 }
 
 TEST_CASE(Cooldowns, AnotherCharacterLoggingInDropsTheCooldownsAtOnce) {
     // Not at their first skill: until then the old character's showed, and as icons
     // their ready skills stayed lit.
     AuraPlugin e = setup();
-    e.on_event(ev(at_s(1), proto::SkillUsed{12'350'130}));  // Warding Strike, 25 s
+    e.on_event(ev(at_s(1), proto::SkillUsed{12'350'130}));  // Warding Strike, 40 s
     e.on_event(ev(at_s(10), proto::MapLoad{2, 1010}));
     e.on_event(ev(at_s(10), player(kMe, "Ariel", true)));  // the same character: kept
     TEST_ASSERT_EQ(e.snapshot(at_s(10)).cooldowns.size(), size_t{1});

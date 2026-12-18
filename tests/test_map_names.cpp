@@ -29,9 +29,11 @@ TEST_CASE(MapNames, ARowIsTheMapsIdNotTheInstances) {
 }
 
 TEST_CASE(MapNames, HardTiersHaveTheirOwnIds) {
-    // Krao Cave's skips 600003: tier ids follow no pattern, so none is guessed.
+    // Krao Cave's skipped 600003, which Season 2 gave a stage tier: tier ids follow
+    // no pattern, so none is guessed. aion2.app's pages do not give that tier yet,
+    // and questlog.gg's stage numbers are not aion2.app's: it reads as the bare name.
     TEST_ASSERT_EQ(std::string(map_name(600004)), std::string("Krao Cave (Conquest [Hard])"));
-    TEST_ASSERT(map_name(600003).empty());
+    TEST_ASSERT_EQ(std::string(map_name(600003)), std::string("Krao Cave"));
     TEST_ASSERT_EQ(std::string(map_name(600073)), std::string("Vakron Sky Island (Conquest [Hard])"));
     // The raid's page gained a Hard tier, so its normal one now says which it is.
     TEST_ASSERT_EQ(std::string(map_name(600082)), std::string("Abyssal Forge: Ludra (Conquest)"));
@@ -48,8 +50,8 @@ TEST_CASE(MapNames, ADungeonGoesByItsIdNotTheTable) {
     TEST_ASSERT(is_dungeon(600001));
     TEST_ASSERT(is_dungeon(910064));
     // A tier a patch added, which the table cannot name yet: a dungeon all the same.
-    TEST_ASSERT(map_name(600003).empty());
-    TEST_ASSERT(is_dungeon(600003));
+    TEST_ASSERT(map_name(600009).empty());
+    TEST_ASSERT(is_dungeon(600009));
     TEST_ASSERT(map_name(910099).empty());
     TEST_ASSERT(is_dungeon(910099));
     TEST_ASSERT(is_dungeon(kFirstInstanceMapId));
@@ -68,12 +70,19 @@ TEST_CASE(MapNames, AnInstanceBelowTheDungeonsIdsIsOneByTheTable) {
     // Chaotic Reshanta is open PvP, and an event comes in the open world.
     TEST_ASSERT_FALSE(is_dungeon(20));
     TEST_ASSERT_FALSE(is_dungeon(111002)); // Incursion of the Spirits
+    TEST_ASSERT_FALSE(is_dungeon(190));    // Abyss Outland, Season 2's
+    // A player's house and island, which Season 2 added: no place for a fight.
+    TEST_ASSERT_FALSE(is_dungeon(501));
+    TEST_ASSERT_FALSE(is_dungeon(550));
+    // The Abyss Corridor's old ids keep their rows, as questlog.gg replaced them.
+    TEST_ASSERT(is_dungeon(503001));
+    TEST_ASSERT(is_dungeon(504013));
 }
 
 TEST_CASE(MapNames, OnlyTheDungeonsIdsKeepStrangersOut) {
     // Only the group that entered: everyone in view is on the local player's side.
     TEST_ASSERT(is_party_instance(600072));
-    TEST_ASSERT(is_party_instance(600003)); // a tier not yet named
+    TEST_ASSERT(is_party_instance(600009)); // a tier not yet named
     // An arena's other side is inside too, and the open world is anyone's.
     TEST_ASSERT_FALSE(is_party_instance(61));
     TEST_ASSERT_FALSE(is_party_instance(156011));
@@ -83,7 +92,7 @@ TEST_CASE(MapNames, OnlyTheDungeonsIdsKeepStrangersOut) {
 }
 
 TEST_CASE(MapNames, AnUnnamedDungeonSaysItIsOne) {
-    TEST_ASSERT_EQ(map_label(600003), std::string("Dungeon 600003"));
+    TEST_ASSERT_EQ(map_label(600009), std::string("Dungeon 600009"));
     TEST_ASSERT_EQ(map_label(910099), std::string("Dungeon 910099"));
     TEST_ASSERT_EQ(map_label(1010), std::string("Map 1010"));
 }

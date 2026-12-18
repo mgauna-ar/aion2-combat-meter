@@ -432,7 +432,7 @@
 {18130000u, "Fracturing Blow"},
 {18140000u, "Focused Defense"},
 {18150000u, "Heat Wave Blow"},
-{18160000u, "Sprint Mantra"},
+{18160000u, "Tempest's Call"},
 {18170000u, "Healing Touch"},
 {18190000u, "Undefeated Mantra"},
 {18200000u, "Defiance"},
