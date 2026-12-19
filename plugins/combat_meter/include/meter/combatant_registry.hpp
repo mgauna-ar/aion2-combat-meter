@@ -54,6 +54,9 @@ struct Actor {
     /// A boss mechanic aimed at a player (Spawn::aimed_at), such as a trap the party
     /// breaks. Hits on it are no damage: the game's own window leaves them out.
     bool aimed_mechanic{false};
+    /// Its spawn's mask marked it a boss (proto::spawn_mask::marks_boss): what the
+    /// engine goes by, with its max HP, on a map with no boss list.
+    bool marked_boss{false};
     /// The player a summon or effect belongs to; 0 for none.
     EntityId owner{0};
     bool has_hp{false};

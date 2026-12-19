@@ -1,5 +1,6 @@
 #include "meter/encounter_engine.hpp"
 
+#include "game/bosses.hpp"
 #include "game/map_names.hpp"
 #include "game/npc_names.hpp"
 #include "game/effect_book.hpp"
@@ -530,24 +531,40 @@ void EncounterEngine::finish(EndReason reason, Micros) {
     ++m_recent_revision;
 }
 
+bool EncounterEngine::counts_as_boss(const Actor& a, uint32_t map_id) const {
+    if (a.npc_code != 0) {
+        if (game::is_listed_boss(a.npc_code)) return true;
+        if (game::map_lists_bosses(map_id)) return false;
+    }
+    return a.marked_boss || (a.max_hp > 0 && a.max_hp >= m_settings.boss_min_max_hp);
+}
+
 BossSummary EncounterEngine::boss_of(const Fight& fight) const {
     EntityId best = 0;
+    bool best_boss = false;
     uint64_t best_max = 0;
     bool best_owned = false;
     uint64_t best_taken = 0;
     for (const auto& [id, taken] : fight.enemies) {
         const Actor* a = m_registry.find(id);
+        // A boss names the fight before anything bigger: the mechanics and adds a
+        // listed boss's map has can carry its max HP, or more (Afflicted Bakarma's
+        // carried its own 77M).
+        const bool boss = a != nullptr && counts_as_boss(*a, fight.map_id);
         const uint64_t max_hp = a != nullptr ? a->max_hp : 0;
         // An add the boss owns can carry the boss's own max HP (Ludra's did): at
         // the same max HP, the owner wins, whatever damage either took.
         const bool owned = a != nullptr && a->owner != 0;
         const bool better =
-            best == 0 || max_hp > best_max ||
-            (max_hp == best_max &&
-             ((best_owned && !owned) ||
-              (owned == best_owned && (taken > best_taken || (taken == best_taken && id < best)))));
+            best == 0 || (boss && !best_boss) ||
+            (boss == best_boss &&
+             (max_hp > best_max ||
+              (max_hp == best_max &&
+               ((best_owned && !owned) ||
+                (owned == best_owned && (taken > best_taken || (taken == best_taken && id < best)))))));
         if (better) {
             best = id;
+            best_boss = boss;
             best_max = max_hp;
             best_owned = owned;
             best_taken = taken;
@@ -559,7 +576,7 @@ BossSummary EncounterEngine::boss_of(const Fight& fight) const {
     b.id = best;
     b.damage_taken = best_taken;
     b.max_hp = best_max;
-    b.is_boss = best_max >= m_settings.boss_min_max_hp && best_max > 0;
+    b.is_boss = best_boss;
     if (const Actor* a = m_registry.find(best)) {
         b.npc_code = a->npc_code;
         // Gone without its HP falling to it is no kill: a reset, a mechanic ending.

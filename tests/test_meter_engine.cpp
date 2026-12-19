@@ -18,7 +18,10 @@ constexpr EntityId kAlly = 200;
 constexpr EntityId kBoss = 0x4100;
 constexpr EntityId kAdd = 0x4101;
 constexpr uint64_t kBossHp = 5'000'000;
-constexpr uint32_t kDungeon = 610010;
+/// A dungeon by its id (600000 and up) that no table lists: the fights here are made
+/// up, so their bosses go by max HP, as on a map whose bosses are not listed.
+constexpr uint32_t kDungeon = 699'999;
+constexpr uint32_t kOtherDungeon = 699'998;
 constexpr uint32_t kOpenWorld = 200100;
 
 /// An engine with the local player, one ally, a boss and an add in view, in a
@@ -139,6 +142,84 @@ TEST_CASE(Engine, BossKillEndsAfterGraceWithLateTicks) {
     TEST_ASSERT_FALSE(s.quality.partial);
 }
 
+TEST_CASE(Engine, AListedBossIsOneWhateverItsHp) {
+    // Urugugu Canyon's captain (Exploration), as the 2026-12-19 capture had him:
+    // 112,500 HP, a tenth of boss_min_max_hp. His map lists him.
+    EncounterEngine e;
+    e.on_event(ev(at_s(0), proto::MapLoad{1, 600'011}));
+    e.on_event(ev(at_s(0), player(kMe, "Ariel", true)));
+    e.on_event(ev(at_s(0), npc(kBoss, 112'500, 2'310'206)));
+    e.on_event(ev(at_s(1), hit(kMe, kBoss, 82'863)));
+    e.on_event(ev(at_s(1), hp(kBoss, 29'637)));
+    TEST_ASSERT(e.current().boss.is_boss);
+    // Down from over a quarter of his HP in one hit, as he went: still a kill, so
+    // the fight ends on it, not on the idle timeout.
+    e.on_event(ev(at_s(2), hit(kMe, kBoss, 51'348)));
+    e.on_event(ev(at_s(2), hp(kBoss, 0)));
+    e.tick(at_s(5));
+    TEST_ASSERT_FALSE(e.in_fight());
+    const FightSummary s = e.take_finished().at(0);
+    TEST_ASSERT(s.end_reason == EndReason::BossKilled);
+    TEST_ASSERT(s.boss.is_boss);
+    TEST_ASSERT(s.boss.killed);
+    TEST_ASSERT_EQ(s.boss.label, std::string("Guardian Captain Raur"));
+}
+
+TEST_CASE(Engine, OnAMapWithAListNothingElseIsABoss) {
+    // Cradle of Nihility's Strike Force Officer: 1.71M HP, over boss_min_max_hp,
+    // on no list. Its map lists its bosses, so it is none, mark or not.
+    constexpr EntityId kMechanic = 0x4102;
+    EncounterEngine e;
+    e.on_event(ev(at_s(0), proto::MapLoad{1, 600'123}));
+    e.on_event(ev(at_s(0), player(kMe, "Ariel", true)));
+    proto::Spawn officer = npc(kAdd, 1'710'000, 2'321'314);
+    officer.mask = 0x2200;
+    e.on_event(ev(at_s(0), officer));
+    e.on_event(ev(at_s(1), hit(kMe, kAdd, 100'000)));
+    BossSummary b = e.current().boss;
+    TEST_ASSERT_EQ(b.id, kAdd);
+    TEST_ASSERT_FALSE(b.is_boss);
+
+    // A listed boss names the fight before anything bigger: a mechanic of Afflicted
+    // Bakarma's carried its 77M, more than Solemn Valkan's 62.7M.
+    e.on_event(ev(at_s(2), npc(kBoss, 62'700'000, 2'321'303)));
+    e.on_event(ev(at_s(2), npc(kMechanic, 77'064'000, 2'920'843)));
+    e.on_event(ev(at_s(3), hit(kMe, kMechanic, 1'000)));
+    e.on_event(ev(at_s(3), hit(kMe, kBoss, 1'000)));
+    b = e.current().boss;
+    TEST_ASSERT_EQ(b.id, kBoss);
+    TEST_ASSERT(b.is_boss);
+    TEST_ASSERT_EQ(b.label, std::string("Solemn Valkan"));
+}
+
+TEST_CASE(Engine, WithNoListTheSpawnsMarkOrMaxHpMakesABoss) {
+    // A dungeon no table lists (one a patch added, before the next refresh), and
+    // a boss of it under boss_min_max_hp: its spawn's mark makes it one.
+    EncounterEngine e = setup();
+    proto::Spawn captain = npc(kBoss + 2, 112'500, 2'999'001);
+    captain.mask = 0x2200;
+    e.on_event(ev(at_s(0), captain));
+    e.on_event(ev(at_s(1), hit(kMe, kAdd, 1'000)));
+    TEST_ASSERT_FALSE(e.current().boss.is_boss);  // 50,000 HP, unmarked
+    e.on_event(ev(at_s(2), hit(kMe, kBoss + 2, 1'000)));
+    BossSummary b = e.current().boss;
+    TEST_ASSERT_EQ(b.id, kBoss + 2);
+    TEST_ASSERT(b.is_boss);
+    // A bigger unmarked one still counts by its max HP, and a boss of either kind
+    // is ranked by it, as before the list.
+    e.on_event(ev(at_s(3), hit(kMe, kBoss, 1'000)));
+    b = e.current().boss;
+    TEST_ASSERT_EQ(b.id, kBoss);
+    TEST_ASSERT(b.is_boss);
+
+    // A listed code is a boss on any map: should a load carry another id than the
+    // one its dungeon's list is filed under, the boss still counts.
+    EncounterEngine elsewhere = setup();
+    elsewhere.on_event(ev(at_s(0), npc(kBoss + 3, 112'500, 2'310'206)));
+    elsewhere.on_event(ev(at_s(1), hit(kMe, kBoss + 3, 1'000)));
+    TEST_ASSERT(elsewhere.current().boss.is_boss);
+}
+
 TEST_CASE(Engine, ServerHpIsExactAndZeroIsTheKill) {
     EncounterEngine e = setup();
     e.on_event(ev(at_s(1), hit(kMe, kBoss, 1'000'000)));
@@ -204,11 +285,11 @@ TEST_CASE(Engine, HpFallingByAMultipleOfDamageIsNotPartial) {
 
 TEST_CASE(Engine, EveryMapLoadOnANewConnectionEndsTheFight) {
     EncounterEngine e = setup();
-    e.on_event(ev_on(1, at_s(0), proto::MapLoad{1, 610010}));
+    e.on_event(ev_on(1, at_s(0), proto::MapLoad{1, kDungeon}));
     e.on_event(ev(at_s(0), npc(kBoss, kBossHp)));
     e.on_event(ev(at_s(1), hit(kMe, kBoss, 100)));
     // The same map on a new connection: running the dungeon again, straight back in.
-    e.on_event(ev_on(2, at_s(2), proto::MapLoad{2, 610010}));
+    e.on_event(ev_on(2, at_s(2), proto::MapLoad{2, kDungeon}));
     TEST_ASSERT_FALSE(e.in_fight());
     e.on_event(ev(at_s(3), npc(kBoss, kBossHp)));
     e.on_event(ev(at_s(4), hit(kMe, kBoss, 100)));
@@ -219,8 +300,8 @@ TEST_CASE(Engine, EveryMapLoadOnANewConnectionEndsTheFight) {
     TEST_ASSERT_EQ(finished.size(), size_t{2});
     TEST_ASSERT(finished[0].end_reason == EndReason::MapChange);
     TEST_ASSERT(finished[1].end_reason == EndReason::MapChange);
-    TEST_ASSERT_EQ(finished[0].map_id, 610010u);
-    TEST_ASSERT_EQ(finished[1].map_id, 610010u);
+    TEST_ASSERT_EQ(finished[0].map_id, kDungeon);
+    TEST_ASSERT_EQ(finished[1].map_id, kDungeon);
     // Each run is its own visit.
     TEST_ASSERT_EQ(finished[0].visit_ts, at_s(0));
     TEST_ASSERT_EQ(finished[1].visit_ts, at_s(2));
@@ -822,7 +903,7 @@ TEST_CASE(Engine, FightsCarryTheirMapVisit) {
     TEST_ASSERT_EQ(e.recent()[1].visit_ts, at_s(10));
 
     proto::MapLoad map;
-    map.map_id = 610010;
+    map.map_id = kDungeon;
     e.on_event(ev_on(1, at_s(30), map));
     e.on_event(ev(at_s(31), npc(kBoss, kBossHp, 777)));
     e.on_event(ev(at_s(40), hit(kMe, kBoss, 100)));
@@ -884,14 +965,14 @@ TEST_CASE(Engine, IdsHandedToOtherPlayersOnANewMapKeepThemApart) {
     // Ranger has the Elementalist's old id, and on the third they swap back.
     EncounterEngine e = setup();
     e.on_event(ev(at_s(0), roster({"Ariel", "Lumiel", "Rhea", "Kaisinel"})));
-    e.on_event(ev(at_s(0), proto::MapLoad{1, 610010}));
+    e.on_event(ev(at_s(0), proto::MapLoad{1, kDungeon}));
     e.on_event(ev(at_s(0), player(301, "Rhea")));
     e.on_event(ev(at_s(0), player(302, "Kaisinel")));
     e.on_event(ev(at_s(0), npc(kBoss, kBossHp, 777)));
     e.on_event(ev(at_s(1), hit(301, kBoss, 100)));
     e.on_event(ev(at_s(1), hit(302, kBoss, 200)));
 
-    e.on_event(ev(at_s(10), proto::MapLoad{2, 620020}));
+    e.on_event(ev(at_s(10), proto::MapLoad{2, kOtherDungeon}));
     e.on_event(ev(at_s(10), player(302, "Rhea")));
     e.on_event(ev(at_s(10), player(305, "Kaisinel")));
     e.on_event(ev(at_s(10), npc(0x4200, kBossHp, 888)));
@@ -917,7 +998,7 @@ TEST_CASE(Engine, IdsHandedToOtherPlayersOnANewMapKeepThemApart) {
 TEST_CASE(Engine, AnOldPlayersIdCanBeTheNextMapsBoss) {
     EncounterEngine e = setup();
     e.on_event(ev(at_s(0), player(301, "Rhea")));
-    e.on_event(ev(at_s(10), proto::MapLoad{2, 620020}));
+    e.on_event(ev(at_s(10), proto::MapLoad{2, kOtherDungeon}));
     e.on_event(ev(at_s(10), npc(301, kBossHp, 999)));
     e.on_event(ev(at_s(11), hit(kMe, 301, 1000)));
     const FightSummary s = e.current();
@@ -929,7 +1010,7 @@ TEST_CASE(Engine, AnOldPlayersIdCanBeTheNextMapsBoss) {
 
 TEST_CASE(Engine, ANewRunOfTheSameMapKeepsItsPlayersApart) {
     EncounterEngine e = setup();
-    e.on_event(ev_on(1, at_s(0), proto::MapLoad{1, 610010}));
+    e.on_event(ev_on(1, at_s(0), proto::MapLoad{1, kDungeon}));
     e.on_event(ev(at_s(0), player(301, "Rhea")));
     e.on_event(ev(at_s(0), player(302, "Kaisinel")));
     e.on_event(ev(at_s(0), npc(kBoss, kBossHp, 777)));
@@ -937,7 +1018,7 @@ TEST_CASE(Engine, ANewRunOfTheSameMapKeepsItsPlayersApart) {
     e.on_event(ev(at_s(1), hit(302, kBoss, 200)));
     // The same map again, over a new connection: a new run, whose instance hands
     // out new ids.
-    e.on_event(ev_on(2, at_s(5), proto::MapLoad{2, 610010}));
+    e.on_event(ev_on(2, at_s(5), proto::MapLoad{2, kDungeon}));
     e.on_event(ev(at_s(5), player(302, "Rhea")));
     e.on_event(ev(at_s(5), player(305, "Kaisinel")));
     e.on_event(ev(at_s(5), npc(kBoss, kBossHp, 777)));

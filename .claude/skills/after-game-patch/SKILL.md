@@ -102,12 +102,12 @@ list pages are drawn by script from one JSON list.
 3. **Check it against a capture.** `aion2meter-replay --unnamed <capture>` should list
    fewer effects than before. The table takes no rows by hand.
 
-## 4. Refresh the map names
+## 4. Refresh the map names and bosses
 
 A patch can add dungeons or tiers. One the meter cannot name reads "Dungeon 600001".
 It counts as a dungeon all the same (`game::is_dungeon` goes by the id, 600000 and
 up), so the overlays and the history work in it before this step: only the name is
-missing.
+missing, and its bosses count by the spawn's mark and their HP, not by its list.
 
 1. **Download the pages.** The list pages give each dungeon's page, and each dungeon's
    page gives its tier ids:
@@ -136,8 +136,18 @@ missing.
    tier name for (`QUESTLOG_TIERS`) is said too, and that map keeps its bare name:
    add the pairing, read off a dungeon both sites give.
    A dungeon that had ids and is now on it means the page's layout moved.
-3. **Check the diff.** New tiers are expected. An id that moved to another dungeon is
-   not, and means the ids were renumbered.
+3. **Rebuild the boss list** from the same records: run
+   `python3 tools/gen_boss_table.py --import-pages /tmp/dungeons/pages`. It rewrites
+   `src/game/data/bosses.tsv` above its `# By hand` line, and `boss_table.inc`: each
+   party dungeon's and raid's tier, and its bosses by npc code. On a tier it lists,
+   the Combat Meter takes those for bosses and nothing else; a tier it does not list
+   yet goes by the spawn's mark and `boss_min_max_hp` meanwhile
+   (plugins/combat_meter/AGENTS.md, Boss). It says when a record lists a boss twice or
+   gives no npc code. Should a capture show a boss its tier's list leaves out, add a
+   row under `# By hand`.
+4. **Check the diff.** New tiers are expected. An id that moved to another dungeon is
+   not, and means the ids were renumbered. In `bosses.tsv`, a tier's bosses all
+   changing codes means the same.
 
 ## 5. Refresh the NPC names
 

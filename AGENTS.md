@@ -155,6 +155,7 @@ src/game/        aion2::game   what the game is, for every plugin
     skill_names (data/skills.tsv → skill_table.inc; effect names too, from
     data/effects.tsv → effect_table.inc first),
     map_names (data/maps.tsv → map_table.inc), npc_names (data/npcs.tsv → npc_table.inc),
+    bosses (data/bosses.tsv → boss_table.inc: each dungeon's bosses, by npc code),
     effect_book (the protocol's rules for effects: each plugin that reads them keeps one),
     server_clock (the heartbeats' clock, for the ends effects state: the two books'),
     player_book (who is on the map, who of them is an enemy and who is transformed, by
@@ -228,6 +229,8 @@ tools/gen_map_table.py           aion2.app's dungeon pages and questlog.gg's dun
                                  records → maps.tsv → map_table.inc (the same)
 tools/gen_npc_table.py           questlog.gg's NPC list, and aion2.app's monster and NPC
                                  pages for the ids it leaves out → npcs.tsv → npc_table.inc
+tools/gen_boss_table.py          questlog.gg's dungeon records (gen_map_table's), their
+                                 bosses → bosses.tsv → boss_table.inc (the same)
 tools/gen_cooldown_table.py      questlog.gg's skill records, and aion2.app's skill pages for
                                  the skills it has none of → cooldowns.tsv →
                                  cooldown_table.inc (the same)
@@ -660,6 +663,15 @@ below), and HP, now in the damage's units (Damage, Scale).
   - **Mask:** 3 bytes, the first the kind (then `20 00` for mobs, `10 00` for the one
     summon seen). 1F/5F are summons (with an owner); 1D/5D are spirits and effects;
     1C is a boss mechanic.
+    - **A second byte of `22` marks a boss** (`spawn_mask::marks_boss`): seven of the
+      eight bosses whose spawn the eleven captures hold, in Season 1 and 2, and
+      nothing else (Tiere, Thamon; Cradle of Nihility's three; Urugugu Canyon's two,
+      at 112,500 HP). All eight are on their dungeon's list.
+      Vakron's was `30`, as Abyss and Ludra trash's is, so it misses bosses and is
+      only a hint: the Combat Meter goes by it where no list covers the map
+      (plugins/combat_meter/AGENTS.md, Boss). The others seen: `2c` (townsfolk, the
+      Abyss's mercenaries at 3.6M, Urugugu Canyon's patrols), `21` (floating stones),
+      `00` and `10` (summons, mechanics).
     - **An NPC can own a 1F:** in the Ludra capture, 37 1F spawns (npc 2,920,671
       Abyssal Wings Ketu and 2,920,702, unnamed) named the boss as owner, each with the boss's own max
       HP (85,640,625). An Elementalist's spirit (2,920,107, Fire Spirit) is a 1F owned by a player,
@@ -1127,13 +1139,21 @@ the three captures read as a point on their map):
 - what the 5-HP object (2,920,366, kind 14, "Detoxifying Rafflesia") the party broke in the second
   capture's first boss fight is: its 1-damage hits still count, while the game's
   window for that fight was not checked;
-- `boss_min_max_hp` (1,000,000) against other dungeons: the second capture's bosses
-  had 5.22M–9.86M max HP, its trash 203k–435k, open-world mobs about 120k. Season 2's
-  HP, in the damage's units (Damage, Scale), moved them: Cradle of Nihility's bosses
-  (Conquest [Hard]) had 62.7M to 77.1M, its trash 456,000 to 1.71M, over the line
-  from 1.2M (a Strike Force Officer, the floating stones; none fought in the seventh
-  capture), and Urugugu Canyon's (Exploration) 22,500 to 112,500. An easy tier's
-  boss in Season 2 has not been seen, so the line stays;
+- `boss_min_max_hp` (1,000,000) where no list of bosses covers the map (the open
+  world, the tiers that list none, a dungeon newer than the table): the second
+  capture's bosses had 5.22M–9.86M max HP, its trash 203k–435k, open-world mobs about
+  120k. Season 2's HP, in the damage's units (Damage, Scale), moved them: Cradle of
+  Nihility's bosses (Conquest [Hard]) had 62.7M to 77.1M, its trash 456,000 to 1.71M,
+  over the line from 1.2M (a Strike Force Officer, the floating stones; none fought
+  in the seventh capture), and Urugugu Canyon's (Exploration) 22,500 to 112,500, its
+  bosses the top of that. Both dungeons list their bosses, which settles them
+  whatever their HP. An easy tier's boss with no list and no mark would be missed
+  under the line: none seen yet, so it stays;
+- **whether questlog.gg's boss lists are whole.** Every party dungeon's and raid's
+  tier has one, 248 bosses on 81 maps; the captures' eight were on them. A
+  boss a tier's list leaves out is no boss on that map, its fight cut on the idle
+  timeout as a mob's. Urugugu Canyon's list has a third (Divine Auldor) the capture
+  never met;
 - whether the folded id range means anything: in the first capture NPC and player ids
   were all small numbers, side by side, none folded;
 - the game's process name: the Steam install's executable is

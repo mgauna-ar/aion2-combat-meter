@@ -1317,21 +1317,23 @@ TEST_CASE(AppRuntime, KeepsAndDeletesOnTheEngineThread) {
 TEST_CASE(AppRuntime, NewSettingsReachTheEngine) {
     ScratchDir dir("aion2_test_runtime_settings");
     AppRuntime runtime(AppSettings{}, dir.path / "data");
-    // No boss, and no fight long enough to keep: nothing is saved.
+    // Seen damage under twice the HP the boss lost marks its kill partial: no
+    // fight can see that much, so the made-up one, whole at the default, is.
     meter::MeterSettings meter;
-    meter.boss_min_max_hp = UINT64_MAX;
-    meter.min_saved_duration_s = 3600.0;
+    meter.partial_damage_ratio = 2.0;
     runtime.update_settings(meter, HistorySettings{}, aion2::plugins::PluginSwitches{});
     std::string error;
     TEST_ASSERT(runtime.start(std::make_unique<capture::FileSource>(write_session(dir.path), 0.0), error));
-    TEST_ASSERT(wait_for([&] { return runtime.source_finished(); }));
-    runtime.request_end_fight();
+    // The kill ends the fight, or the walk back to town after it: no end asked for,
+    // which would cut it wherever the engine is in the queue.
     TEST_ASSERT(wait_for([&] {
         const auto snap = runtime.snapshot();
         return snap != nullptr && !snap->recent.empty();
     }));
+    const auto snap = runtime.snapshot();
     runtime.stop();
-    TEST_ASSERT(runtime.history().empty());
+    TEST_ASSERT(snap->recent.front().boss.killed);
+    TEST_ASSERT(snap->recent.front().quality.partial);
 }
 
 TEST_CASE(AppRuntime, QuittingSavesTheFightUnderWay) {

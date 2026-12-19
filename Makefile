@@ -76,7 +76,7 @@ ASAN_FLAGS = -fsanitize=address,undefined -fno-sanitize-recover=undefined \
 
 all: test replay
 
-test: aion2_test_runner check-headers check-ui check-forbidden check-skills check-icons check-cooldowns check-maps check-npcs check-effects replay-smoke
+test: aion2_test_runner check-headers check-ui check-forbidden check-skills check-icons check-cooldowns check-maps check-npcs check-bosses check-effects replay-smoke
 	./aion2_test_runner
 
 replay: aion2meter-replay
@@ -222,6 +222,10 @@ check-maps:
 check-npcs:
 	@python3 tools/gen_npc_table.py --check
 
+# boss_table.inc is generated from src/game/data/bosses.tsv, the same way.
+check-bosses:
+	@python3 tools/gen_boss_table.py --check
+
 # effect_table.inc is generated from src/game/data/effects.tsv, the same way.
 check-effects:
 	@python3 tools/gen_effect_table.py --check
@@ -290,4 +294,4 @@ clean:
 
 FORCE:
 
-.PHONY: all test replay tsan asan clean check-ui check-headers check-forbidden check-skills check-icons check-cooldowns check-maps check-npcs check-effects fixtures replay-smoke golden screenshots gif FORCE
+.PHONY: all test replay tsan asan clean check-ui check-headers check-forbidden check-skills check-icons check-cooldowns check-maps check-npcs check-bosses check-effects fixtures replay-smoke golden screenshots gif FORCE

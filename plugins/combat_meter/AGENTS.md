@@ -132,12 +132,33 @@ app, or restarting it into an update, ends the live fight the same way and saves
     later and killed the boss. By this rule that was a wipe, cutting the fight in two
     at 2:41; in game it was not.
   - Duration runs from the first hit to the last, floored at 1 s for DPS.
-- **Boss:** the damaged enemy with the most max HP. It is a boss if that max HP is at
-  least `boss_min_max_hp`.
-  - Calibrated on one dungeon: its bosses had 5.22M–9.86M max HP, its trash
-    203k–435k. Undamaged adds and mechanics can share the boss's max HP; they never
-    win, having taken no damage. A damaged add its boss owns (Ludra's carry the
-    boss's max HP) loses to its owner at the same max HP, whatever damage either took.
+- **Boss:** the damaged enemy that counts as a boss (`counts_as_boss`), else the
+  damaged enemy with the most max HP, which then is no boss. Between two that count,
+  or two that do not, the most max HP wins. No packet says which monster is a boss:
+  - **On the list, a boss, whatever its HP:** a code a dungeon's record lists
+    (`game::is_listed_boss`, `src/game/data/bosses.tsv`, from questlog.gg's dungeon
+    records; 248 bosses of 81 maps, 2026-12-19). Urugugu Canyon's captain had
+    112,500 HP, a tenth of `boss_min_max_hp`, and ended as an idle fight before it.
+  - **On a listed map, nothing else is** (`game::map_lists_bosses`): every party
+    dungeon's and raid's tier. Cradle of Nihility's Strike Force Officer had 1.71M
+    HP, over the line, and is on no list.
+  - **Elsewhere, by its spawn's mark or its max HP:** the open world, the Awakening,
+    matched, seal and Ascension tiers, which list no bosses, and a dungeon a patch
+    added before the table caught up. A spawn whose mask's second byte is `22`
+    (`proto::spawn_mask::marks_boss`; seven bosses of the captures, nothing else)
+    makes a boss, and so does a max HP of `boss_min_max_hp` or more. So does an
+    enemy whose spawn was missed, its code unknown, by its max HP alone, on any
+    map: Ludra's boss had spawned before the Ludra capture began, and is its
+    fights' boss by its 85.6M.
+  - **The list is a refresh behind a patch, never wrong for long:** a new tier gets
+    an id of its own, which no list covers until the next import (skill
+    `after-game-patch`), so its bosses go by the mark and the HP meanwhile. A boss
+    whose code changed on a listed map would be missed until then.
+  - Undamaged adds and mechanics can share the boss's max HP; they never win,
+    having taken no damage. A damaged add its boss owns (Ludra's carry the boss's
+    max HP) loses to its owner at the same max HP, whatever damage either took.
+    A mechanic with more HP than a listed boss loses to it (Afflicted Bakarma's
+    carried its 77M, more than the other bosses' 62.7M).
   - Its name comes from its spawn's npc code (`npc_label`): "NPC #code" when the table
     does not list it, "#id" when it was never seen spawning. The label is saved with
     the fight, so a fight keeps the name it had.
@@ -178,6 +199,9 @@ app, or restarting it into an update, ends the live fight the same way and saves
       a kill.
     - Small enemies (under `boss_min_max_hp`) die by a 42 36 alone, no figure ever
       sent: 135 of the second capture's trash. Their deaths stay deaths.
+    - **By size, not by the list:** a small boss takes a quarter of its HP or more
+      in one hit. Urugugu Canyon's captain went from 29,637 of 112,500 to 0, his
+      kill notice right after.
   - A mob that spawned before the meter started has no max HP; the most 00 8D HP seen
     stands in for it.
   - **Partial:** a killed boss that lost less than `partial_damage_ratio` of its HP (by

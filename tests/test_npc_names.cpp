@@ -1,5 +1,6 @@
 #include "test_framework.hpp"
 
+#include "game/bosses.hpp"
 #include "game/npc_names.hpp"
 
 using namespace aion2;
@@ -37,4 +38,31 @@ TEST_CASE(NpcNames, UnlistedCodesHaveALabel) {
     TEST_ASSERT_EQ(npc_label(2'920'702), std::string("NPC #2920702"));
     // What the old spawn read gave every mob.
     TEST_ASSERT_EQ(npc_label(8206), std::string("NPC #8206"));
+}
+
+TEST_CASE(Bosses, DungeonsListTheirBossesByCode) {
+    // The 2026-12-19 capture's: Cradle of Nihility's three bosses (Conquest [Hard]),
+    // 62.7M to 77M HP, and Urugugu Canyon's captain (Exploration), 112,500.
+    TEST_ASSERT(is_listed_boss(2'321'301));  // Afflicted Bakarma
+    TEST_ASSERT(is_listed_boss(2'321'303));  // Solemn Valkan
+    TEST_ASSERT(is_listed_boss(2'310'206));  // Guardian Captain Raur
+    // Every tier's boss has a code of its own: Ludra's on its Easy tier too.
+    TEST_ASSERT(is_listed_boss(2'301'038));
+    TEST_ASSERT(is_listed_boss(2'300'290));
+    // Not Cradle's Strike Force Officer, 1.71M HP, nor a mechanic or a summon.
+    TEST_ASSERT_FALSE(is_listed_boss(2'321'314));
+    TEST_ASSERT_FALSE(is_listed_boss(2'920'360));
+    TEST_ASSERT_FALSE(is_listed_boss(0));
+}
+
+TEST_CASE(Bosses, OnlyAPartyDungeonOrARaidListsThem) {
+    TEST_ASSERT(map_lists_bosses(600'123));  // Cradle of Nihility (Conquest [Hard])
+    TEST_ASSERT(map_lists_bosses(600'011));  // Urugugu Canyon (Exploration)
+    TEST_ASSERT(map_lists_bosses(600'083));  // Abyssal Forge: Ludra (Conquest [Hard])
+    // The town, the Abyss, an arena, and a map no table knows.
+    TEST_ASSERT_FALSE(map_lists_bosses(1010));
+    TEST_ASSERT_FALSE(map_lists_bosses(20));
+    TEST_ASSERT_FALSE(map_lists_bosses(61));
+    TEST_ASSERT_FALSE(map_lists_bosses(699'999));
+    TEST_ASSERT_FALSE(map_lists_bosses(0));
 }

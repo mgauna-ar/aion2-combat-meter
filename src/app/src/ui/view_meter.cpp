@@ -1181,7 +1181,7 @@ void tracking_card(const AppFrameInput& in, AppActions& out) {
         setting_slider("Kill grace", "Hits this long after the boss dies still count.", &s.kill_grace_s, 0.0, 10.0,
                        def.kill_grace_s, "%.1f s", out, Applies::Engine);
 
-        begin_setting_row("Boss HP", "Max HP that makes an enemy a boss. A guess until captures calibrate it.");
+        begin_setting_row("Boss HP", "Max HP that makes an enemy a boss where no list of bosses covers the map.");
         uint64_t hp = s.boss_min_max_hp;
         if (hp != def.boss_min_max_hp) {
             const float control_w = ImGui::CalcItemWidth();
