@@ -165,7 +165,7 @@ and saves as you go.
 | `boss_idle_timeout_s` | 30 | The same while a boss is still standing. |
 | `capture_lost_s` | 15 | No game traffic for this long ends a fight. |
 | `kill_grace_s` | 2 | Hits after the boss dies still count for this long. |
-| `boss_min_max_hp` | 1000000 | Max HP that makes an enemy a boss. One dungeon's bosses had 5.2M–9.9M, its trash under 450,000. |
+| `boss_min_max_hp` | 1000000 | Max HP that makes an enemy a boss. In Season 1 one dungeon's bosses had 5.2M–9.9M, its trash under 450,000; in Season 2 Cradle of Nihility's bosses had 62.7M–77M, and a few of its mobs up to 1.71M. |
 | `min_saved_duration_s` | 20 | A fight with no boss is saved if it lasts at least this long. |
 | `save_only_dungeons` | false | Save only fights in a dungeon, as `overlay.show_in_dungeons_only` tells them. A new dungeon the meter cannot name yet (its fights read "Dungeon <number>") counts as one. |
 | `partial_damage_ratio` | 0.7 | A boss that dies having lost less than this share of its HP with hits the meter saw (by the game's own HP updates) marks the fight "partial data". |

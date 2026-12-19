@@ -25,8 +25,9 @@ inline constexpr uint16_t MapLoad = 0x2136;
 inline constexpr uint16_t Cast = 0x0238;
 inline constexpr uint16_t Damage = 0x0438;
 inline constexpr uint16_t Tick = 0x0538;
-/// The local player started a skill: what a cooldown runs from.
-inline constexpr uint16_t SkillUse = 0x0138;
+/// The local player started a skill: what a cooldown runs from. 01 38 until
+/// Season 2 (2026-12-16), which moved it out of the 38s with nothing else.
+inline constexpr uint16_t SkillUse = 0xB33D;
 /// What is left of one of the local player's cooldowns, after a cut or a reset.
 inline constexpr uint16_t CooldownSet = 0x4738;
 /// A chain skill of the local player's on offer after the skill that sets it off,
@@ -68,8 +69,9 @@ inline constexpr uint16_t KillNotice = 0x048D;
 /// a 00, then the total.
 inline constexpr uint16_t RankingPoints = 0x73E2;
 /// The local player's Abyss Points and the season's cap on them, on each map and
-/// as they change.
-inline constexpr uint16_t AbyssPoints = 0xABFF;
+/// as they change. ab ff until Season 2, which moved the ff opcodes from a5 ff on
+/// up by one: ab ff may now be another.
+inline constexpr uint16_t AbyssPoints = 0xACFF;
 /// Layout not known yet: kept raw for the replay tool's --unknown dump.
 inline constexpr uint16_t RemainingHp = 0x008D;
 inline constexpr uint16_t PartyRoster = 0x0297;

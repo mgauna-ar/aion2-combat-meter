@@ -11,7 +11,7 @@ the points are under "Other opcodes", a player's rank and item level under
 engine thread and the capture clock: identities (`33 36`, `45 36`), values (`00 8D`),
 casts (`02 38`), damage (`04 38`), ticks (`05 38`), spawns (`41 36`, for a summon's
 owner), map loads (`21 36`), leaving view (`47 36`), the party's roster (`02 97`), the
-kill notice (`04 8d`), the local player's points (`73 e2`, `ab ff`), and effects put
+kill notice (`04 8d`), the local player's points (`73 e2`, `ac ff`), and effects put
 on and taken off (`2a 38`, `2b 38`, `1a 92`) with the heartbeats (`00 36`), for who is
 transformed and who is in War Mode, as War Mode's switch (`54 36`) is too. Who is on
 the map, who of them is an enemy and who is transformed, is a `game::PlayerBook` of
@@ -100,21 +100,21 @@ player's name and legion). Read so:
 - **The victim must be in the book** for a kill or an assist. A dead player leaves
   view (`47 36`) a second or two after the notice: 1.4 and 3.4 s in the PvP capture.
 
-## 🏅 Points (`73 e2`, `ab ff`)
+## 🏅 Points (`73 e2`, `ac ff`)
 
 - **Totals, not changes.** `73 e2` is the local player's ranking points after each
-  change; `ab ff` their Abyss Points and the season's cap, after each change and with
-  each map load. Their own record (`33 36`, `Identity::ranking_points`) gives the
+  change; `ac ff` (`ab ff` before Season 2) their Abyss Points and the season's cap,
+  after each change and with each map load. Their own record (`33 36`, `Identity::ranking_points`) gives the
   ranking points as they enter a map.
 - **The first total is a base:** a change needs a second. A record that first total
   came with (in the `kPointsWindow` after it) changed a total never seen, by as much
   as is not known: `ranking_points_unknown` or `abyss_points_unknown`, which the
   view shows as "?" (`kUnknownPoints`). It takes no later change.
   - **Only a meter started on a map meets one.** The game sends the totals only as
-    the local player enters a map (`33 36`, `ab ff`) and after each change; nothing
+    the local player enters a map (`33 36`, `ac ff`) and after each change; nothing
     else in the captures carries them (the repository's Protocol, Ranking points).
   - **Switched on mid-map, the plugin is handed them.** While it is off the
-    pipeline keeps the last map load, own `33 36`, party roster, `73 e2` and `ab ff`
+    pipeline keeps the last map load, own `33 36`, party roster, `73 e2` and `ac ff`
     (`Pipeline::keep_for_pvp`), and hands them over as it is switched on, its
     session starting then (`reset(now)`). Without them, the first kill or death
     after the switch showed no points.
@@ -209,7 +209,7 @@ player's name and legion). Read so:
 `tests/test_pvp.cpp` (the tracker, the view's figures and layout, a transformed
 killer or victim), `tests/test_player_book.cpp` (the book, transformations included)
 and `tests/test_parser.cpp` (`04 8d`, `73 e2`,
-`ab ff`, a record's rank and levels). To check a capture:
+`ac ff`, a record's rank and levels). To check a capture:
 `aion2meter-replay <capture> --pvp --anonymize`. For a figure that looks wrong,
 `--events --anonymize` lines up what it came from: each own record's figure
 (`identity own ... rp`), each `73 e2` total (`rp`), each map load (`map`) and each

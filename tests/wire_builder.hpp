@@ -436,9 +436,9 @@ struct SpawnSpec {
     /// A boss mechanic's target: the mask becomes (kind, 00, 01) and the name, length
     /// first, goes before the npc code, as the second capture's traps had it.
     std::string aimed_at{};
-    /// Bytes between the mask (or the name) and the npc code. None before Season 2;
-    /// two (00 00) before a Transcendence boss's after it, from the code the user saw.
-    Bytes before_code{};
+    /// Season 2's layout, as the 2026-12-19 capture had every spawn: two bytes after
+    /// the mask, 00 and then 01 for a name or 00, and the mask's third byte 00.
+    bool season2{false};
 };
 
 /// 41 36, as the first capture showed it: id, the mask (kind, then two bytes), the
@@ -448,14 +448,17 @@ struct SpawnSpec {
 inline Bytes spawn_body(const SpawnSpec& s) {
     Bytes b;
     put_varint(b, s.raw_id);
-    if (s.aimed_at.empty()) {
-        put_bytes(b, {s.kind, 0x20, 0x00});
+    const bool named = !s.aimed_at.empty();
+    if (s.season2) {
+        put_bytes(b, {s.kind, static_cast<uint8_t>(named ? 0x00 : 0x20), 0x00, 0x00,
+                      static_cast<uint8_t>(named ? 0x01 : 0x00)});
     } else {
-        put_bytes(b, {s.kind, 0x00, 0x01});
+        put_bytes(b, {s.kind, static_cast<uint8_t>(named ? 0x00 : 0x20), static_cast<uint8_t>(named ? 0x01 : 0x00)});
+    }
+    if (named) {
         b.push_back(static_cast<uint8_t>(s.aimed_at.size()));
         put_bytes(b, bytes_of(s.aimed_at));
     }
-    put_bytes(b, s.before_code);
     put_le32(b, s.npc_code);
     if (!s.before_marker.empty()) {
         put_bytes(b, s.before_marker);
