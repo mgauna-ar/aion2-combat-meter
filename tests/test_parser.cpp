@@ -633,34 +633,55 @@ TEST_CASE(Parser, SpawnCarriesItsNpcCodeAfterTheMask) {
     TEST_ASSERT_EQ(s.max_hp, uint64_t{119'700});
 }
 
-TEST_CASE(Parser, SpawnFindsItsCodeAFewBytesOnAfterSeason2) {
-    // A Transcendence boss after Season 2 showed as "NPC #410976256": bytes 00 00 7f
-    // 18, two bytes, then Deep Sea Pydeon's code (2,300,031, Submerged Life Temple's
-    // stage 3) cut in half.
+TEST_CASE(Parser, SpawnReadsSeason2sTwoBytesBeforeItsCode) {
+    // Since Season 2 every spawn has two bytes after its mask, and its code after
+    // them: a Transcendence boss showed as "NPC #410976256", 00 00 and then half of
+    // Deep Sea Pydeon's code (2,300,031, Submerged Life Temple's stage 3).
     PacketParser p;
     SpawnSpec boss;
+    boss.season2 = true;
+    boss.kind = 0x0C;
     boss.npc_code = 2'300'031;
-    boss.before_code = {0x00, 0x00};
-    boss.cur_hp = 52'000'000;
-    boss.max_hp = 52'000'000;
+    boss.cur_hp = 62'700'000;
+    boss.max_hp = 62'700'000;
     const auto& s = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss)));
     TEST_ASSERT_EQ(s.npc_code, 2'300'031u);
+    TEST_ASSERT(s.aimed_at.empty());
     TEST_ASSERT(s.has_hp);
-    TEST_ASSERT_EQ(s.max_hp, uint64_t{52'000'000});
+    TEST_ASSERT_EQ(s.max_hp, uint64_t{62'700'000});
 
-    // Whatever the two bytes are, and up to four of them.
-    boss.before_code = {0x05, 0x01};
-    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss))).npc_code, 2'300'031u);
-    boss.before_code = {0xFF, 0xFF, 0xFF, 0xFF};
-    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss))).npc_code, 2'300'031u);
+    // The second of them announces a name, as the mask's third byte did: a mechanic
+    // aimed at a player, with the boss's own max HP.
+    SpawnSpec mechanic = boss;
+    mechanic.kind = spawn_kind::Mechanic;
+    mechanic.aimed_at = "Lumiel";
+    mechanic.npc_code = 2'920'843;
+    const auto& m = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(mechanic)));
+    TEST_ASSERT_EQ(m.aimed_at, std::string("Lumiel"));
+    TEST_ASSERT_EQ(m.npc_code, 2'920'843u);
+    TEST_ASSERT_EQ(m.max_hp, uint64_t{62'700'000});
 
-    // A code where it always was is read there, whatever follows.
+    // A player's summon names its owner the same way, and still links to them.
+    SpawnSpec pet;
+    pet.season2 = true;
+    pet.kind = spawn_kind::SummonAlt;
+    pet.aimed_at = "Zikel";
+    pet.npc_code = 2'920'620;
+    pet.owner = 501;
+    pet.cur_hp = pet.max_hp = 29'050;
+    const auto& summon = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(pet)));
+    TEST_ASSERT_EQ(summon.npc_code, 2'920'620u);
+    TEST_ASSERT_EQ(summon.owner, EntityId{501});
+    TEST_ASSERT_EQ(summon.max_hp, uint64_t{29'050});
+
+    // A code where it went before stands, even where the bytes two on read as one
+    // (20 00 23 00 here: 2,293,792).
     SpawnSpec mob;
     mob.npc_code = 2'100'795;
-    mob.before_marker = {0x7F, 0x18, 0x23, 0x00};
+    mob.before_marker = {0x23, 0x00};
     TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(mob))).npc_code, 2'100'795u);
 
-    // With no code anywhere near, the bytes where it goes stand, to show as they are.
+    // With no code by either layout, the bytes where it went before stand.
     SpawnSpec odd;
     odd.npc_code = 0x187F'0000;
     TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(odd))).npc_code, 0x187F'0000u);

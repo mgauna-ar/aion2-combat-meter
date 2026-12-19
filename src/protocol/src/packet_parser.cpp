@@ -256,28 +256,33 @@ void read_identity_position(ByteReader r, Identity& id) {
     id.position = *at;
 }
 
-/// Bytes past the mask (or the name) a spawn's code is looked for in, should the
-/// u32 there read as none (read_npc_code).
-constexpr size_t kNpcCodeSlack = 4;
+/// A spawn's name, npc code and where the code starts, read from just after its
+/// mask by one of the two layouts.
+struct SpawnHead {
+    std::string name;
+    uint32_t npc_code{0};
+    size_t code_at{0};
+    /// The name, when announced, is a character's and the code was there to read.
+    bool read{false};
+};
 
-/// The npc code at `at`: the u32 there, or, where that is no code (plausible_npc_code),
-/// the first u32 up to kNpcCodeSlack bytes on that is; the u32 at `at` where none is.
-/// Season 2 put two bytes before some spawns' codes (AGENTS.md, Spawn): Deep Sea
-/// Pydeon's (2,300,031, a Transcendence stage of Submerged Life Temple) read as
-/// 410,976,256, its first two bytes 00 00 and its code's low two after them. Read on
-/// by a byte, a code's 0x1E to 0x2D third byte lands in the u32's top byte, so
-/// nothing between the two passes; and none of the 2,951 spawns of the captures
-/// before Season 2 read as anything but a code where they start.
-[[nodiscard]] uint32_t read_npc_code(std::span<const uint8_t> body, size_t at) {
-    ByteReader first(body.subspan(std::min(at, body.size())));
-    const uint32_t code = first.u32le();
-    if (!first.ok()) return 0;
-    if (plausible_npc_code(code)) return code;
-    for (size_t skip = 1; skip <= kNpcCodeSlack && at + skip + 4 <= body.size(); ++skip) {
-        ByteReader r(body.subspan(at + skip, 4));
-        if (const uint32_t later = r.u32le(); plausible_npc_code(later)) return later;
+/// Reads a name (when `named`: u8 length, UTF-8) and then the npc code (u32) from
+/// `at`.
+[[nodiscard]] SpawnHead read_spawn_head(std::span<const uint8_t> body, size_t at, bool named) {
+    SpawnHead h;
+    if (at > body.size()) return h;
+    ByteReader r(body.subspan(at));
+    if (named) {
+        const uint8_t len = r.u8();
+        const auto name = r.bytes(len);
+        if (!r.ok()) return h;
+        h.name.assign(name.begin(), name.end());
+        if (!is_character_name(h.name)) return h;
     }
-    return code;
+    h.code_at = at + r.pos();
+    h.npc_code = r.u32le();
+    h.read = r.ok();
+    return h;
 }
 
 std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
@@ -287,17 +292,28 @@ std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
     s.mask = r.u24le();
     if (!r.ok() || s.id == 0) return std::nullopt;
     s.kind = static_cast<uint8_t>(s.mask & 0xFF);
-    if ((s.mask & spawn_mask::AimedAtPlayer) != 0) {
-        // The player's name before the code. Its bytes read as a code made every
-        // such mechanic "NPC #<four bytes of a name>".
-        const uint8_t len = r.u8();
-        const auto name = r.bytes(len);
-        if (!r.ok()) return std::nullopt;
-        s.aimed_at.assign(name.begin(), name.end());
-        if (!is_character_name(s.aimed_at)) return std::nullopt;
-    }
+    // Two layouts (AGENTS.md, Spawn). Before Season 2 the code came straight after
+    // the mask, or after a name its third byte announced; read as the code, a name's
+    // first bytes made every such mechanic "NPC #<four bytes of a name>". Season 2
+    // put two bytes after the mask, the second announcing the name: read as before,
+    // its bosses showed as "NPC #410976256" (00 00, then half of Deep Sea Pydeon's
+    // 2,300,031). Every spawn of the captures reads as a code by one layout and by
+    // the other as none; where both do, which no capture had, the old one stands.
     const size_t after_mask = r.pos();
-    s.npc_code = read_npc_code(body, after_mask);
+    SpawnHead head = read_spawn_head(body, after_mask, (s.mask & spawn_mask::AimedAtPlayer) != 0);
+    if (!head.read || !plausible_npc_code(head.npc_code)) {
+        if (after_mask + 2 <= body.size()) {
+            SpawnHead season2 =
+                read_spawn_head(body, after_mask + 2, (body[after_mask + 1] & spawn_mask::Season2Named) != 0);
+            if (season2.read && plausible_npc_code(season2.npc_code)) head = std::move(season2);
+        }
+    }
+    // Read by neither, a name that is no character's drops the spawn; a code that
+    // is none stands, to show as the number it is.
+    if (!head.read) return std::nullopt;
+    s.aimed_at = std::move(head.name);
+    s.npc_code = head.npc_code;
+    const size_t code_at = head.code_at;
 
     // Position and HP follow the marker 00 (00|40) 02, wherever the fields before
     // it (which vary by kind) end: x, y, z, a heading (f32), a u16, then a byte
@@ -305,7 +321,7 @@ std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
     // current and max HP. The first marker followed by all of that, sane, is taken.
     // In the first capture it came straight after the npc code, its 00 being the
     // code's top byte, so the search starts at the code rather than after it.
-    for (size_t at = after_mask; at + 3 <= body.size(); ++at) {
+    for (size_t at = code_at; at + 3 <= body.size(); ++at) {
         if (body[at] != 0x00 || (body[at + 1] != 0x00 && body[at + 1] != 0x40) || body[at + 2] != 0x02) continue;
         ByteReader p(body.subspan(at + 3));
         const float x = p.f32le();
@@ -331,7 +347,7 @@ std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
 
     if (spawn_kind::carries_owner(s.kind)) {
         // The owner's position varies by class; it follows 07 02 06.
-        for (size_t at = after_mask; at + 7 <= body.size(); ++at) {
+        for (size_t at = code_at; at + 7 <= body.size(); ++at) {
             if (body[at] == 0x07 && body[at + 1] == 0x02 && body[at + 2] == 0x06) {
                 ByteReader o(body.subspan(at + 3, 4));
                 s.owner = normalize_entity_id(o.u32le());

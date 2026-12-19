@@ -139,7 +139,7 @@ on the local Templar in the dungeon capture (Judgment 86 times, Insulting Roar 7
 keys (`auras.pinned`, the user's call, 2026-11-25): a slot each, in the order pinned,
 and once the class being played has any, nothing else on the local player but enemies'
 effects (`shown_auras`).
-- **The class** (`AuraSnapshot::local_class`) is the local player's own: a press (01 38),
+- **The class** (`AuraSnapshot::local_class`) is the local player's own: a press (`b3 3d`),
   or an effect of a class skill they put on themselves (`AuraTracker::own_class`; an
   ally's buff on them is the ally's class). Their passives come on every map load, so
   it is known before any press: 8 s into the dungeon capture, whose first press came at
@@ -170,7 +170,7 @@ effects (`shown_auras`).
 
 ## ⏳ Cooldowns (`CooldownTracker`, the local player's only; estimates, shown with `~`)
 
-- A use (01 38) starts `listed_cooldown_ms`: `cooldowns.tsv`'s figure (questlog.gg's,
+- A use (`b3 3d`) starts `listed_cooldown_ms`: `cooldowns.tsv`'s figure (questlog.gg's,
   aion2.app's for the skills it has no record of; the same at every level) less the "−Ns cooldown" specialties in play. An active
   skill's are the picks its cast code's variant digits name; a stigma's, the first n
   it unlocked, n its tens digit.

@@ -282,6 +282,12 @@ match the Abyss made of Elyos against Elyos, the local player's faction against
 itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
 (Identity, below).
 
+A seventh (2026-12-19), Season 2's first: 951 s of Cradle of Nihility (Conquest
+[Hard], a dungeon Season 2 added) through its three boss kills, then town, a short
+visit to Urugugu Canyon (Exploration) and town again. It showed what Season 2
+moved: two opcodes (Skill used and Abyss Points, below), the spawn's layout (Spawn,
+below), and HP, now in the damage's units (Damage, Scale).
+
 **Transport**
 - TCP, server port 13328.
 - Only server→client is decoded; it is not encrypted. Client→server is encrypted and
@@ -391,6 +397,10 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     the damage (4.5 for one player in the first capture, about 10.6 for two others),
     and the last boss took 18.59M damage against 9.86M max HP. Never compare damage
     with HP: compare HP with HP.
+    - **Season 2 put them in the same units.** In the seventh capture every NPC's HP
+      fell by exactly the damage since its last HP figure (8,000 of 8,000, in both
+      dungeons), and each boss's fight came to its max HP and the adds'. Older
+      captures still have the multiple, so the meter still compares HP with HP.
 - **Skill codes** (in 04 38, 05 38 and 02 38):
   - 8 digits. The first two are the class: 11 Gladiator, 12 Templar, 13 Assassin,
     14 Ranger, 15 Sorcerer, 16 Elementalist (the enum's Spiritmaster), 17 Cleric,
@@ -592,6 +602,9 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       3 to 12, 164,000 at 13, 126,000 at 14, 83,000 to 97,000 at 15 to 19.
     - Character pages show no rank, so none has been held against the game's own
       display. A record with no title has none (a new character's).
+    - **Season 2 started the ranking over:** the seventh capture's 52 records read 10
+      to 19, 18 the most common (17), with combat powers up to 280,361, which read
+      3 to 12 in Season 1.
   - **Levels** (`Identity::level`, `item_level`; `read_levels`): some 400 bytes from
     the end of 45 36, after a list of stats (a count, then a u16 key and an i32 value
     each), whose last is key 551 (`27 02`): the level (u64), then the item level
@@ -659,10 +672,17 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
     party member the mechanic is aimed at. All 57 such spawns in the second capture
     carried one, then a valid code (2,920,360, 364, 371 or 474: Vakron's Thorn
     Root, Gluttonous Tiere, Thamon, Thamon's Petrification).
+    - **A player's summon names its owner the same way:** Ludra's 21 kind-5F spawns,
+      and the seventh capture's 27 kind-1F and 5F, each the name of the player its
+      owner link gave.
+    - **Season 2 moved the bit** (Npc code, below): the seventh capture's 11 named
+      mechanics, kind 1C, carried the local player's name and the boss's own max HP
+      (77,064,000, Afflicted Bakarma's).
     - The 10-HP and 3-HP ones are traps around that player, which the others break
       1 damage a hit. The game's window counts neither those hits nor their damage.
     - Read as the code, the name's first bytes made "NPC #1818840325" and the like.
-  - **Npc code:** the u32 after the mask, or after the name. Names come from `src/game/data/npcs.tsv`
+  - **Npc code:** the u32 after the mask, or after the name (since Season 2, after two
+    bytes more, below). Names come from `src/game/data/npcs.tsv`
     (questlog.gg's 13,632 NPCs, 12,714 of them named, less 16 it misnames, and one
     more of aion2.app's; metabot.gg agrees on the bosses compared): seven digits,
     2,000,000 to 2,990,928, one id per level or difficulty.
@@ -690,21 +710,20 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       trash named themselves from their spawn's code, and so do the boss adds and
       mechanics (2,920,xxx) since questlog.gg's list.
     - A code not listed shows as "NPC #code".
-    - **Season 2 put two bytes before some codes** (the user, 2026-12-19; no
-      capture). A Transcendence boss showed as "NPC #410,976,256": bytes `00 00 7f
-      18`, which are two bytes, then the low half of Deep Sea Pydeon's code
-      (2,300,031, `7f 18 23 00`, the boss of Submerged Life Temple's stage 3, map
-      610013). The only code in the list that fits.
-      - **The reader looks on** (`read_npc_code`): where the u32 after the mask (or
-        the name) reads as no code (`plausible_npc_code`: 2,000,000 to 2,999,999), it
-        takes the first u32 up to 4 bytes on that does. Read a byte on, a code's
-        third byte (0x1E to 0x2D) lands in the top byte, so nothing in between
-        passes. All 2,951 spawns of the captures before Season 2 read as a code where
-        they start, so none of them is read otherwise.
-      - **Not known:** what the two bytes are, and which spawns carry them. The user
-        saw such numbers on some NPCs only, the new Transcendence bosses among them,
-        so most spawns still carry their code where the mask ends. A fight saved
-        before the fix keeps the name it was saved with.
+    - **Season 2 put two bytes after the mask** (`read_spawn_head`): 00, then a byte
+      whose bit 0 says a name follows (`spawn_mask::Season2Named`), the bit the
+      mask's third byte held before, which is now 00. Then the name, and the code.
+      - **Every spawn of the seventh capture** (2,201): 2,163 with `00 00`, 38 with
+        `00 01` and a name. The user first saw it as a Transcendence boss showing as
+        "NPC #410,976,256": `00 00 7f 18`, the two bytes and the low half of Deep Sea
+        Pydeon's code (2,300,031, the boss of Submerged Life Temple's stage 3).
+      - **The two layouts tell themselves apart** by the code
+        (`plausible_npc_code`: 2,000,000 to 2,999,999): all 2,951 spawns of the ten
+        captures before Season 2 read as one by the old layout and as none by the
+        new, and all 2,201 of the seventh the other way round. The old is tried
+        first, and stands where both read, which no capture had.
+      - What the first of the two bytes is (00 in every spawn) is not known. A fight
+        saved before the fix keeps the name it was saved with.
   - **Position and HP:** the first `00 (00|40) 02` marker followed by a sane xyz f32
     triple, a heading f32, a u16, a byte (01; 00 for a corpse coming into view, with
     cur_hp 0), cur_hp varint and max_hp varint. Open-world mobs: 119,700. In the first
@@ -760,10 +779,16 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       73 e2 alone: a meter started on a map learns it from its first change, or the
       next map (plugins/pvp/AGENTS.md, Points). `57 8d` (Seen, not read) carries one
       that can lag.
-  - **Abyss Points `ab ff`** (`AbyssPoints`): the local player's Abyss Points (u64),
-    then the season's cap on them (u64), as they enter each map and after each
-    change. The cap was 3,500,000 on Nov 11 and 13, 4,500,000 on Nov 27. A death cost
-    none; the assist paid 2,998 and the monsters 2 and 6, with the ranking points.
+  - **Abyss Points `ac ff`** (`AbyssPoints`; `ab ff` before Season 2): the local
+    player's Abyss Points (u64), then the season's cap on them (u64), as they enter
+    each map and after each change. The cap was 3,500,000 on Nov 11 and 13, 4,500,000
+    on Nov 27, 6,000,000 in Season 2. A death cost none; the assist paid 2,998 and
+    the monsters 2 and 6, with the ranking points.
+    - **Season 2 moved the ff opcodes up by one**, from `a5 ff` on: `a5`, `a7`,
+      `a9`, `ab` and `ae ff` in the PvP capture are `a6`, `a8`, `aa`, `ac` and `af
+      ff` in the seventh, with the same sizes, and none of the old numbers came.
+      `ab ff` may now be another packet. The `e2` opcodes kept their numbers; `73
+      e2` itself did not come, as no change of points did.
     - **The arena paid neither:** its three kills moved no total.
   - **War Mode `54 36`** (`WarMode`): id varint, then a u8, 01 for on. A player's
     War Mode (the game's switch for fighting the other faction outside the Abyss;
@@ -946,8 +971,12 @@ capture, where all 17,182 records parse):
   - **Not yet seen live:** no capture has a player transforming in view, nor one
     ending; that a `2a 38` and a `1a 92` carry them, as every other effect on players
     in view does, is assumed (Unknowns, below).
-- **Skill used `01 38`:** three bytes (00 00 00 in 1,154 of 1,176), the skill u32. Only
-  the local player's own: the hit with that skill follows 0.1 to 0.5 s later.
+- **Skill used `b3 3d`** (`01 38` before Season 2): three bytes (00 00 00 in 1,154 of
+  1,176), the skill u32. Only the local player's own: the hit with that skill follows
+  0.1 to 0.5 s later.
+  - **Season 2 moved it,** and nothing else of the 38s: the seventh capture had no
+    `01 38` and 1,524 `b3 3d` of the same seven bytes and leading bytes, 1,515 of
+    them coming back as the local player's cast of that skill within 0.5 s.
 - **Cooldown set `47 38`:** a count u8 (always 1), then per entry the skill u32 (the
   base code) and the time left in ms (varint). It comes when something cuts or resets a
   cooldown, not when one starts: every Vicious Strike hit cut Warding Strike's by 2 s
@@ -1099,7 +1128,12 @@ the three captures read as a point on their map):
   capture's first boss fight is: its 1-damage hits still count, while the game's
   window for that fight was not checked;
 - `boss_min_max_hp` (1,000,000) against other dungeons: the second capture's bosses
-  had 5.22M–9.86M max HP, its trash 203k–435k, open-world mobs about 120k;
+  had 5.22M–9.86M max HP, its trash 203k–435k, open-world mobs about 120k. Season 2's
+  HP, in the damage's units (Damage, Scale), moved them: Cradle of Nihility's bosses
+  (Conquest [Hard]) had 62.7M to 77.1M, its trash 456,000 to 1.71M, over the line
+  from 1.2M (a Strike Force Officer, the floating stones; none fought in the seventh
+  capture), and Urugugu Canyon's (Exploration) 22,500 to 112,500. An easy tier's
+  boss in Season 2 has not been seen, so the line stays;
 - whether the folded id range means anything: in the first capture NPC and player ids
   were all small numbers, side by side, none folded;
 - the game's process name: the Steam install's executable is
@@ -1200,13 +1234,13 @@ the three captures read as a point on their map):
 - **key 551 of the record's stats** (Levels, above): -3000 in every record, and the
   stats before it (205, 206, 208, 214) not read.
 - **Season 2** (Global, 2026-12-16: the Brawler, a balance pass for every class, the
-  Abyss ranking in two six-week halves): no capture since it, so whether it moved an
-  opcode or a layout is not known (skill `after-game-patch`). One layout did move:
-  two bytes before some spawns' npc code (Spawn, above), seen only as the number the
-  meter showed. A capture of a Transcendence boss would say what they are. Its dungeons were in the
-  sites' data before it opened (Cradle of Nihility, Submerged Life Temple, Dying
-  Dramata's Nest, the Stormslumber Snowfield battleground among them), and whether
-  the rank list (Abyss rank, above) is still Season 1's is not known.
+  Abyss ranking in two six-week halves): one capture since (the seventh, a dungeon
+  run), which settled the opcodes and layouts the parser reads there: Skill used
+  and Abyss Points moved, and the spawn's layout (above). What it could not show:
+  whether `73 e2`, `54 36` and `53 36` kept their numbers (no change of points, no
+  War Mode switch; their families' other opcodes kept theirs), and whether the rank
+  list (Abyss rank, above) is still Season 1's. A capture in the Abyss with a kill,
+  and one of War Mode switched, would settle them.
 
 **The client's own files cannot fill in names.** They were checked on the Steam install
 in 2026-10.
@@ -1257,7 +1291,7 @@ capture, one tray and one updater, around them.
     dungeon, its fights were filed under the dungeon and strangers counted as party.
     The rest it learns as a meter started mid-visit does.
   - **The PvP plugin switched on is handed where it is, and the totals.** The
-    pipeline keeps the same three for it, and the last `73 e2` and `ab ff`
+    pipeline keeps the same three for it, and the last `73 e2` and `ac ff`
     (`keep_for_pvp`), hands them over as it is switched on, and starts its session
     then. The game sends the local player's totals only as they enter a map and
     after a change: switched on mid-map without them, the plugin took the first

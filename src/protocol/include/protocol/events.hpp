@@ -125,12 +125,13 @@ struct Spawn {
     /// The three bytes after the id.
     uint32_t mask{0};
     /// What it is: a monster's or NPC's id, as src/game/data/npcs.tsv lists them
-    /// (seven digits, plausible_npc_code). Where the u32 after the mask is none, the
-    /// first that is a few bytes on: Season 2 put two bytes before some (read_spawn).
+    /// (seven digits, plausible_npc_code). Since Season 2 two bytes come before it,
+    /// and before the name (read_spawn).
     uint32_t npc_code{0};
-    /// The player a boss mechanic is aimed at, by name, when the mask's third byte
-    /// has bit 0 set (spawn_mask::AimedAtPlayer): a trap around them that the party
-    /// breaks, 1 damage a hit. Empty for anything else.
+    /// The player a boss mechanic is aimed at, by name, when its flags say a name
+    /// follows (spawn_mask::AimedAtPlayer; spawn_mask::Season2Named): a trap around
+    /// them that the party breaks, 1 damage a hit. A player's summon names its
+    /// owner the same way. Empty for anything else.
     std::string aimed_at;
     float x{0.0f};
     float y{0.0f};
@@ -144,14 +145,18 @@ struct Spawn {
 
 /// Seven digits from 2,000,000: every code npcs.tsv lists (2,000,000 to 2,990,928),
 /// and every spawn's in the captures. Anything else read where a code goes is the
-/// wrong bytes (read_spawn looks a few bytes on).
+/// wrong bytes: read_spawn tells the two layouts apart by it.
 [[nodiscard]] constexpr bool plausible_npc_code(uint32_t code) noexcept {
     return code >= 2'000'000 && code <= 2'999'999;
 }
 
 namespace spawn_mask {
-/// In the mask's third byte: a name (u8 length, UTF-8) comes before the npc code.
+/// In the mask's third byte, before Season 2: a name (u8 length, UTF-8) comes
+/// before the npc code.
 inline constexpr uint32_t AimedAtPlayer = 0x010000;
+/// Since Season 2 the same bit sits in the second of two bytes after the mask
+/// (the first 00 in every spawn), and the mask's third byte is 00.
+inline constexpr uint8_t Season2Named = 0x01;
 } // namespace spawn_mask
 
 namespace spawn_kind {
