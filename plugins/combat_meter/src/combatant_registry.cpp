@@ -189,6 +189,7 @@ void CombatantRegistry::on_spawn(const proto::Spawn& spawn) {
     a.spawn_kind = spawn.kind;
     a.npc_code = spawn.npc_code;
     a.aimed_mechanic = !spawn.aimed_at.empty();
+    a.marked_boss = proto::spawn_mask::marks_boss(spawn.mask);
     a.dead = false;
     a.vanished = false;
     a.inferred_side = Side::Unknown;

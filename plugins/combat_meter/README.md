@@ -48,6 +48,12 @@ always be found and dragged back. Switching the plugin off hides it too.
   While a boss is still standing, the wait is 30 s instead, to cover phases where it
   can't be hit. Switching the plugin off ends it too, and so does quitting the app or
   restarting it into an update: the fight is saved like any other.
+- **Which enemy is the boss:** in a party dungeon or a raid, the bosses its tier lists
+  (questlog.gg's dungeon records), whatever their HP, and no other monster there.
+  Elsewhere (the open world, a tier that lists none, a dungeon a patch added before the
+  meter's list caught up), an enemy the game's spawn marks as one, or one with at
+  least `boss_min_max_hp`. The fight is named after its boss, else after the biggest
+  enemy hit.
 - **Kill or wipe:** a boss counts as killed only when its HP came down to its death. One
   that disappears or drops to 0 from high HP, as a boss resetting after a wipe can, is
   a wipe, saved with the HP you left it at.
@@ -165,7 +171,7 @@ and saves as you go.
 | `boss_idle_timeout_s` | 30 | The same while a boss is still standing. |
 | `capture_lost_s` | 15 | No game traffic for this long ends a fight. |
 | `kill_grace_s` | 2 | Hits after the boss dies still count for this long. |
-| `boss_min_max_hp` | 1000000 | Max HP that makes an enemy a boss. In Season 1 one dungeon's bosses had 5.2M–9.9M, its trash under 450,000; in Season 2 Cradle of Nihility's bosses had 62.7M–77M, and a few of its mobs up to 1.71M. |
+| `boss_min_max_hp` | 1000000 | Max HP that makes an enemy a boss where no list of bosses covers the map. In Season 1 one dungeon's bosses had 5.2M–9.9M, its trash under 450,000; in Season 2 Cradle of Nihility's bosses had 62.7M–77M, and a few of its mobs up to 1.71M. |
 | `min_saved_duration_s` | 20 | A fight with no boss is saved if it lasts at least this long. |
 | `save_only_dungeons` | false | Save only fights in a dungeon, as `overlay.show_in_dungeons_only` tells them. A new dungeon the meter cannot name yet (its fights read "Dungeon <number>") counts as one. |
 | `partial_damage_ratio` | 0.7 | A boss that dies having lost less than this share of its HP with hits the meter saw (by the game's own HP updates) marks the fight "partial data". |

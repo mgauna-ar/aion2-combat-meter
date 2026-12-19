@@ -21,7 +21,8 @@ constexpr EntityId kSpirit = 0x4300;
 constexpr EntityId kBoss = 0x4100;
 constexpr uint64_t kBossHp = 5'000'000;
 constexpr uint32_t kBossCode = 777;
-constexpr uint32_t kDungeon = 610010;
+/// A dungeon no table lists: the made-up bosses go by max HP.
+constexpr uint32_t kDungeon = 699'999;
 /// Undefeated Mantra, as the second capture had it.
 constexpr uint32_t kMantra = 181'900'211;
 constexpr uint32_t kMantraSkill = 18'190'021;

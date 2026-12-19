@@ -5,6 +5,7 @@
 
 #include "game/abyss_ranks.hpp"
 #include "game/map_names.hpp"
+#include "game/bosses.hpp"
 #include "game/npc_names.hpp"
 #include "game/skill_names.hpp"
 #include "protocol/opcodes.hpp"
@@ -396,6 +397,8 @@ void Report::on_event(const proto::ParsedEvent& pe, const meter::CombatantRegist
                             name_suffix(game::npc_name(e.npc_code)).c_str());
                 if (e.has_hp) std::printf(" hp %" PRIu64 "/%" PRIu64, e.cur_hp, e.max_hp);
                 if (e.owner != 0) std::printf(" owner %u", e.owner);
+                if (game::is_listed_boss(e.npc_code)) std::printf(" listed-boss");
+                if (proto::spawn_mask::marks_boss(e.mask)) std::printf(" marked-boss");
                 if (!e.aimed_at.empty()) {
                     std::printf(" aimed at %s", m_opt.anonymize ? "a player" : ("\"" + e.aimed_at + "\"").c_str());
                 }

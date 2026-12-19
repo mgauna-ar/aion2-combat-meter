@@ -157,6 +157,11 @@ inline constexpr uint32_t AimedAtPlayer = 0x010000;
 /// Since Season 2 the same bit sits in the second of two bytes after the mask
 /// (the first 00 in every spawn), and the mask's third byte is 00.
 inline constexpr uint8_t Season2Named = 0x01;
+/// The mask's second byte (`20` for most mobs) on seven bosses of the captures and
+/// on nothing else, before Season 2 and after. Not on every boss: Vakron's was
+/// `30`, as some trash's is. A hint, then, never a rule.
+inline constexpr uint8_t MarkedBoss = 0x22;
+[[nodiscard]] constexpr bool marks_boss(uint32_t mask) noexcept { return ((mask >> 8) & 0xFF) == MarkedBoss; }
 } // namespace spawn_mask
 
 namespace spawn_kind {

@@ -439,6 +439,9 @@ struct SpawnSpec {
     /// Season 2's layout, as the 2026-12-19 capture had every spawn: two bytes after
     /// the mask, 00 and then 01 for a name or 00, and the mask's third byte 00.
     bool season2{false};
+    /// The mask's second byte 22 rather than 20, as seven bosses' spawns had it
+    /// (proto::spawn_mask::MarkedBoss).
+    bool marked_boss{false};
 };
 
 /// 41 36, as the first capture showed it: id, the mask (kind, then two bytes), the
@@ -449,11 +452,11 @@ inline Bytes spawn_body(const SpawnSpec& s) {
     Bytes b;
     put_varint(b, s.raw_id);
     const bool named = !s.aimed_at.empty();
+    const auto second = static_cast<uint8_t>(named ? 0x00 : s.marked_boss ? 0x22 : 0x20);
     if (s.season2) {
-        put_bytes(b, {s.kind, static_cast<uint8_t>(named ? 0x00 : 0x20), 0x00, 0x00,
-                      static_cast<uint8_t>(named ? 0x01 : 0x00)});
+        put_bytes(b, {s.kind, second, 0x00, 0x00, static_cast<uint8_t>(named ? 0x01 : 0x00)});
     } else {
-        put_bytes(b, {s.kind, static_cast<uint8_t>(named ? 0x00 : 0x20), static_cast<uint8_t>(named ? 0x01 : 0x00)});
+        put_bytes(b, {s.kind, second, static_cast<uint8_t>(named ? 0x01 : 0x00)});
     }
     if (named) {
         b.push_back(static_cast<uint8_t>(s.aimed_at.size()));

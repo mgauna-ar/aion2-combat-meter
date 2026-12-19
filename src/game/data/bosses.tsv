@@ -1,0 +1,260 @@
+# AION 2 dungeon bosses: the map id, as the map load (21 36) carries it, and the
+# npc code of each of its bosses, as its spawn (41 36) carries it. The name is
+# there to read. A listed code is a boss, and on a listed map nothing else is
+# (game::map_lists_bosses); a map with no rows goes by max HP and the spawn's
+# own mark (plugins/combat_meter/AGENTS.md, Boss).
+#
+# Source, retrieved 2026-12-19: questlog.gg's dungeon records
+# (questlog.gg/aion-2/en/db/dungeon/<id>), their bosses (dungeonHasBossNpcs).
+# Every party dungeon's and raid's tier lists them; the Awakening, matched, seal
+# and Ascension tiers list none. Regenerate with tools/gen_boss_table.py.
+600001	2300104	Enhanced Harcon
+600001	2300108	Neglected Gadioton
+600001	2300171	Ultimate Berk
+600002	2310104	Enhanced Harcon
+600002	2310108	Neglected Gadioton
+600002	2310171	Ultimate Berk
+600003	2330104	Enhanced Harcon
+600003	2330108	Neglected Gadioton
+600003	2330171	Ultimate Berk
+600004	2320104	Enhanced Harcon
+600004	2320108	Neglected Gadioton
+600004	2320171	Ultimate Berk
+600011	2310206	Guardian Captain Raur
+600011	2310207	Judge Urahum
+600011	2310218	Divine Auldor
+600012	2300206	Guardian Captain Raur
+600012	2300207	Judge Urahum
+600012	2300218	Divine Auldor
+600013	2320206	Guardian Captain Raur
+600013	2320207	Judge Urahum
+600013	2320218	Divine Auldor
+600021	2310311	Red Spark Ignus
+600021	2310312	Black Smoke Murute
+600021	2310371	Kromede's Desire
+600022	2300311	Red Spark Ignus
+600022	2300312	Black Smoke Murute
+600022	2300371	Kromede's Desire
+600023	2320311	Red Spark Ignus
+600023	2320312	Black Smoke Murute
+600023	2320371	Kromede's Desire
+600024	2330311	Red Spark Ignus
+600024	2330312	Black Smoke Murute
+600024	2330371	Kromede's Desire
+600031	2310401	Phantasmal Lakshmi
+600031	2310403	Predator Saraswati
+600031	2310471	Transcendent Bakarma
+600032	2300401	Phantasmal Lakshmi
+600032	2300403	Predator Saraswati
+600032	2300470	Afflicted Bakarma
+600032	2300471	Transcendent Bakarma
+600033	2320401	Phantasmal Lakshmi
+600033	2320403	Predator Saraswati
+600033	2320471	Transcendent Bakarma
+600034	2330401	Phantasmal Lakshmi
+600034	2330403	Predator Saraswati
+600034	2330423	Afflicted Bakarma
+600034	2330424	Transcendent Bakarma
+600041	2300502	Decaying Durvati (Specimen)
+600041	2300507	Manager Nasium
+600041	2300508	Broodkeeper Nayatman
+600041	2300509	Decaying Durvati
+600041	2300517	Decaying Durvati (Specimen)
+600042	2310507	Manager Nasium
+600042	2310508	Broodkeeper Nayatman
+600042	2310509	Decaying Durvati
+600053	2320601	Atiel
+600053	2320615	Nazmun
+600053	2320616	Gelcos
+600054	2330601	Atiel
+600054	2330615	Nazmun
+600054	2330616	Gelcos
+600055	2340601	Atiel
+600055	2340615	Nazmun
+600055	2340616	Gelcos
+600056	2341601	Atiel
+600056	2341615	Nazmun
+600056	2341616	Gelcos
+600057	2342601	Atiel
+600057	2342615	Nazmun
+600057	2342616	Gelcos
+600058	2343601	Atiel
+600058	2343615	Nazmun
+600058	2343616	Gelcos
+600059	2344601	Atiel
+600059	2344615	Nazmun
+600059	2344616	Gelcos
+600062	2300707	Siliator of Deceit
+600062	2300708	Ruthilis of Pain
+600062	2300709	Talisra of the Void
+600063	2330707	Siliator of Deceit
+600063	2330708	Ruthilis of Pain
+600063	2330709	Talisra of the Void
+600064	2340707	Siliator of Deceit
+600064	2340708	Ruthilis of Pain
+600064	2340709	Talisra of the Void
+600065	2350707	Siliator of Deceit
+600065	2350708	Ruthilis of Pain
+600065	2350709	Talisra of the Void
+600066	2351707	Siliator of Deceit
+600066	2351708	Ruthilis of Pain
+600066	2351709	Talisra of the Void
+600067	2352707	Siliator of Deceit
+600067	2352708	Ruthilis of Pain
+600067	2352709	Talisra of the Void
+600068	2353707	Siliator of Deceit
+600068	2353708	Ruthilis of Pain
+600068	2353709	Talisra of the Void
+600069	2354707	Siliator of Deceit
+600069	2354708	Ruthilis of Pain
+600069	2354709	Talisra of the Void
+600071	2310810	Tiere
+600071	2310811	Thamon
+600071	2310812	Vakron
+600072	2300810	Tiere
+600072	2300811	Thamon
+600072	2300812	Vakron
+600073	2320810	Tiere
+600073	2320811	Thamon
+600073	2320812	Vakron
+600081	2301030	Isolation Specialist Rahu
+600081	2301031	Abyssal Wings Ketu
+600081	2301032	Central Abyss Fusion Reactor
+600081	2301038	Eternal Ludra
+600082	2301006	Isolation Specialist Rahu
+600082	2301007	Abyssal Wings Ketu
+600082	2301008	Central Abyss Fusion Reactor
+600082	2301014	Eternal Ludra
+600083	2300282	Isolation Specialist Rahu
+600083	2300283	Abyssal Wings Ketu
+600083	2300284	Central Abyss Fusion Reactor
+600083	2300290	Eternal Ludra
+600091	2310908	Watchdog Kwapo
+600091	2310909	Necromancer Duanka
+600091	2310910	Ferocious Horn Nuakum
+600092	2300908	Watchdog Kwapo
+600092	2300909	Necromancer Duanka
+600092	2300910	Ferocious Horn Nuakum
+600093	2320908	Watchdog Kwapo
+600093	2320909	Necromancer Duanka
+600093	2320910	Ferocious Horn Nuakum
+600121	2301301	Afflicted Bakarma
+600121	2301302	Multiverse Veltiras
+600121	2301303	Solemn Valkan
+600122	2311301	Afflicted Bakarma
+600122	2311302	Multiverse Veltiras
+600122	2311303	Solemn Valkan
+600123	2321301	Afflicted Bakarma
+600123	2321302	Multiverse Veltiras
+600123	2321303	Solemn Valkan
+600131	2301401	Glassvein
+600131	2301402	Nazarak
+600131	2301403	Nathara
+600132	2311401	Glassvein
+600132	2311402	Nazarak
+600132	2311403	Nathara
+600133	2321401	Glassvein
+600133	2321402	Nazarak
+600133	2321403	Nathara
+600141	2300188	Awakened Alturadon
+600141	2300189	Wise Baumnute
+600141	2300190	Expanding Xyrepe
+600142	2300200	Awakened Alturadon
+600142	2300219	Wise Baumnute
+600142	2300230	Expanding Xyrepe
+600143	2300243	Awakened Alturadon
+600143	2300244	Wise Baumnute
+600143	2300245	Expanding Xyrepe
+600144	2301601	Willful Turgen
+600144	2301602	Forbidden Hexbeast Griosa
+600144	2301603	Basilus the False
+600145	2301701	Willful Turgen
+600145	2301702	Forbidden Hexbeast Griosa
+600145	2301703	Basilus the False
+600146	2301721	Willful Turgen
+600146	2301722	Forbidden Hexbeast Griosa
+600146	2301723	Basilus the False
+610010	2301501	Submerged Emon
+610010	2301502	Deep Sea Pydeon
+610010	2301503	Singing Ellyde
+610011	2300000	Submerged Emon
+610011	2300001	Deep Sea Pydeon
+610011	2300002	Singing Ellyde
+610012	2300015	Submerged Emon
+610012	2300016	Deep Sea Pydeon
+610012	2300017	Singing Ellyde
+610013	2300030	Submerged Emon
+610013	2300031	Deep Sea Pydeon
+610013	2300032	Singing Ellyde
+610014	2300045	Submerged Emon
+610014	2300046	Deep Sea Pydeon
+610014	2300047	Singing Ellyde
+610015	2300060	Submerged Emon
+610015	2300061	Deep Sea Pydeon
+610015	2300062	Singing Ellyde
+610016	2300075	Submerged Emon
+610016	2300076	Deep Sea Pydeon
+610016	2300077	Singing Ellyde
+610017	2300090	Submerged Emon
+610017	2300091	Deep Sea Pydeon
+610017	2300092	Singing Ellyde
+610018	2300116	Submerged Emon
+610018	2300117	Deep Sea Pydeon
+610018	2300118	Singing Ellyde
+610019	2300131	Submerged Emon
+610019	2300132	Deep Sea Pydeon
+610019	2300133	Singing Ellyde
+610020	2300259	Rotar
+610020	2300260	Robstino
+610020	2300261	Kromede's Desolation
+610021	2300299	Rotar
+610021	2300300	Robstino
+610021	2300317	Kromede's Desolation
+610022	2300334	Rotar
+610022	2300335	Robstino
+610022	2300336	Kromede's Desolation
+610023	2300353	Rotar
+610023	2300354	Robstino
+610023	2300355	Kromede's Desolation
+610044	2300153	Manager Nasium
+610044	2300154	Broodkeeper Nayatman
+610044	2300155	Decaying Durvati
+610051	2345601	Atiel
+610051	2345615	Nazmun
+610051	2345616	Gelcos
+610052	2346601	Atiel
+610052	2346615	Nazmun
+610052	2346616	Gelcos
+610053	2347601	Atiel
+610053	2347615	Nazmun
+610053	2347616	Gelcos
+610061	2355707	Siliator of Deceit
+610061	2355708	Ruthilis of Pain
+610061	2355709	Talisra of the Void
+610062	2356707	Siliator of Deceit
+610062	2356708	Ruthilis of Pain
+610062	2356709	Talisra of the Void
+610063	2357707	Siliator of Deceit
+610063	2357708	Ruthilis of Pain
+610063	2357709	Talisra of the Void
+610070	2300473	Kapu
+610070	2300474	Dhakan
+610070	2300475	Gargaum
+610071	2300491	Kapu
+610071	2300492	Dhakan
+610071	2300493	Gargaum
+610072	2300527	Kapu
+610072	2300528	Dhakan
+610072	2300529	Gargaum
+610073	2300544	Kapu
+610073	2300545	Dhakan
+610073	2300546	Gargaum
+620011	2301207	Black Blood Blatt
+620011	2301208	Terminator Bargott
+620011	2301209	Devouring Klawfly
+620021	2301059	Iscariel
+620021	2301060	Kaldrix
+620022	2301089	Iscariel
+620022	2301090	Kaldrix
+
+# By hand: bosses captures showed that no record lists. --import-pages keeps this section.

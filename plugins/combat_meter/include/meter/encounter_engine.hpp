@@ -217,6 +217,13 @@ private:
     /// down to at most 10% of its max first, in every one seen; one gone from higher
     /// is a reset or a despawn, as a wipe sends.
     [[nodiscard]] bool fell_to_it(EntityId id, std::optional<uint64_t> last_figure) const;
+    /// Whether `a`, met on `map_id`, is a boss. No packet says so. A code a dungeon's
+    /// record lists is one (game::is_listed_boss); on a map whose bosses are listed,
+    /// nothing else is. Elsewhere, and for an enemy whose spawn was missed (its code
+    /// unknown), its spawn's mark (Actor::marked_boss) or a max HP of
+    /// boss_min_max_hp. Kills stay by size (fell_to_it): a low-HP boss falls from a
+    /// quarter of its HP or more in one hit, as Urugugu Canyon's did.
+    [[nodiscard]] bool counts_as_boss(const Actor& a, uint32_t map_id) const;
     void on_map(const proto::MapLoad& m, uint32_t connection, Micros ts);
     /// 02 38: a player's own press counts in the fight, by skill. Procs, pulses and
     /// summons' skills do not, and a press never starts or extends a fight.

@@ -644,8 +644,10 @@ TEST_CASE(Parser, SpawnReadsSeason2sTwoBytesBeforeItsCode) {
     boss.npc_code = 2'300'031;
     boss.cur_hp = 62'700'000;
     boss.max_hp = 62'700'000;
+    boss.marked_boss = true;
     const auto& s = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss)));
     TEST_ASSERT_EQ(s.npc_code, 2'300'031u);
+    TEST_ASSERT(spawn_mask::marks_boss(s.mask));
     TEST_ASSERT(s.aimed_at.empty());
     TEST_ASSERT(s.has_hp);
     TEST_ASSERT_EQ(s.max_hp, uint64_t{62'700'000});
@@ -679,7 +681,9 @@ TEST_CASE(Parser, SpawnReadsSeason2sTwoBytesBeforeItsCode) {
     SpawnSpec mob;
     mob.npc_code = 2'100'795;
     mob.before_marker = {0x23, 0x00};
-    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(mob))).npc_code, 2'100'795u);
+    const auto& old_mob = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(mob)));
+    TEST_ASSERT_EQ(old_mob.npc_code, 2'100'795u);
+    TEST_ASSERT_FALSE(spawn_mask::marks_boss(old_mob.mask));
 
     // With no code by either layout, the bytes where it went before stand.
     SpawnSpec odd;
