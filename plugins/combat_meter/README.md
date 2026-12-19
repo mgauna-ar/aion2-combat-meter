@@ -104,7 +104,10 @@ The Combat Meter page shows the fight on view, live or saved, in tabs:
 - **Damage**, **Healing** and **Damage Taken**: each player's totals, and their skills
   when you select them. **Active** is the share of the fight a player spent hitting:
   the gaps of 3 s or less between their own direct hits. Their summons and DoTs don't
-  count, so healers and summoners read lower. **DEATHS** above counts the party's.
+  count, so healers and summoners read lower. **CP**, on the Damage tab, is each
+  player's combat power as the game sent it with their record, and is saved with the
+  fight. Yours shows "-": the game sends you everyone's but your own. **DEATHS**
+  above counts the party's.
 - **Buffs & Debuffs**: how long each effect was up, on average over the party members
   who had it. *Debuffs on party* lists what enemies put on you, the most frequent
   first; *On enemies* the party's own effects on them, where uptime is the best one
@@ -181,6 +184,7 @@ and saves as you go.
 | `x`, `y`, `width`, `height` | -1, -1, 430, 250 | Position and size in screen pixels. -1, -1 places it near the top-left; other negative values are on a monitor left of or above the main one. |
 | `show_share`, `show_crit`, `show_back`, `show_max_hit` | true, true, true, false | Optional columns: share of the damage, crit, back-attack rate, biggest hit (their own, direct). |
 | `show_hits`, `show_perfect`, `show_double`, `show_front`, `show_multi`, `show_block`, `show_heal` | false | More optional columns: hits, perfect and double rates, front-attack rate, multi-hit and blocked rates, healing. |
+| `show_combat_power` | false | Each player's combat power, as the game sent it ("186k"); "-" for yours, which the game does not send you. |
 | `show_deaths` | true | A skull after the name of each player who died in the fight, with the count from the second; bright while they are down. |
 | `class_bars` | true | Bars in each player's class colour, the game's own (its party emblems'); off, all in one colour. |
 | `max_rows` | 8 | Players shown, best first, 1 to 24. Your own row is always one of them. |

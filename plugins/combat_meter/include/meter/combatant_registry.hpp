@@ -25,6 +25,10 @@ struct Character {
     uint16_t server{0};
     uint32_t class_code{0};
     AionClass cls{AionClass::Unknown};
+    /// From their record, the latest that carried one; 0 while none has. A record
+    /// whose end did not read leaves the last figure, and the local player's own
+    /// record has none to give.
+    uint32_t combat_power{0};
     /// The id it was last named on.
     EntityId id{0};
 };

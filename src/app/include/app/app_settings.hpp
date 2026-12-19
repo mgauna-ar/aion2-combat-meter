@@ -54,6 +54,9 @@ struct OverlaySettings {
     bool show_multi{false};
     bool show_block{false};
     bool show_heal{false};
+    /// Each player's combat power, as their record gave it (CombatantTotals::
+    /// combat_power): "-" for the local player, whose own record carries none.
+    bool show_combat_power{false};
     /// A skull after the name of each player who died in the fight.
     bool show_deaths{true};
     /// Bars in each player's class colour; off, all in one colour.
@@ -300,7 +303,7 @@ inline constexpr std::array<config::ConfigKey<CaptureSettings>, 2> kCaptureKeys{
     config::field<CaptureSettings, &CaptureSettings::detect_relays>("detect_relays"),
 }};
 
-inline constexpr std::array<config::ConfigKey<OverlaySettings>, 27> kOverlayKeys{{
+inline constexpr std::array<config::ConfigKey<OverlaySettings>, 28> kOverlayKeys{{
     config::field<OverlaySettings, &OverlaySettings::visible>("visible"),
     config::field<OverlaySettings, &OverlaySettings::locked>("locked"),
     config::field<OverlaySettings, &OverlaySettings::background_opacity>("background_opacity"),
@@ -321,6 +324,7 @@ inline constexpr std::array<config::ConfigKey<OverlaySettings>, 27> kOverlayKeys
     config::field<OverlaySettings, &OverlaySettings::show_multi>("show_multi"),
     config::field<OverlaySettings, &OverlaySettings::show_block>("show_block"),
     config::field<OverlaySettings, &OverlaySettings::show_heal>("show_heal"),
+    config::field<OverlaySettings, &OverlaySettings::show_combat_power>("show_combat_power"),
     config::field<OverlaySettings, &OverlaySettings::show_deaths>("show_deaths"),
     config::field<OverlaySettings, &OverlaySettings::class_bars>("class_bars"),
     config::field<OverlaySettings, &OverlaySettings::max_rows>("max_rows"),

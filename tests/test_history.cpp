@@ -137,6 +137,19 @@ TEST_CASE(FightJson, RoundTrip) {
     TEST_ASSERT_EQ(back->quality.resyncs, uint64_t{2});
 }
 
+TEST_CASE(FightJson, CombatPowerRoundTripsAndOldRecordsHaveNone) {
+    FightSummary f = sample_fight(5, 0);
+    f.combatants[1].combat_power = 186'420;
+    const config::JsonValue j = fight_to_json(f);
+    // Not written where there is none, as for the local player's row: a record saved
+    // before the meter kept it reads the same.
+    TEST_ASSERT_FALSE(j["combatants"].as_array()[0].contains("combat_power"));
+    const auto back = fight_from_json(j);
+    TEST_ASSERT(back.has_value());
+    TEST_ASSERT_EQ(back->combatants[0].combat_power, uint32_t{0});
+    TEST_ASSERT_EQ(back->combatants[1].combat_power, uint32_t{186'420});
+}
+
 TEST_CASE(FightJson, NonFiniteNumbersReadSafely) {
     auto j = fight_to_json(sample_fight(1, 0));
     j["total_damage"] = std::numeric_limits<double>::infinity();

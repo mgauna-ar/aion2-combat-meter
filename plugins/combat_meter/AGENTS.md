@@ -77,6 +77,13 @@ app, or restarting it into an update, ends the live fight the same way and saves
     them.
 - **Classes:** from the skill codes a player uses (their summons' count too), unless an
   identity packet's class code names one.
+- **Combat power** (`Character::combat_power`, `CombatantTotals::combat_power`): from
+  each player's record (`Identity::combat_power`, root AGENTS.md, Identity), the
+  latest that carried one. A record whose end did not read gives 0 and leaves the
+  last figure. It belongs to the character, so it follows them to a new map's id. The
+  local player's own record (33 36) carries none, so their row has none; the page and
+  the overlay show "-". A fight saves it as `combat_power`, left out where there is
+  none, so a record saved before reads as none.
 - **Party:** with a roster, only its names count, and the local player.
   - With none, it depends on the map. In a dungeon (`game::is_party_instance`: a
     map id of 600000 or more, whether or not the meter can name it) every player

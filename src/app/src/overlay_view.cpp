@@ -53,6 +53,7 @@ void draw_rows(const meter::FightSummary& f, const OverlaySettings& s, float sca
     if (s.show_block) cols.push_back({"Block", 54.0f * scale});
     if (s.show_max_hit) cols.push_back({"Max", 58.0f * scale});
     if (s.show_heal) cols.push_back({"Heal", 60.0f * scale});
+    if (s.show_combat_power) cols.push_back({"CP", 54.0f * scale});
     const float rank_w = 22.0f * scale;
     float numbers_w = 0;
     for (const auto& c : cols) numbers_w += c.width;
@@ -143,6 +144,7 @@ void draw_rows(const meter::FightSummary& f, const OverlaySettings& s, float sca
         if (s.show_block) figures.push_back(rate(&meter::HitCounts::blocks));
         if (s.show_max_hit) figures.push_back(format_amount(row.max_hit));
         if (s.show_heal) figures.push_back(format_amount(row.healing));
+        if (s.show_combat_power) figures.push_back(format_power_short(row.combat_power));
         const size_t shown_cols = std::min(figures.size(), cols.size());
         figure_w.assign(shown_cols, 0.0f);
         covered.clear();

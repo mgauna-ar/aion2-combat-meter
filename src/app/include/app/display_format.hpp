@@ -46,6 +46,12 @@ inline constexpr Rgb Transform{0.75f, 0.52f, 1.00f};
 /// "999", "45.6k", "1.23M", "4.56B".
 [[nodiscard]] std::string format_amount(uint64_t value);
 
+/// "134,667"; "-" for a player whose record carried none.
+[[nodiscard]] std::string format_power(uint32_t combat_power);
+
+/// "135k", "98.3k", "4.76k", "1.23M": an overlay's, where the room is. "-" for none.
+[[nodiscard]] std::string format_power_short(uint32_t combat_power);
+
 /// A transformed player's badge: the sparkle and their transformation's tier, "✦II"
 /// (game::tier_numeral); the sparkle alone where no effect has named the tier.
 [[nodiscard]] std::string transform_badge(uint8_t tier);

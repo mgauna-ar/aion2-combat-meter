@@ -106,6 +106,7 @@ void CombatantRegistry::on_identity(const proto::Identity& identity) {
         bind(a, who);
         Character& c = m_characters[who - 1];
         c.class_code = identity.class_code;
+        if (identity.combat_power != 0) c.combat_power = identity.combat_power;
         // An unknown code keeps the class the player's skills gave.
         if (const AionClass cls = game::class_from_code(identity.class_code); cls != AionClass::Unknown) c.cls = cls;
     }

@@ -436,6 +436,9 @@ struct SpawnSpec {
     /// A boss mechanic's target: the mask becomes (kind, 00, 01) and the name, length
     /// first, goes before the npc code, as the second capture's traps had it.
     std::string aimed_at{};
+    /// Bytes between the mask (or the name) and the npc code. None before Season 2;
+    /// two (00 00) before a Transcendence boss's after it, from the code the user saw.
+    Bytes before_code{};
 };
 
 /// 41 36, as the first capture showed it: id, the mask (kind, then two bytes), the
@@ -452,6 +455,7 @@ inline Bytes spawn_body(const SpawnSpec& s) {
         b.push_back(static_cast<uint8_t>(s.aimed_at.size()));
         put_bytes(b, bytes_of(s.aimed_at));
     }
+    put_bytes(b, s.before_code);
     put_le32(b, s.npc_code);
     if (!s.before_marker.empty()) {
         put_bytes(b, s.before_marker);

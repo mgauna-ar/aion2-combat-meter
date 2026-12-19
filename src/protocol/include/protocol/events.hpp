@@ -125,7 +125,8 @@ struct Spawn {
     /// The three bytes after the id.
     uint32_t mask{0};
     /// What it is: a monster's or NPC's id, as src/game/data/npcs.tsv lists them
-    /// (seven digits). A summon's code is not listed.
+    /// (seven digits, plausible_npc_code). Where the u32 after the mask is none, the
+    /// first that is a few bytes on: Season 2 put two bytes before some (read_spawn).
     uint32_t npc_code{0};
     /// The player a boss mechanic is aimed at, by name, when the mask's third byte
     /// has bit 0 set (spawn_mask::AimedAtPlayer): a trap around them that the party
@@ -140,6 +141,13 @@ struct Spawn {
     /// The player that summoned it, for the kinds that carry one; 0 otherwise.
     EntityId owner{0};
 };
+
+/// Seven digits from 2,000,000: every code npcs.tsv lists (2,000,000 to 2,990,928),
+/// and every spawn's in the captures. Anything else read where a code goes is the
+/// wrong bytes (read_spawn looks a few bytes on).
+[[nodiscard]] constexpr bool plausible_npc_code(uint32_t code) noexcept {
+    return code >= 2'000'000 && code <= 2'999'999;
+}
 
 namespace spawn_mask {
 /// In the mask's third byte: a name (u8 length, UTF-8) comes before the npc code.

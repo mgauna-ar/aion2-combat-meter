@@ -18,6 +18,27 @@ TEST_CASE(Registry, IdentityAndSpawnSetSides) {
     TEST_ASSERT_EQ(r.display_name(0x4100), std::string("#16640"));
 }
 
+TEST_CASE(Registry, ACharacterKeepsTheCombatPowerItsRecordsGave) {
+    CombatantRegistry r;
+    r.on_identity(player(100, "Ariel", true));
+    proto::Identity lumiel = player(200, "Lumiel");
+    lumiel.combat_power = 186'420;
+    r.on_identity(lumiel);
+    TEST_ASSERT_EQ(r.character(r.character_of(200))->combat_power, uint32_t{186'420});
+    // A record whose end did not read keeps the last figure.
+    lumiel.combat_power = 0;
+    r.on_identity(lumiel);
+    TEST_ASSERT_EQ(r.character(r.character_of(200))->combat_power, uint32_t{186'420});
+    // A newer one replaces it, on the next map's id too.
+    r.on_map_change(true);
+    lumiel.id = 300;
+    lumiel.combat_power = 187'004;
+    r.on_identity(lumiel);
+    TEST_ASSERT_EQ(r.character(r.character_of(300))->combat_power, uint32_t{187'004});
+    // The local player's own record carries none.
+    TEST_ASSERT_EQ(r.character(r.local_character())->combat_power, uint32_t{0});
+}
+
 TEST_CASE(Registry, SummonResolvesToOwner) {
     CombatantRegistry r;
     r.on_identity(player(100, "Ariel", true));

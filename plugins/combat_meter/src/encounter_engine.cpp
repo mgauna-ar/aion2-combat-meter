@@ -670,6 +670,7 @@ FightSummary EncounterEngine::summarize(const Fight& fight, bool live, EndReason
         if (const Character* c = m_registry.character(g.who)) {
             row.name = c->name;
             row.class_code = c->class_code;
+            row.combat_power = c->combat_power;
             row.cls = c->cls != AionClass::Unknown ? c->cls : m_registry.class_of(id);
             row.is_local = g.local || g.who == m_registry.local_character();
             row.in_party = m_registry.character_in_party(g.who);
