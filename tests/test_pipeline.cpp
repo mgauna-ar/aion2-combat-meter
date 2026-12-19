@@ -71,6 +71,12 @@ TEST_CASE(Pipeline, SyntheticBossFightEndToEnd) {
     }
     TEST_ASSERT_EQ(f.total_damage, total);
     TEST_ASSERT_EQ(total, session.truth.boss_damage);
+    // Each ally's combat power, from their record; none for the local player, whose
+    // own record carries none.
+    for (const auto& c : f.combatants) {
+        const uint32_t want = c.id == kAlly ? kAllyPower : c.id == kAlly2 ? kAlly2Power : 0;
+        TEST_ASSERT_EQ(c.combat_power, want);
+    }
     // Every press, the opening one before the first hit included; no proc.
     TEST_ASSERT(f.has_casts);
     for (const auto& c : f.combatants) TEST_ASSERT_EQ(c.casts, session.truth.casts.at(c.id));

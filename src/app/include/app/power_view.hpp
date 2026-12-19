@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/app_settings.hpp"
+#include "app/display_format.hpp"
 #include "app/overlay_view.hpp"
 #include "combat_power/power_tracker.hpp"
 #include "common/micros.hpp"
@@ -20,12 +21,6 @@ struct PowerFrameInput {
     /// The settings' scale times the monitor's DPI scale.
     float scale{1.0f};
 };
-
-/// "134,667"; "-" for a player whose record carried none.
-[[nodiscard]] std::string format_power(uint32_t combat_power);
-
-/// "135k", "98.3k", "4.76k", "1.23M": the overlay's, where the room is. "-" for none.
-[[nodiscard]] std::string format_power_short(uint32_t combat_power);
 
 /// "12 m", "1,240 m"; "-" for a distance not known (negative).
 [[nodiscard]] std::string format_distance(float metres);

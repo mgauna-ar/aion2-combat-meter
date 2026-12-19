@@ -567,6 +567,18 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       (Levels, below).
     - **33 36 does not end with it:** the local player's own record ends in a list of
       small u32s, and their combat power has not been found.
+      - **Nor in their stats** (`4a 36`; looked for on 2026-12-19, in the six
+        captures of Oct 17 to Nov 27). Only two keys held a figure that size. Key
+        242: 137,600 to 186,500, always a round hundred, moving by 30,000 within the
+        Ludra capture and 14,900 within the same-faction Abyss one, as no combat
+        power does. Key 298: 600,000 counting down, in the Abyss.
+      - **Nor the record's like-sized field:** a pair of u32s some 220 bytes in,
+        137,600 to 194,900 and round hundreds too, whose second was key 242's
+        figure in two captures (74,138 and 167,600 in Ludra's: a gauge's current
+        and most, perhaps the flight time's).
+      - The game most likely works it out on the client. So the Combat Meter, which
+        shows each player's figure, shows "-" for the local player's own
+        (plugins/combat_meter/AGENTS.md, Combat power).
     - The arena sent the opponent's record three times in the match, the figure the
       same each time: it is neither hidden nor equalised there.
   - **The Abyss rank** (`Identity::abyss_rank`): the u32 between the title and the

@@ -378,6 +378,7 @@ JsonValue fight_to_json(const FightSummary& f) {
         r["name"] = c.name;
         r["class"] = std::string(game::class_name(c.cls));
         r["class_code"] = c.class_code;
+        if (c.combat_power != 0) r["combat_power"] = c.combat_power;
         r["is_local"] = c.is_local;
         r["in_party"] = c.in_party;
         r["damage"] = c.damage;
@@ -447,6 +448,8 @@ std::optional<FightSummary> fight_from_json(const JsonValue& j) {
         c.name = r["name"].as_string();
         c.cls = game::class_from_name(r["class"].as_string());
         c.class_code = u32(r["class_code"]);
+        // None in a record saved before the meter kept it, as for anyone it had none of.
+        c.combat_power = u32(r["combat_power"]);
         c.is_local = r["is_local"].as_bool();
         c.in_party = r["in_party"].as_bool();
         c.damage = u64(r["damage"]);

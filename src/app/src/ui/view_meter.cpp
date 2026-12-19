@@ -107,6 +107,17 @@ const char* const kTipBack = "BACK: hits from behind the target, of the direct h
 const char* const kTipFront = "FRNT: hits from the target's front, of the direct hits.";
 const char* const kTipMulti = "MULT: multi-hits, of the direct hits.";
 const char* const kTipBlock = "BLOC: hits the target blocked, of the direct hits.";
+const char* const kTipPower =
+    "CP: combat power, as the game sends it with each other player's record. Your own record carries none, so "
+    "yours shows -.";
+
+/// A player's combat power, or "-" with a tooltip that says why there is none.
+void power_cell(int column, const meter::CombatantTotals& c) {
+    cell(column, colors::TextMuted, format_power(c.combat_power));
+    if (c.combat_power != 0 || !ImGui::IsItemHovered()) return;
+    ImGui::SetTooltip("%s", c.is_local ? "The game does not send you your own combat power."
+                                       : "Their record carried none, or the fight was saved before the meter kept it.");
+}
 
 } // namespace
 
@@ -238,6 +249,7 @@ void damage_tab(const meter::FightSummary& f, AppViewState& state) {
         {"#", 24.0f, nullptr, 13},
         {"Class", 64.0f, "From the skills the player used.", 8},
         {"Player", 0.0f, "Select a player for their skills.", 0},
+        {"CP", 62.0f, kTipPower, 6},
         {"DPS", 60.0f, "Damage per second, from the fight's first hit to its last.", 1},
         {"Damage", 64.0f, "Direct hits and DoT ticks.", 2},
         {"Share", 52.0f, "Of the party's damage.", 3},
@@ -265,31 +277,32 @@ void damage_tab(const meter::FightSummary& f, AppViewState& state) {
             cell(0, colors::TextMuted, std::to_string(++rank));
             if (ImGui::TableSetColumnIndex(1)) class_badge(c->cls);
             name_cell(2, *c, state.damage_player, "D");
-            if (ImGui::TableSetColumnIndex(3)) {
+            power_cell(3, *c);
+            if (ImGui::TableSetColumnIndex(4)) {
                 ImGui::PushFont(bold_font());
                 text_colored_u32(row_color_u32(*c), "%s", format_rate(c->dps).c_str());
                 ImGui::PopFont();
             }
-            cell(4, colors::TextBody, format_amount(c->damage));
+            cell(5, colors::TextBody, format_amount(c->damage));
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("%" PRIu64 " damage, %" PRIu64 " of it from DoTs", c->damage, c->dot_damage);
             }
-            cell(5, colors::TextMuted, format_percent(c->share));
+            cell(6, colors::TextMuted, format_percent(c->share));
             // A record saved before the meter kept active time has none to show.
-            cell(6, colors::TextMuted, f.detail != nullptr ? format_percent(c->active_share(f.duration_s)) : "-");
+            cell(7, colors::TextMuted, f.detail != nullptr ? format_percent(c->active_share(f.duration_s)) : "-");
             if (f.detail != nullptr && ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("%s of %s spent hitting", common::clock_duration(c->active_s).c_str(),
                                   common::clock_duration(f.duration_s).c_str());
             }
-            cell(7, colors::TextMuted, number(c->hits.hits));
-            cell(8, colors::TextMuted, rate(c->hits, &meter::HitCounts::crits));
-            cell(9, colors::TextMuted, rate(c->hits, &meter::HitCounts::perfect));
-            cell(10, colors::TextMuted, rate(c->hits, &meter::HitCounts::doubles));
-            cell(11, colors::TextMuted, rate(c->hits, &meter::HitCounts::back));
-            cell(12, colors::TextMuted, rate(c->hits, &meter::HitCounts::front));
-            cell(13, colors::TextMuted, rate(c->hits, &meter::HitCounts::multi));
-            cell(14, colors::TextMuted, rate(c->hits, &meter::HitCounts::blocks));
-            cell(15, colors::TextMuted, format_amount(c->max_hit));
+            cell(8, colors::TextMuted, number(c->hits.hits));
+            cell(9, colors::TextMuted, rate(c->hits, &meter::HitCounts::crits));
+            cell(10, colors::TextMuted, rate(c->hits, &meter::HitCounts::perfect));
+            cell(11, colors::TextMuted, rate(c->hits, &meter::HitCounts::doubles));
+            cell(12, colors::TextMuted, rate(c->hits, &meter::HitCounts::back));
+            cell(13, colors::TextMuted, rate(c->hits, &meter::HitCounts::front));
+            cell(14, colors::TextMuted, rate(c->hits, &meter::HitCounts::multi));
+            cell(15, colors::TextMuted, rate(c->hits, &meter::HitCounts::blocks));
+            cell(16, colors::TextMuted, format_amount(c->max_hit));
         }
         ImGui::EndTable();
     }
@@ -1128,6 +1141,8 @@ void columns_card(const AppFrameInput& in, AppActions& out) {
         {"Block", "BLOC: hits the target blocked.", &o.show_block},
         {"Max hit", "The player's biggest hit.", &o.show_max_hit},
         {"Healing", "Each player's healing.", &o.show_heal},
+        {"Combat power", "Each player's combat power, as the game sends it. Your own shows -: the game does not send it to you.",
+         &o.show_combat_power},
         {"Deaths", "A skull after the name of each player who died, bright while they are down.", &o.show_deaths},
     };
     bool first = true;

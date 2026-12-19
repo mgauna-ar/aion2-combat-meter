@@ -10,33 +10,6 @@
 
 namespace aion2::app {
 
-std::string format_power(uint32_t combat_power) {
-    if (combat_power == 0) return "-";
-    std::string digits = std::to_string(combat_power);
-    for (size_t at = digits.size(); at > 3;) {
-        at -= 3;
-        digits.insert(at, ",");
-    }
-    return digits;
-}
-
-std::string format_power_short(uint32_t combat_power) {
-    if (combat_power == 0) return "-";
-    if (combat_power < 1000) return std::to_string(combat_power);
-    // Three figures, the decimals chosen by how the value rounds: 9,996 reads 10.0k,
-    // and 999,600 reads 1.00M, never 10.00k or 1000k.
-    const auto three = [](double v, const char* unit) -> std::string {
-        char buf[16];
-        if (std::round(v * 100.0) < 1000.0) std::snprintf(buf, sizeof(buf), "%.2f%s", v, unit);
-        else if (std::round(v * 10.0) < 1000.0) std::snprintf(buf, sizeof(buf), "%.1f%s", v, unit);
-        else std::snprintf(buf, sizeof(buf), "%.0f%s", v, unit);
-        return buf;
-    };
-    const double thousands = static_cast<double>(combat_power) / 1e3;
-    if (std::round(thousands) < 1000.0) return three(thousands, "k");
-    return three(static_cast<double>(combat_power) / 1e6, "M");
-}
-
 std::string format_distance(float metres) {
     if (metres < 0.0f) return "-";
     // Whole metres; in the thousands, grouped as the combat power is.

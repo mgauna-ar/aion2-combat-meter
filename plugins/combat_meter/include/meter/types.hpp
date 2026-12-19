@@ -115,6 +115,10 @@ struct CombatantTotals {
     std::string name;
     AionClass cls{AionClass::Unknown};
     uint32_t class_code{0};
+    /// Their combat power, the figure the game shows, as their record last gave it
+    /// (proto::Identity::combat_power); 0 for none. The local player's own record
+    /// carries none, so their row has none either (AGENTS.md, Identity).
+    uint32_t combat_power{0};
     bool is_local{false};
     bool in_party{false};
     /// Direct hits and DoT ticks.

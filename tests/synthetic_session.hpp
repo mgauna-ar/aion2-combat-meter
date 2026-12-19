@@ -27,6 +27,9 @@ inline constexpr uint64_t kMe = 1001;
 inline constexpr uint64_t kMeMaxHp = 25'373;
 inline constexpr uint64_t kAlly = 1002;
 inline constexpr uint64_t kAlly2 = 1003;
+/// Lumiel's and Zikel's combat power, at the end of their records.
+inline constexpr uint32_t kAllyPower = 186'420;
+inline constexpr uint32_t kAlly2Power = 172'905;
 inline constexpr uint64_t kBossRaw = 2'000'123;
 inline constexpr uint64_t kSpiritRaw = 3'000'001;
 /// Ultimate Berk, Krao Cave's last boss, in npcs.tsv. The fight is still made up.
@@ -127,8 +130,10 @@ inline Session boss_session() {
 
     script.emplace_back(0.001, opcode_frame(proto::opcode::OwnCharacter, own_identity_body(kMe, "Ariel", 0x0123, 7)));
     script.emplace_back(0.002, opcode_frame(proto::opcode::MapLoad, map_load_body(1, kDungeon)));
-    script.emplace_back(0.003, opcode_frame(proto::opcode::OtherPlayer, identity_body(kAlly, "Lumiel", 0x0123, 3)));
-    script.emplace_back(0.004, opcode_frame(proto::opcode::OtherPlayer, identity_body(kAlly2, "Zikel", 0x0123, 5)));
+    // The allies' whole records, with their combat power; the local player's own
+    // record has none, as the game's does not.
+    script.emplace_back(0.003, opcode_frame(proto::opcode::OtherPlayer, player_body(kAlly, "Lumiel", 0x0123, kAllyPower)));
+    script.emplace_back(0.004, opcode_frame(proto::opcode::OtherPlayer, player_body(kAlly2, "Zikel", 0x0123, kAlly2Power)));
     script.emplace_back(0.005, opcode_frame(proto::opcode::PartyRoster, party_body({"Ariel", "Lumiel", "Zikel"})));
     SpawnSpec b;
     b.raw_id = kBossRaw;
