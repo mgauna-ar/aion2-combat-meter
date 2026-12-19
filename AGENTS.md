@@ -690,6 +690,21 @@ itself (`abyss-same-faction`). They gave War Mode's `54 36` and the Abyss side
       trash named themselves from their spawn's code, and so do the boss adds and
       mechanics (2,920,xxx) since questlog.gg's list.
     - A code not listed shows as "NPC #code".
+    - **Season 2 put two bytes before some codes** (the user, 2026-12-19; no
+      capture). A Transcendence boss showed as "NPC #410,976,256": bytes `00 00 7f
+      18`, which are two bytes, then the low half of Deep Sea Pydeon's code
+      (2,300,031, `7f 18 23 00`, the boss of Submerged Life Temple's stage 3, map
+      610013). The only code in the list that fits.
+      - **The reader looks on** (`read_npc_code`): where the u32 after the mask (or
+        the name) reads as no code (`plausible_npc_code`: 2,000,000 to 2,999,999), it
+        takes the first u32 up to 4 bytes on that does. Read a byte on, a code's
+        third byte (0x1E to 0x2D) lands in the top byte, so nothing in between
+        passes. All 2,951 spawns of the captures before Season 2 read as a code where
+        they start, so none of them is read otherwise.
+      - **Not known:** what the two bytes are, and which spawns carry them. The user
+        saw such numbers on some NPCs only, the new Transcendence bosses among them,
+        so most spawns still carry their code where the mask ends. A fight saved
+        before the fix keeps the name it was saved with.
   - **Position and HP:** the first `00 (00|40) 02` marker followed by a sane xyz f32
     triple, a heading f32, a u16, a byte (01; 00 for a corpse coming into view, with
     cur_hp 0), cur_hp varint and max_hp varint. Open-world mobs: 119,700. In the first
@@ -1186,7 +1201,9 @@ the three captures read as a point on their map):
   stats before it (205, 206, 208, 214) not read.
 - **Season 2** (Global, 2026-12-16: the Brawler, a balance pass for every class, the
   Abyss ranking in two six-week halves): no capture since it, so whether it moved an
-  opcode or a layout is not known (skill `after-game-patch`). Its dungeons were in the
+  opcode or a layout is not known (skill `after-game-patch`). One layout did move:
+  two bytes before some spawns' npc code (Spawn, above), seen only as the number the
+  meter showed. A capture of a Transcendence boss would say what they are. Its dungeons were in the
   sites' data before it opened (Cradle of Nihility, Submerged Life Temple, Dying
   Dramata's Nest, the Stormslumber Snowfield battleground among them), and whether
   the rank list (Abyss rank, above) is still Season 1's is not known.

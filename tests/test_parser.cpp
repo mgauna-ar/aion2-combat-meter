@@ -633,6 +633,40 @@ TEST_CASE(Parser, SpawnCarriesItsNpcCodeAfterTheMask) {
     TEST_ASSERT_EQ(s.max_hp, uint64_t{119'700});
 }
 
+TEST_CASE(Parser, SpawnFindsItsCodeAFewBytesOnAfterSeason2) {
+    // A Transcendence boss after Season 2 showed as "NPC #410976256": bytes 00 00 7f
+    // 18, two bytes, then Deep Sea Pydeon's code (2,300,031, Submerged Life Temple's
+    // stage 3) cut in half.
+    PacketParser p;
+    SpawnSpec boss;
+    boss.npc_code = 2'300'031;
+    boss.before_code = {0x00, 0x00};
+    boss.cur_hp = 52'000'000;
+    boss.max_hp = 52'000'000;
+    const auto& s = only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss)));
+    TEST_ASSERT_EQ(s.npc_code, 2'300'031u);
+    TEST_ASSERT(s.has_hp);
+    TEST_ASSERT_EQ(s.max_hp, uint64_t{52'000'000});
+
+    // Whatever the two bytes are, and up to four of them.
+    boss.before_code = {0x05, 0x01};
+    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss))).npc_code, 2'300'031u);
+    boss.before_code = {0xFF, 0xFF, 0xFF, 0xFF};
+    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(boss))).npc_code, 2'300'031u);
+
+    // A code where it always was is read there, whatever follows.
+    SpawnSpec mob;
+    mob.npc_code = 2'100'795;
+    mob.before_marker = {0x7F, 0x18, 0x23, 0x00};
+    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(mob))).npc_code, 2'100'795u);
+
+    // With no code anywhere near, the bytes where it goes stand, to show as they are.
+    SpawnSpec odd;
+    odd.npc_code = 0x187F'0000;
+    TEST_ASSERT_EQ(only<Spawn>(parse_one(p, opcode::Spawn, spawn_body(odd))).npc_code, 0x187F'0000u);
+    TEST_ASSERT_EQ(p.stats().failed, uint64_t{0});
+}
+
 TEST_CASE(Parser, SpawnAimedAtAPlayerNamesThemBeforeItsCode) {
     // The second capture's traps: kind 1C, a mask of 1C 00 01, the trapped player's
     // name, then the code. Read as the code, the name's first bytes made

@@ -256,6 +256,30 @@ void read_identity_position(ByteReader r, Identity& id) {
     id.position = *at;
 }
 
+/// Bytes past the mask (or the name) a spawn's code is looked for in, should the
+/// u32 there read as none (read_npc_code).
+constexpr size_t kNpcCodeSlack = 4;
+
+/// The npc code at `at`: the u32 there, or, where that is no code (plausible_npc_code),
+/// the first u32 up to kNpcCodeSlack bytes on that is; the u32 at `at` where none is.
+/// Season 2 put two bytes before some spawns' codes (AGENTS.md, Spawn): Deep Sea
+/// Pydeon's (2,300,031, a Transcendence stage of Submerged Life Temple) read as
+/// 410,976,256, its first two bytes 00 00 and its code's low two after them. Read on
+/// by a byte, a code's 0x1E to 0x2D third byte lands in the u32's top byte, so
+/// nothing between the two passes; and none of the 2,951 spawns of the captures
+/// before Season 2 read as anything but a code where they start.
+[[nodiscard]] uint32_t read_npc_code(std::span<const uint8_t> body, size_t at) {
+    ByteReader first(body.subspan(std::min(at, body.size())));
+    const uint32_t code = first.u32le();
+    if (!first.ok()) return 0;
+    if (plausible_npc_code(code)) return code;
+    for (size_t skip = 1; skip <= kNpcCodeSlack && at + skip + 4 <= body.size(); ++skip) {
+        ByteReader r(body.subspan(at + skip, 4));
+        if (const uint32_t later = r.u32le(); plausible_npc_code(later)) return later;
+    }
+    return code;
+}
+
 std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
     ByteReader r(body);
     Spawn s;
@@ -273,8 +297,7 @@ std::optional<Spawn> read_spawn(std::span<const uint8_t> body) {
         if (!is_character_name(s.aimed_at)) return std::nullopt;
     }
     const size_t after_mask = r.pos();
-    s.npc_code = r.u32le();
-    if (!r.ok()) s.npc_code = 0;
+    s.npc_code = read_npc_code(body, after_mask);
 
     // Position and HP follow the marker 00 (00|40) 02, wherever the fields before
     // it (which vary by kind) end: x, y, z, a heading (f32), a u16, then a byte
