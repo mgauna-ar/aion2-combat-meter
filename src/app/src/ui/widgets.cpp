@@ -571,12 +571,13 @@ bool toggle(const char* id, bool* value) {
     return changed;
 }
 
-float toggle_chip_width(const char* label) {
-    return ImGui::CalcTextSize(label, nullptr, true).x + m(24.0f);
+float toggle_chip_width(const char* label, int icon) {
+    const float icon_w = icon != kNoIcon ? ImGui::GetTextLineHeight() + m(6.0f) : 0.0f;
+    return ImGui::CalcTextSize(label, nullptr, true).x + icon_w + m(24.0f);
 }
 
-bool toggle_chip(const char* label, bool* value) {
-    const float width = toggle_chip_width(label);
+bool toggle_chip(const char* label, bool* value, int icon) {
+    const float width = toggle_chip_width(label, icon);
     const float height = ImGui::GetTextLineHeight() + m(10.0f);
     const ImVec2 p = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton(label, ImVec2(width, height));
@@ -596,7 +597,13 @@ bool toggle_chip(const char* label, bool* value) {
         dl->AddRect(p, p_max, colors::BorderStrong, radius);
     }
     const char* end = ImGui::FindRenderedTextEnd(label);
-    dl->AddText(ImVec2(p.x + m(12.0f), p.y + m(5.0f)), on ? colors::TextPrimary : colors::TextDim, label, end);
+    float text_x = p.x + m(12.0f);
+    if (icon != kNoIcon) {
+        const float side = ImGui::GetTextLineHeight();
+        draw_icon(dl, icon, text_x, p.y + m(5.0f), side, on || hovered ? 1.0f : 0.65f, m(3.0f));
+        text_x += side + m(6.0f);
+    }
+    dl->AddText(ImVec2(text_x, p.y + m(5.0f)), on ? colors::TextPrimary : colors::TextDim, label, end);
     return changed;
 }
 

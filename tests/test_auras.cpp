@@ -141,6 +141,20 @@ TEST_CASE(Auras, AShortEffectKeptUpByRenewalsIsSustained) {
     TEST_ASSERT(!late.on_self[0].sustained);
 }
 
+TEST_CASE(Auras, ASkillUsedAgainAndAgainIsNotKeptUp) {
+    // Dodge after Dodge: each renews the 3 s of the first, which is no mantra.
+    AuraPlugin e = setup();
+    e.on_event(ev(at_s(1), buff(kMe, kMe, 1, kDodge, 3000, 0, kDodgeSkill)));
+    proto::BuffApplied again = buff(kMe, kMe, 1, kDodge, 3000, 0, kDodgeSkill);
+    again.renewed = true;
+    for (int s = 3; s <= 11; s += 2) e.on_event(ev(at_s(s), again));
+    e.tick(at_s(12));
+    const AuraSnapshot a = e.snapshot(at_s(12));
+    TEST_ASSERT(!a.on_self[0].sustained);
+    TEST_ASSERT_EQ(a.seen.size(), size_t{1});
+    TEST_ASSERT(!a.seen[0].sustained);
+}
+
 TEST_CASE(Auras, OneSkillsEffectsAreOneEntry) {
     // Doom Shield put two effects on in the second capture, 120700271 and
     // 120700071: two rows with one name.
@@ -286,6 +300,68 @@ TEST_CASE(Auras, EffectsSeenOnTheLocalPlayerAreRemembered) {
     TEST_ASSERT(a.seen[1].hostile);
     TEST_ASSERT_EQ(a.seen[1].key, kBossDebuff);
     TEST_ASSERT_EQ(a.seen[2].label, std::string("Undefeated Mantra"));
+}
+
+TEST_CASE(Auras, EachEffectIsSortedByWhatItIsToThePlayer) {
+    const auto sort = [](uint32_t buff_id, uint32_t skill, uint64_t ms) {
+        return aura_sort(buff_id, skill, ms, false, false);
+    };
+    // A passive's proc: Fury's 20 s is one to play around, Insulting Roar's 5 s is not.
+    TEST_ASSERT(sort(127'800'011, 0, 20'000) == AuraSort::Buff);
+    TEST_ASSERT(sort(127'700'011, 0, 5'000) == AuraSort::Proc);
+    TEST_ASSERT(sort(127'500'011, 0, 30'000) == AuraSort::Buff);   // Guarding Seal
+    TEST_ASSERT(sort(128'000'011, 0, 10'000) == AuraSort::Proc);   // Block Pain
+    // A pressed skill's is a buff however short: the overlay has its own threshold.
+    TEST_ASSERT(sort(122'400'011, 12'243'450, 3'000) == AuraSort::Buff);
+    // Always on: a passive's half with no end, and one that lasts weeks.
+    TEST_ASSERT(aura_sort(127'800'001, 0, 0, true, false) == AuraSort::AlwaysOn);
+    TEST_ASSERT(sort(kMantra, kMantraSkill, kAlwaysOnMs) == AuraSort::AlwaysOn);
+    // No table names it, whatever its length (the capture's 38 days).
+    TEST_ASSERT(sort(20'100, 0, 3'340'238'060) == AuraSort::Unnamed);
+    TEST_ASSERT(aura_sort(4031, 0, 0, true, false) == AuraSort::Unnamed);
+    // A scroll, a potion; not a Theostone going off, nor an Abyss transformation.
+    TEST_ASSERT(sort(22'101'031, 2'210'103, 600'000) == AuraSort::Consumable);
+    TEST_ASSERT(sort(20'111'011, 2'011'101, 10'000) == AuraSort::Consumable);
+    TEST_ASSERT(sort(30'010'131, 0, 5'000) == AuraSort::Buff);
+    TEST_ASSERT(sort(45'001'001, 0, 1'200'000) == AuraSort::Buff);
+    // An enemy's is a debuff first.
+    TEST_ASSERT(aura_sort(kBossDebuff, 0, 2'400, false, true) == AuraSort::Debuff);
+
+    TEST_ASSERT(is_passive_skill(12'780'001));
+    TEST_ASSERT_FALSE(is_passive_skill(12'350'130));  // Warding Strike
+    TEST_ASSERT_FALSE(is_passive_skill(16'750'000));  // an active skill among the passives
+    TEST_ASSERT_FALSE(is_passive_skill(2'011'101));   // a potion's
+}
+
+TEST_CASE(Auras, APassivesProcOutranksItsAlwaysOnHalf) {
+    AuraPlugin e = setup();
+    e.on_event(ev(at_s(1), permanent_buff(kMe, 1, 127'800'001)));
+    e.tick(at_s(1.1));
+    AuraSnapshot a = e.snapshot(at_s(1.1));
+    TEST_ASSERT(a.on_self[0].sort == AuraSort::AlwaysOn);
+    TEST_ASSERT(a.seen[0].sort == AuraSort::AlwaysOn && a.seen[0].duration_ms == 0 && a.seen[0].mine);
+    // A block.
+    e.on_event(ev(at_s(5), buff(kMe, kMe, 2, 127'800'011, 20'000)));
+    e.tick(at_s(5.1));
+    a = e.snapshot(at_s(5.1));
+    TEST_ASSERT_EQ(a.on_self.size(), size_t{1});
+    TEST_ASSERT(a.on_self[0].sort == AuraSort::Buff);
+    // Run out: the always-on half again, but still seen as the proc.
+    e.tick(at_s(30));
+    a = e.snapshot(at_s(30));
+    TEST_ASSERT(a.on_self[0].sort == AuraSort::AlwaysOn);
+    TEST_ASSERT_EQ(a.seen.size(), size_t{1});
+    TEST_ASSERT(a.seen[0].sort == AuraSort::Buff && a.seen[0].duration_ms == 20'000);
+
+    // A mantra renewed each second is seen as kept up, and as an ally's.
+    for (int i = 0; i < 8; ++i) {
+        e.on_event(ev(at_s(31 + i), buff(kMe, kChanter, 3, kMantra, 2400, 0, kMantraSkill)));
+        e.tick(at_s(31.5 + i));
+    }
+    a = e.snapshot(at_s(38.5));
+    const auto mantra = std::find_if(a.seen.begin(), a.seen.end(), [](const SeenEffect& s) { return s.key == 18'190'000; });
+    TEST_ASSERT(mantra != a.seen.end());
+    TEST_ASSERT(mantra->sustained && !mantra->mine && mantra->sort == AuraSort::Buff);
 }
 
 TEST_CASE(Auras, TheSeenListLearnsAnEffectsCasterOnceTheySpawn) {

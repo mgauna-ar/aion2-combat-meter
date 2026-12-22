@@ -15,7 +15,8 @@ as the combat meter on the same thread and the same capture clock:
 - `ChainTracker`: the local player's chain skills on offer.
 
 The app draws it: the aura overlay (`src/app/src/aura_view.cpp`) and the Auras page
-(`src/app/src/ui/view_auras.cpp`).
+(`src/app/src/ui/view_auras.cpp`), whose two pick lists are `src/app/src/aura_list.cpp`'s,
+as plain data.
 
 **What it may use:** the protocol layer and the game data (`src/game`: effect and skill
 names, npc names). Never the combat meter: it reads nothing of `CombatantRegistry` or
@@ -121,9 +122,33 @@ watch list and what the overlay shows are the tracker's own.
   renewals on the local player in the second capture). The overlay draws it as a full
   bar with no time. Longer effects keep their countdown however often renewed: Fury's
   20 s says when to use it again.
-- It also carries every effect seen on the local player this session (`seen`, an
-  enemy's marked hostile), which is what the page's Pin, Watch and Hide switches
-  offer.
+  - **The local player's own need `kOwnSustainedSpans` (5):** using a skill again renews
+    its effect too. Over eight captures Dodge, Judgment, Annihilate and the Abyss's
+    Flight Circles ran up to 4.1 of their lengths that way, while what others kept up
+    on the local player ran 11 to 93.
+- **Each entry has a sort** (`AuraSort`, `aura_sort`), which is what the overlay's
+  automatic list goes by (below). The first that holds:
+  1. *Debuff:* an enemy put it there.
+  2. *Unnamed:* no table names it (`game::effect_name`). 40 of the 86 effects seen in
+     the Season 2 capture: system marks and hidden passives, which no import of names
+     would fill in.
+  3. *AlwaysOn:* no end, or a day or more (`kAlwaysOnMs`).
+  4. *Consumable:* an item's (`EffectKind::Item`), but for Theostones (30xxxxxx), gear
+     going off, and the Abyss's transformations and barriers (45xxxxxx), fought with.
+  5. *Proc:* a passive's (`is_passive_skill`), shorter than `kLongProcMs` (15 s).
+  6. *Buff:* the rest: a pressed skill's, an ally's, a passive's long proc.
+  - **15 s parts the two kinds of proc.** Fury is a passive, off a block, and the one the
+    user watches for: 20 s. So are Guarding Seal (30), Experienced Counterstrike (20) and
+    Prayer of Concentration (30). Every other passive's proc in the captures, over eight
+    classes, ran 10 s or less: Insulting Roar, Block Pain, Punishing Benediction.
+  - **A passive** is a class skill in blocks 71 to 99 with no row in `cooldowns.tsv`
+    (root `AGENTS.md`, Skill codes). The row tells the one active skill there, 16750000.
+  - An entry is sorted once its instances are merged: a proc wins over its passive's
+    always-on half, as it does the entry.
+- It also carries every effect seen on the local player this session (`seen`), which is
+  what the page offers to pin, watch and hide: an enemy's marked hostile, one of their own
+  `mine`, with the most useful sort it was seen as, that sort's longest duration, and
+  whether it was ever sustained.
   - One seen before its caster spawned (the plugin switched on mid-fight) is an ally's
     "Effect <id>" at first; once the caster spawns, it is marked hostile and takes
     their name, as the overlay's entry does. Never the other way: a caster a map load
@@ -131,14 +156,44 @@ watch list and what the overlay shows are the tracker's own.
 - The overlay counts down between snapshots on the wall clock, at most 250 ms past the
   snapshot's own time (`aura_display_time`): drawing only, never the plugin.
 
+## 🗂️ What the overlay lists by itself
+
+With no pin, the overlay listed nearly everything until 1.20, some of it with no name, and
+the user found it hard to use (2026-12-21). So it lists what is worth a row
+(`listed_by_itself`, `shown_auras`); that Fury stays, and scrolls show in their last
+minute alone, are the user's calls:
+
+| Sort | On the local player |
+|---|---|
+| Buff | `min_buff_s` (5 s) or longer, or sustained |
+| Consumable | in its last minute (`kConsumableLast`): a scroll's ten minutes say nothing until it is time for another |
+| Proc, Unnamed | never |
+| AlwaysOn | with `show_permanent` |
+| Debuff | with `show_debuffs`, `min_duration_s` (1 s) or longer |
+
+- **On the target,** only what has no name goes: it was 1 or 2 rows as it was.
+- **`show_all_effects`** is the list as it was, by `min_duration_s` and `show_permanent`.
+- **Pins and the watch list** ask for an effect whatever its sort.
+- **Measured** each second of the local player's fights, before and now, median / most:
+
+  | Capture | Before | Now |
+  |---|---|---|
+  | Season 2's dungeon | 17 / 23 | 9 / 15 |
+  | Ludra | 14 / 22 | 7 / 11 |
+  | The dungeon capture | 7 / 14 | 3 / 8 |
+  | The arena | 12 / 19 | 3 / 7 |
+
+  Fury stayed listed in all four, for as long as it ran.
+
 ## 📌 Pins (per class)
 
-The answer to an overlay that lists everything: about 40 different timed effects landed
-on the local Templar in the dungeon capture (Judgment 86 times, Insulting Roar 73, Dodge
-69), and Fury, the one they wanted to see, 6 times. Each class keeps a list of effect
-keys (`auras.pinned`, the user's call, 2026-11-25): a slot each, in the order pinned,
-and once the class being played has any, nothing else on the local player but enemies'
-effects (`shown_auras`).
+The answer to a list that is still too long, or lacks the one that matters: about 40
+different timed effects landed on the local Templar in the dungeon capture (Judgment 86
+times, Insulting Roar 73, Dodge 69), and Fury, the one they wanted to see, 6 times. Each
+class keeps a list of effect keys (`auras.pinned`, the user's call, 2026-11-25): a slot
+each, in the order pinned. Once the class being played has any, nothing else on the local
+player shows but enemies' effects (`shown_auras`), unless `pins_only` is off: then the
+automatic list stands beside them, less what is pinned.
 - **The class** (`AuraSnapshot::local_class`) is the local player's own: a press (`b3 3d`),
   or an effect of a class skill they put on themselves (`AuraTracker::own_class`; an
   ally's buff on them is the ally's class). Their passives come on every map load, so
@@ -153,7 +208,7 @@ effects (`shown_auras`).
     (146 to 178 s, 378 to 401, 428 to 448, 490 to 510), blocks renewing each, and at
     no other time.
   - The local player's own entry first, then the one ending last.
-  - Pins ignore `min_duration_s` and `show_permanent`: picked, they show.
+  - Pins ignore every rule of the automatic list: picked, they show.
 - **Off,** a slot shows the cooldown of the skill its key is (`pinned_cooldown`: a skill
   key's `skill_base`, as `CooldownEntry::skill` is), then Ready with `show_ready`; dim
   otherwise (an item's, an ally's, Fury between blocks). A pressed self-buff's key is
@@ -193,6 +248,13 @@ effects (`shown_auras`).
   quicker than any before it, which the estimate then took.
 - The snapshot lists every skill used this session, ready ones too (`ready_at` past),
   at most 64: the overlay decides what to show, a "Ready" bar or a lit icon.
+- **Picked, per class** (`auras.pinned_cooldowns`, the user's call, 2026-12-21): once the
+  class being played has any, the Cooldowns section lists those alone, as icons in the
+  order picked (`shown_cooldowns`). They ignore `min_cooldown_s`, and one whose skill a
+  pin's slot shows stays in the section too: it was asked for in both.
+  - The page offers the class's whole table (`class_cooldowns`), not the skills used:
+    those of `kMinPickedCooldownMs` (1 s) or more, the used ones first. Picking moves
+    none of them.
 
 ## 🔗 Chain skills (`ChainTracker`, the local player's only)
 
@@ -214,11 +276,18 @@ effects (`shown_auras`).
   `show_in_dungeons_only` (`auras_shown`), never by the meter overlay's. It has no
   "only in combat": buffs matter between fights too.
 - Ctrl+Alt+L locks every overlay at once; that is the app's, not a plugin's.
+- **The page** puts the two pick lists first, side by side, then what shows by itself, the
+  overlay's look and the alerts.
+  - **The buffs** (`aura_choices`) come in groups: pinned (in the order pinned), yours,
+    from allies, consumables, enemies' debuffs, and last a closed "Left out (N)" of what
+    the automatic list never shows. A search opens it, so nothing is out of reach.
+  - Whatever is watched or pinned is never left out; a hidden one stays in its group,
+    dimmed, where it can be shown again.
+  - An effect's number shows on hover alone, but for one whose number is its name.
 - **The hide list** (`auras.hidden`, effect keys) leaves an effect out of the overlay,
-  on the local player and on the target: `shown_auras`. It is the answer to procs that
-  come and go all fight (Judgment 81 times in the second capture), which no shortest
-  duration tells from a buff worth seeing. A hidden effect can still be watched, not
-  pinned (Pins, above).
+  on the local player and on the target: `shown_auras`. It is for a buff that comes and
+  goes all fight (Judgment 81 times in the second capture), which nothing else tells
+  from one worth seeing. A hidden effect can still be watched, not pinned (Pins, above).
 - **Icons** (`effect_icon`): an item's effect has the item's own (a scroll, food, a
   potion: `effects.tsv`'s fourth column, packed into the sheet), any other its
   skill's. With neither, an item's effect whose icon the site does not serve shows a

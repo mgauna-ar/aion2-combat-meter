@@ -51,6 +51,21 @@ uint32_t skill_charges(uint32_t code) noexcept {
     return row == nullptr ? 1 : 1 + std::min<uint32_t>(in_play(*row, code, row->extra_uses), 8);
 }
 
+bool is_passive_skill(uint32_t code) noexcept {
+    if (game::class_of_skill(code) == game::AionClass::Unknown) return false;
+    return code / 10'000 % 100 > 70 && find_cooldown(code) == nullptr;
+}
+
+std::vector<uint32_t> class_cooldowns(game::AionClass cls) {
+    std::vector<uint32_t> out;
+    if (cls == game::AionClass::Unknown) return out;
+    for (const SkillCooldown& row : kCooldowns) {
+        if (row.cooldown_ms < kMinPickedCooldownMs || game::class_of_skill(row.code) != cls) continue;
+        if (!game::skill_name(row.code).empty()) out.push_back(row.code);
+    }
+    return out;
+}
+
 void CooldownTracker::on_used(uint32_t code, Micros ts) {
     const uint32_t listed = listed_cooldown_ms(code);
     if (listed == 0) return;

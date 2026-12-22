@@ -4,6 +4,7 @@
 // share a look: cards, headers, pills, stat tiles, toggles, buttons and settings
 // rows. Every size goes through m(), so the layout follows the DPI scale.
 
+#include "app/game_icons.hpp"
 #include "app/imgui_guard.hpp"
 #include "app/ui/theme.hpp"
 #include "meter/types.hpp"
@@ -181,10 +182,10 @@ bool toggle(const char* id, bool* value);
 
 /// A switch as a pill with its label inside, lit while on: for a set of on/off
 /// choices too many for a row each. Same contract as toggle(). The label's "##" part
-/// is its id.
-bool toggle_chip(const char* label, bool* value);
+/// is its id. `icon`, one of the game's (game_icons), goes before the label.
+bool toggle_chip(const char* label, bool* value, int icon = kNoIcon);
 /// Width toggle_chip() takes for `label`, to wrap a run of them (same_line_if_room).
-[[nodiscard]] float toggle_chip_width(const char* label);
+[[nodiscard]] float toggle_chip_width(const char* label, int icon = kNoIcon);
 
 enum class ButtonKind { Primary, Secondary, Danger };
 /// Small, Medium and Large are minimum widths: a longer label widens the button
