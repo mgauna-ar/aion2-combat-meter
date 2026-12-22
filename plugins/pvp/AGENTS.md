@@ -131,10 +131,19 @@ player's name and legion). Read so:
   - **Where they agree** (every own record of the captures), nothing changes.
   - **The first total of all** has nothing to disagree with: the record's figure
     is then the base, as before.
-- **A change past `kMaxPointsChange` (1,000,000) either way is not known,** of
-  either total: no kill, death or assist is believed to pay that much (the
-  captures' largest was 5,289), so the two totals compared were not both the local
-  player's live one. The total still moves to it.
+- **Ranking points of 0 are no total:** a `73 e2` of 0 changes nothing, and the
+  pipeline does not keep one. Priced from it, the next kill was worth everything the
+  local player has: some 250,000 on 2026-12-21 (the user; no capture, the
+  repository's Unknowns). Their own record's figure stands instead.
+- **A change no one record could have made is not known** (`believable`), of either
+  total: the two totals compared were not both the local player's live one. The
+  total still moves to it. No kill, death or assist is believed to pay
+  - more than `kMaxPointsChange` (1,000,000) either way: the captures' largest was
+    5,289;
+  - or more than `kMaxPointsLeap` (50,000) when that is over half of the larger
+    total: the mark of a held total that was next to nothing. A smaller one is
+    believed whatever the total, since early in a season a kill can be worth more
+    than all the points before it.
 - **A change goes to a record:** the oldest of the `kPointsWindow` (1 s) before it
   that has none of that kind yet. In every capture the notice came first and the
   change in the same instant: the PvP capture's death −1,000, its assist +5,289 and

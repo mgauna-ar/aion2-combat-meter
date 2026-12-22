@@ -88,7 +88,9 @@ void Pipeline::keep_for_meter(const proto::ParsedEvent& e) {
 void Pipeline::keep_for_pvp(const proto::ParsedEvent& e) {
     // The totals come only as the local player enters a map (their own record) and
     // after each change: without the last of them, the first change it saw would
-    // have nothing to go from.
+    // have nothing to go from. Ranking points of 0 are no total (PvpTracker), and
+    // would take the place of the last one that is.
+    if (const auto* rp = std::get_if<proto::RankingPoints>(&e.event); rp != nullptr && rp->total == 0) return;
     if (says_where(e) || std::holds_alternative<proto::RankingPoints>(e.event) ||
         std::holds_alternative<proto::AbyssPoints>(e.event)) {
         keep_last(m_kept_for_pvp, e);

@@ -530,6 +530,13 @@ TEST_CASE(Parser, TheLocalPlayersOwnRecordCarriesTheirRankingPoints) {
     TEST_ASSERT_EQ(own(1'500).ranking_points, uint64_t{1'500});
     TEST_ASSERT_EQ(own(0).ranking_points, uint64_t{0});
     TEST_ASSERT_EQ(own(kMaxRankingPoints + 1).ranking_points, uint64_t{0});
+    // The player's map pins come after it, 44 bytes each: with three, the
+    // 2026-12-19 capture's sat 303 bytes from the end, and more would push it on.
+    for (const size_t pins : {size_t{133}, size_t{2'000}}) {
+        Bytes pinned = own_player_body(501, "Ariel", kServer, kTownX, kTownY, kTownZ, 1, false, {}, 0, 67'132);
+        pinned.resize(pinned.size() + pins, 0x64);
+        TEST_ASSERT_EQ(only<Identity>(parse_one(p, opcode::OwnCharacter, pinned)).ranking_points, uint64_t{67'132});
+    }
     // Two tags: not the layout seen.
     Bytes twice = own_player_body(501, "Ariel", kServer, kTownX, kTownY, kTownZ, 1, false, {}, 0, 1'500);
     put_le32(twice, 0x1FCBF421);

@@ -1,5 +1,6 @@
 #include "pvp/pvp_tracker.hpp"
 
+#include <algorithm>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -278,18 +279,27 @@ PvpRecord* unpaired(std::deque<PvpRecord>& feed, Micros ts, Flag has, Flag unkno
     return oldest;
 }
 
+/// Whether one record can have changed a total from `held` to `total`: neither past
+/// kMaxPointsChange, nor most of the larger one, past kMaxPointsLeap.
+bool believable(uint64_t held, uint64_t total) {
+    const uint64_t larger = std::max(held, total);
+    const uint64_t change = larger - std::min(held, total);
+    if (change > static_cast<uint64_t>(PvpTracker::kMaxPointsChange)) return false;
+    return change <= static_cast<uint64_t>(PvpTracker::kMaxPointsLeap) || change <= larger / 2;
+}
+
 /// Gives the record `r` (none: nullptr) the change from `held` to `total`, or marks
 /// it changed by as much as is not known: where `held` is no total to go from
-/// (`known` false), or past PvpTracker::kMaxPointsChange. Returns what it adds to the
-/// session's points.
+/// (`known` false), or no one record could have made it (believable). Returns what it
+/// adds to the session's points.
 int64_t pay(PvpRecord* r, bool known, uint64_t held, uint64_t total, bool PvpRecord::*has, int64_t PvpRecord::*points,
             bool PvpRecord::*unknown) {
     if (r == nullptr || (known && total == held)) return 0;
-    const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(held);
-    if (!known || change > PvpTracker::kMaxPointsChange || change < -PvpTracker::kMaxPointsChange) {
+    if (!known || !believable(held, total)) {
         r->*unknown = true;
         return 0;
     }
+    const int64_t change = static_cast<int64_t>(total) - static_cast<int64_t>(held);
     r->*has = true;
     r->*points = change;
     return change;
@@ -298,6 +308,9 @@ int64_t pay(PvpRecord* r, bool known, uint64_t held, uint64_t total, bool PvpRec
 } // namespace
 
 void PvpTracker::on_ranking_points(uint64_t total, Micros ts) {
+    // No total to go from: priced from it, the next kill was worth everything the
+    // local player has. The one held stands.
+    if (total == 0) return;
     PvpRecord* r = unpaired(m_feed, ts, &PvpRecord::has_ranking_points, &PvpRecord::ranking_points_unknown);
     // Started mid-map, the record changed a total never seen; after the own record
     // said another, one in doubt. By as much as is not known, either way.

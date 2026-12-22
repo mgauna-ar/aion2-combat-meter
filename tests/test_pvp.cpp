@@ -502,6 +502,54 @@ TEST_CASE(Pvp, AChangeNoRecordCouldMakeIsOfASizeNotKnown) {
     TEST_ASSERT_EQ(snap.ranking_points_gained, PvpTracker::kMaxPointsChange);
 }
 
+TEST_CASE(Pvp, AFirstKillIsNeverWorthTheWholeTotal) {
+    // The first kill showed the local player's whole total, some 250,000 ranking
+    // points, as what it earned (2026-12-21): the total held was 0.
+    const auto kill = [](Session& s, EntityId foe, double seconds) {
+        s.feed(hit(kMe, foe, kTemplarSkill, 1'000), seconds);
+        s.feed(notice(foe, kMe, kTemplarSkill, "Ariel"), seconds);
+    };
+    const auto start = [](uint64_t own_points) {
+        Session s;
+        s.feed(proto::MapLoad{1, kMap}, 0);
+        s.feed(own(own_points), 0.1);
+        s.feed(player(kFoe, "Zikel", 2), 1);
+        s.feed(player(kOtherFoe, "Triniel", 2), 1);
+        return s;
+    };
+    // A 73 e2 of 0 is no total: the own record's stands, and prices the kill.
+    Session known = start(250'000);
+    known.feed(proto::RankingPoints{0}, 2);
+    TEST_ASSERT_EQ(known.t.snapshot().ranking_points, uint64_t{250'000});
+    kill(known, kFoe, 11);
+    known.feed(proto::RankingPoints{251'045}, 11);
+    TEST_ASSERT_EQ(known.t.snapshot().feed[0].ranking_points, int64_t{1'045});
+    TEST_ASSERT_EQ(known.t.snapshot().ranking_points_gained, int64_t{1'045});
+    // With no total from the record either, the first change is of a size not known.
+    Session unknown = start(0);
+    unknown.feed(proto::RankingPoints{0}, 2);
+    TEST_ASSERT_FALSE(unknown.t.snapshot().has_ranking_points);
+    kill(unknown, kFoe, 11);
+    unknown.feed(proto::RankingPoints{251'045}, 11);
+    TEST_ASSERT(unknown.t.snapshot().feed[0].ranking_points_unknown);
+    TEST_ASSERT_EQ(unknown.t.snapshot().ranking_points_gained, int64_t{0});
+    // Nor is a total held that is a fraction of the one a change gives, or that one
+    // of it, the player's: 1,500 is where the Abyss starts.
+    Session small = start(1'500);
+    kill(small, kFoe, 11);
+    small.feed(proto::RankingPoints{251'045}, 11);
+    TEST_ASSERT(small.t.snapshot().feed[0].ranking_points_unknown);
+    kill(small, kOtherFoe, 21);
+    small.feed(proto::RankingPoints{1'500}, 21);
+    TEST_ASSERT(small.t.snapshot().feed[0].ranking_points_unknown);
+    TEST_ASSERT_EQ(small.t.snapshot().ranking_points_gained, int64_t{0});
+    // Early in a season a kill can be worth more than the total before it.
+    Session early = start(1'500);
+    kill(early, kFoe, 11);
+    early.feed(proto::RankingPoints{6'789}, 11);
+    TEST_ASSERT_EQ(early.t.snapshot().feed[0].ranking_points, int64_t{5'289});
+}
+
 TEST_CASE(Pvp, AnExchangeIsTheMapsAndTheConnections) {
     Session s = open_world();
     s.feed(hit(kMe, kFoe, kTemplarSkill, 1'000), 10);

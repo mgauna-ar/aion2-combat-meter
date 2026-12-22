@@ -97,10 +97,10 @@ struct Levels {
 inline constexpr uint64_t kMaxRankingPoints = 1'000'000'000;
 
 /// The local player's ranking points, in their own record (33 36): the u64 after
-/// the one tag (the f4 cb 1f that ends another player's record) in its last 256
-/// bytes, 150 to 185 bytes from its end in every own record of the captures. It
-/// matched the 73 e2 sent before it. 0 when there is no such tag, or more than one,
-/// or the figure reads above kMaxRankingPoints.
+/// the one tag (the f4 cb 1f that ends another player's record) in it, 150 to 303
+/// bytes from its end in the captures: the player's own map pins follow it, so how
+/// far is up to them. It matched the 73 e2 sent before it. 0 when there is no such
+/// tag, or more than one, or the figure reads above kMaxRankingPoints.
 [[nodiscard]] uint64_t read_ranking_points(std::span<const uint8_t> body) noexcept;
 
 /// The most a legion's name is believed to hold, in code points: the captures'

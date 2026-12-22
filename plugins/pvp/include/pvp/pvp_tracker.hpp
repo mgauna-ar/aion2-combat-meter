@@ -75,7 +75,8 @@ struct PvpRecord {
     /// A change came with it, by how much is not known: it came before any total (the
     /// plugin started mid-map: the game sends the totals only as the local player
     /// enters a map and after a change), after the local player's own record said
-    /// other ranking points than those held, or past PvpTracker::kMaxPointsChange.
+    /// other ranking points than those held, or no one record could have made it
+    /// (PvpTracker::kMaxPointsChange, kMaxPointsLeap).
     bool ranking_points_unknown{false};
     bool abyss_points_unknown{false};
 
@@ -151,8 +152,9 @@ struct PvpSnapshot {
  *   only moves the total. A first total, with no total before it, marks the record
  *   it came with as changed by as much as is not known, and so do a total the own
  *   record said otherwise of (it is found by a tag, not read whole as 73 e2 is: a
- *   misread and a change never sent would look the same) and a change past
- *   kMaxPointsChange.
+ *   misread and a change never sent would look the same) and a change no one record
+ *   could have made (kMaxPointsChange, kMaxPointsLeap). Ranking points of 0 are no
+ *   total.
  * - **The session** is since the plugin started or was last reset: reset() zeroes
  *   the tally and the feed, and keeps the book, the exchanges and the totals.
  *   Nothing is saved: switched off, the plugin forgets everything.
@@ -177,6 +179,11 @@ public:
     /// one, and the record shows its change as not known: a first kill after a map
     /// change showed more than +10,000,000 ranking points (2026-12-13).
     static constexpr int64_t kMaxPointsChange = 1'000'000;
+    /// The most one record is believed to change a total by when that is over half of
+    /// the larger of the two totals: the smaller was then not the local player's, as
+    /// when a first kill showed their whole 250,000 (2026-12-21). Under it, a kill
+    /// early in a season can well be worth more than the total before it.
+    static constexpr int64_t kMaxPointsLeap = 50'000;
     /// Most records the feed keeps.
     static constexpr size_t kMaxRecords = 100;
     /// Most exchanges and summons kept; a misread flood stops here.
