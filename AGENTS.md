@@ -623,11 +623,18 @@ below), and HP, now in the damage's units (Damage, Scale).
     - The local player's own record (33 36) is not read for either.
   - **The local player's ranking points** (`Identity::ranking_points`;
     `read_ranking_points`): in their own record (33 36), the u64 after the one `F4 CB
-    1F` tag of its last 256 bytes, 150 to 185 bytes from its end. Where a 73 e2 came
-    before one, the two agreed (Ranking points, below): 1,303,252 in the PvP
-    capture's record after its death and assist, 723,948 in the same-faction Abyss
-    capture's after its death. 1,500 on Oct 17, 1,007,840 on Nov 11, 1,298,955 on
-    Nov 13, 2,562,734 on Nov 18, 724,058 on Nov 27.
+    1F` tag in it. Where a 73 e2 came before one, the two agreed (Ranking points,
+    below): 1,303,252 in the PvP capture's record after its death and assist, 723,948
+    in the same-faction Abyss capture's after its death. 1,500 on Oct 17, 1,007,840 on
+    Nov 11, 1,298,955 on Nov 13, 2,562,734 on Nov 18, 724,058 on Nov 27, and in
+    Season 2 67,132 on Dec 19, as that capture's `57 8d` had it.
+    - **The player's map pins follow it:** a count, then per pin its number, name
+      ("Map Pin_1"), map id, point and when it was made, 44 bytes under that name. The
+      tag sat 150 to 185 bytes from the end with one or none, and 303 in the seventh
+      capture's five records, with three. Looked for in the last 256 bytes until
+      2026-12-21, it was not found there, and the PvP plugin had no total as the
+      player entered a map. The whole record is searched now: the tag comes once in
+      each of the captures' own records.
     - **Found, not read whole** as 73 e2 is: the PvP plugin prices no change from it
       where it disagrees with the total the plugin held (plugins/pvp/AGENTS.md,
       Points; Unknowns, below).
@@ -1240,14 +1247,16 @@ the three captures read as a point on their map):
 - **a first kill after a map change priced at more than +10,000,000 ranking points**
   (the user, 2026-12-13; no capture). A record's change is its 73 e2 less the total
   held, and after a map change that total is the own record's figure (Identity,
-  above), unless a change came first. So either the total held was far under the
-  live one, or that 73 e2 carried a total of over 10,000,000 that was not the local
-  player's. No capture has a kill
-  the Abyss paid for, nor an own record that disagreed with the 73 e2 before it.
-  The PvP plugin now prices no change across such a disagreement, nor one past a
-  million (plugins/pvp/AGENTS.md, Points). A capture of it would settle which: a
-  map change, then a kill, with `--events` lining up the own record's `rp` against
-  the 73 e2s';
+  above), unless a change came first. The 73 e2 was right: the user had 11,860,309.
+  So the total held was far under the live one.
+  - **Again on 2026-12-21,** the first kill worth the whole total, some 250,000: the
+    total held was about 0. Their own record did not read either time (their third
+    map pin was made on 2026-12-02; Identity, above), which leaves a 73 e2 as what set it: one of 0, or nearly, as
+    they enter a map, most likely. No capture has one, nor a kill the Abyss paid for.
+  - The PvP plugin now reads the record, takes no 0 for a total, and prices no change
+    that is most of the total (plugins/pvp/AGENTS.md, Points). A capture of it would
+    settle what sends the 0: a map change, then a kill, with `--events` lining up the
+    own record's `rp` against the 73 e2s';
 - **the Abyss rank's figure** (Identity, above): read off the season's list by count
   and order, and never held against a rank the game shows. Whether a record sent
   again after a player's rank changes carries the new one is not known either;

@@ -108,7 +108,8 @@ sent or looked up.
   onto a map differ from the total the plugin held, it cannot tell which is right,
   so the next record shows "?" rather than the difference between them. The record
   after that is priced again. Nor does a record ever show a change of more than a
-  million points either way: it shows "?" instead.
+  million points either way, or one of more than 50,000 that is most of your total: it
+  shows "?" instead.
 - **The session's points** are the sum of its records' points, so the figures at the
   top and the records under them agree.
 

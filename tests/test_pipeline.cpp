@@ -290,6 +290,8 @@ TEST_CASE(Pipeline, ThePvpSwitchedOnMidMapKnowsTheTotals) {
     script.emplace_back(0.003, opcode_frame(proto::opcode::AbyssPoints, abyss_points_body(409'152, 3'500'000)));
     // A monster's, while the plugin is off.
     script.emplace_back(5.0, opcode_frame(proto::opcode::RankingPoints, ranking_points_body(1'298'963)));
+    // Of 0 is no total, and leaves the last that is.
+    script.emplace_back(6.0, opcode_frame(proto::opcode::RankingPoints, ranking_points_body(0)));
     // The local player's own values, every second in game, name them all the same.
     script.emplace_back(15.0, opcode_frame(proto::opcode::RemainingHp, self_values_body(kMe)));
     script.emplace_back(20.0, opcode_frame(proto::opcode::KillNotice, kill_notice_body(kMe, kCombustion, kFoe, "Zikel")));

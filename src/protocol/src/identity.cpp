@@ -245,10 +245,6 @@ constexpr size_t kLevelsSpan = std::size(kLastStatKey) + sizeof(int32_t) + sizeo
 /// from it.
 constexpr size_t kLevelsWindow = 512;
 
-/// How far from the own record's end its tag is looked for: it sat 150 to 185 bytes
-/// from it.
-constexpr size_t kOwnTagWindow = 256;
-
 } // namespace
 
 Levels read_levels(std::span<const uint8_t> body) noexcept {
@@ -271,14 +267,15 @@ Levels read_levels(std::span<const uint8_t> body) noexcept {
 }
 
 uint64_t read_ranking_points(std::span<const uint8_t> body) noexcept {
-    const auto window = body.size() > kOwnTagWindow ? body.last(kOwnTagWindow) : body;
-    const auto tag = std::search(window.begin(), window.end(), std::begin(kPowerTag), std::end(kPowerTag));
-    if (tag == window.end()) return 0;
-    // One in every own record of the captures, near the end and nowhere else.
-    if (std::search(tag + 1, window.end(), std::begin(kPowerTag), std::end(kPowerTag)) != window.end()) return 0;
-    const auto at = static_cast<size_t>(tag - window.begin()) + std::size(kPowerTag);
-    if (at + sizeof(uint64_t) > window.size()) return 0;
-    const uint64_t points = u64_at(window, at);
+    // The whole record, not its end: the player's map pins come after the figure, and
+    // three of them pushed it out of the last 256 bytes this once looked in.
+    const auto tag = std::search(body.begin(), body.end(), std::begin(kPowerTag), std::end(kPowerTag));
+    if (tag == body.end()) return 0;
+    // One in every own record of the captures, wherever in it.
+    if (std::search(tag + 1, body.end(), std::begin(kPowerTag), std::end(kPowerTag)) != body.end()) return 0;
+    const auto at = static_cast<size_t>(tag - body.begin()) + std::size(kPowerTag);
+    if (at + sizeof(uint64_t) > body.size()) return 0;
+    const uint64_t points = u64_at(body, at);
     return points <= kMaxRankingPoints ? points : 0;
 }
 
