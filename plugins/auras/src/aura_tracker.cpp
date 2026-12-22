@@ -1,11 +1,37 @@
 #include "auras/aura_tracker.hpp"
 
+#include "auras/cooldowns.hpp"
 #include "game/skill_names.hpp"
 
 #include <algorithm>
 #include <tuple>
 
 namespace aion2::auras {
+
+namespace {
+
+/// An item's effect that is used up and used again. Not a Theostone's (30xxxxxx),
+/// which is gear going off, nor the Abyss's transformations and barriers (45xxxxxx),
+/// which are fought with.
+[[nodiscard]] bool is_consumable(uint32_t buff_id, uint32_t source_skill) noexcept {
+    if (game::effect_kind(buff_id, source_skill) != game::EffectKind::Item) return false;
+    const uint32_t group = buff_id / 1'000'000;
+    return group != 30 && group != 45;
+}
+
+} // namespace
+
+AuraSort aura_sort(uint32_t buff_id, uint32_t source_skill, uint64_t duration_ms, bool permanent,
+                   bool hostile) noexcept {
+    if (hostile) return AuraSort::Debuff;
+    if (game::effect_name(buff_id, source_skill).empty()) return AuraSort::Unnamed;
+    if (permanent || duration_ms >= kAlwaysOnMs) return AuraSort::AlwaysOn;
+    if (is_consumable(buff_id, source_skill)) return AuraSort::Consumable;
+    if (duration_ms < kLongProcMs && is_passive_skill(game::effect_skill(buff_id, source_skill))) {
+        return AuraSort::Proc;
+    }
+    return AuraSort::Buff;
+}
 
 void AuraTracker::on_heartbeat(uint64_t server_ms, Micros ts) noexcept { m_book.on_heartbeat(server_ms, ts); }
 
@@ -24,6 +50,12 @@ std::string AuraTracker::label(const game::EffectInstance& i, const Entities& en
     return game::effect_label(i.buff_id, i.source_skill);
 }
 
+bool AuraTracker::sustained(const game::EffectInstance& i, Micros now, bool mine) noexcept {
+    const uint64_t age_ms = now > i.applied_at ? (now - i.applied_at) / kMicrosPerMilli : 0;
+    return !i.permanent && i.updated_at != i.applied_at && i.duration_ms <= kSustainedMaxMs &&
+           age_ms > (mine ? kOwnSustainedSpans : kSustainedSpans) * i.duration_ms;
+}
+
 void AuraTracker::prune(Micros now, const Entities& entities) {
     m_book.prune(now);
     const EntityId local = entities.local();
@@ -31,14 +63,35 @@ void AuraTracker::prune(Micros now, const Entities& entities) {
     const game::EffectBook::Instances* on = m_book.on(local);
     if (on == nullptr) return;
     for (const auto& [instance, i] : *on) {
-        if (m_seen.size() >= kMaxSeen) break;
         const uint32_t key = game::effect_key(i.buff_id, i.source_skill);
         const bool hostile = entities.is_enemy(i.caster);
-        const auto [seen, added] = m_seen.try_emplace(key, SeenEffect{key, label(i, entities), hostile});
+        const bool mine = entities.mine(i.caster);
+        const uint64_t duration_ms = i.permanent ? 0 : i.duration_ms;
+        const AuraSort sort = aura_sort(i.buff_id, i.source_skill, duration_ms, i.permanent, hostile);
+        auto seen = m_seen.find(key);
+        const bool added = seen == m_seen.end();
+        if (added) {
+            if (m_seen.size() >= kMaxSeen) continue;
+            seen = m_seen.try_emplace(key).first;
+        }
+        SeenEffect& e = seen->second;
         // Seen before its caster spawned (the plugin switched on mid-fight): now it is
         // known for an enemy's, and named after them. Never the other way: a caster
         // forgotten on a map load says nothing new.
-        if (!added && hostile && !seen->second.hostile) seen->second = SeenEffect{key, label(i, entities), true};
+        const bool turned = hostile && !e.hostile;
+        // The more useful form of it: a proc after its passive's always-on half.
+        const bool better = !e.hostile && sort < e.sort;
+        if (added || turned || better) {
+            e.key = key;
+            e.label = label(i, entities);
+            e.hostile = hostile;
+            e.sort = sort;
+            e.duration_ms = duration_ms;
+        } else if (sort == e.sort) {
+            e.duration_ms = std::max(e.duration_ms, duration_ms);
+        }
+        e.sustained = e.sustained || sustained(i, now, mine);
+        e.mine = e.mine || mine;
     }
 }
 
@@ -67,9 +120,7 @@ std::vector<AuraEntry> AuraTracker::entries(EntityId id, Micros now, const Entit
         if (!i.runs_at(now)) continue;
         const bool mine = entities.mine(i.caster);
         if (only_mine && !mine) continue;
-        const uint64_t age_ms = now > i.applied_at ? (now - i.applied_at) / kMicrosPerMilli : 0;
-        const bool sustained = !i.permanent && i.updated_at != i.applied_at && i.duration_ms <= kSustainedMaxMs &&
-                               age_ms > kSustainedSpans * i.duration_ms;
+        const bool kept_up = sustained(i, now, mine);
         const uint32_t key = game::effect_key(i.buff_id, i.source_skill);
         const auto same = std::find_if(out.begin(), out.end(),
                                        [&](const AuraEntry& e) { return e.key == key && e.caster == i.caster; });
@@ -87,14 +138,14 @@ std::vector<AuraEntry> AuraTracker::entries(EntityId id, Micros now, const Entit
                 same->expires_at = i.expires_at;
                 same->duration_ms = i.duration_ms;
                 same->applied_at = i.applied_at;
-                same->sustained = sustained;
+                same->sustained = kept_up;
                 continue;
             }
             same->applied_at = std::min(same->applied_at, i.applied_at);
             if (i.expires_at > same->expires_at) {
                 same->expires_at = i.expires_at;
                 same->duration_ms = i.duration_ms;
-                same->sustained = sustained;
+                same->sustained = kept_up;
             }
             continue;
         }
@@ -108,11 +159,13 @@ std::vector<AuraEntry> AuraTracker::entries(EntityId id, Micros now, const Entit
         e.expires_at = i.expires_at;
         e.duration_ms = i.duration_ms;
         e.applied_at = i.applied_at;
-        e.sustained = sustained;
+        e.sustained = kept_up;
         e.mine = mine;
         e.hostile = entities.is_enemy(i.caster);
         out.push_back(std::move(e));
     }
+    // Once each entry is settled on the instance it shows.
+    for (AuraEntry& e : out) e.sort = aura_sort(e.buff_id, e.source_skill, e.duration_ms, e.permanent, e.hostile);
     // In the order they were put on, so a renewal moves nothing and a new effect
     // goes to the end.
     std::sort(out.begin(), out.end(), [](const AuraEntry& a, const AuraEntry& b) {

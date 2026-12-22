@@ -17,6 +17,36 @@
 
 namespace aion2::auras {
 
+/// What an effect on the local player is to them: what the overlay lists by itself,
+/// and where the page puts it. The most useful first: an effect seen in two forms is
+/// the first of them (Fury's 20 s proc, not its always-on half).
+enum class AuraSort : uint8_t {
+    /// A buff worth its row: a pressed skill's, an ally's, a passive's long proc.
+    Buff,
+    /// A scroll's, food's, a potion's, a candy's.
+    Consumable,
+    /// A passive's proc shorter than kLongProcMs: it comes and goes all fight.
+    Proc,
+    /// With no end, or kAlwaysOnMs away: a passive's always-on half, an event's buff.
+    AlwaysOn,
+    /// No table names it: the system's marks and hidden passives.
+    Unnamed,
+    /// An enemy's.
+    Debuff,
+};
+
+/// A passive's proc this long is one to play around: Fury's 20 s, Guarding Seal's
+/// 30. Every other proc in seven captures, of eight classes, lasted 10 s or less.
+inline constexpr uint64_t kLongProcMs = 15'000;
+
+/// An effect lasting this long is as good as always on: 20100, which no table names,
+/// was put on for 38 days.
+inline constexpr uint64_t kAlwaysOnMs = 24ULL * 60 * 60 * 1000;
+
+/// The sort of one effect. `duration_ms` is its whole duration, whatever is left.
+[[nodiscard]] AuraSort aura_sort(uint32_t buff_id, uint32_t source_skill, uint64_t duration_ms, bool permanent,
+                                 bool hostile) noexcept;
+
 /// One effect on someone, as an overlay shows it. Whatever one caster's skill put
 /// there is one entry (one effect_key): its instances, a stack, and its other
 /// effects, which share its name (Doom Shield's two).
@@ -43,6 +73,8 @@ struct AuraEntry {
     bool mine{false};
     /// Put there by an enemy (Entities::is_enemy): a debuff.
     bool hostile{false};
+    /// Of the instance the entry shows (aura_sort).
+    AuraSort sort{AuraSort::Buff};
 
     bool operator==(const AuraEntry&) const = default;
 };
@@ -54,6 +86,14 @@ struct SeenEffect {
     std::string label;
     /// An enemy's: one to hide, never one to watch for.
     bool hostile{false};
+    /// The most useful it was seen as (AuraSort's order), and its longest duration as
+    /// that; 0 for one with no end.
+    AuraSort sort{AuraSort::Buff};
+    uint64_t duration_ms{0};
+    /// Seen kept up by renewals (AuraEntry::sustained).
+    bool sustained{false};
+    /// Seen put there by the local player, or by their summons.
+    bool mine{false};
 
     bool operator==(const SeenEffect&) const = default;
 };
@@ -108,6 +148,10 @@ public:
     /// when to use it again.
     static constexpr uint64_t kSustainedMaxMs = 5000;
     static constexpr uint64_t kSustainedSpans = 2;
+    /// The same for the local player's own, who also renew a short effect by using its
+    /// skill again: Dodge, Judgment and Annihilate ran up to 4.1 of their lengths that
+    /// way in eight captures, and what others kept up on them 11 or more.
+    static constexpr uint64_t kOwnSustainedSpans = 5;
 
     void on_heartbeat(uint64_t server_ms, Micros ts) noexcept;
     void on_applied(const proto::BuffApplied& b, Micros ts);
@@ -137,6 +181,9 @@ public:
 private:
     [[nodiscard]] std::vector<AuraEntry> entries(EntityId id, Micros now, const Entities& entities,
                                                  bool only_mine) const;
+
+    /// Kept up by renewals at `now` (kSustainedSpans; kOwnSustainedSpans when `mine`).
+    [[nodiscard]] static bool sustained(const game::EffectInstance& i, Micros now, bool mine) noexcept;
 
     /// An effect's name; one with none that an enemy put there takes the enemy's.
     [[nodiscard]] static std::string label(const game::EffectInstance& i, const Entities& entities);

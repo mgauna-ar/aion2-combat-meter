@@ -197,7 +197,8 @@ src/app/         aion2::app
     app_mark.inc at the sidebar chip's), timeline_chart (the Timeline tab's
     lines as numbers, no ImGui), history_list (the Combat Meter page's list of
     saved fights as data: what is selected, the day headers, the runs' titles, what
-    a delete asks; no ImGui)
+    a delete asks; no ImGui), aura_list (the Auras page's buffs and cooldowns to pick
+    from, grouped and searched, as data; no ImGui)
     src/ui/      the app window's pages (a page per plugin, opened by plugin_page's
                  header and master switch), theme, widgets, table (the tables of the
                  meter's, the combat power's and the PvP's pages) and Lucide icons
@@ -414,6 +415,10 @@ below), and HP, now in the damage's units (Damage, Scale).
     apart: its weapon (`XX0000xx`, "Equip Sorcerer Weapon") and Dodge (`XX0001xx`).
     There `code / 100` is the skill (`game::skill_base`): read by the ten thousands,
     the dungeon capture's Dodge 15000101 named the Sorcerer's weapon.
+  - **Blocks 71 to 99 are a class's passives** (`XX71xxxx` on: Fury 12780000, Insulting
+    Roar), which go off unpressed. Over seven captures no player pressed one. One active
+    skill sits among them, the Elementalist's 16750000, which `cooldowns.tsv` lists and
+    the passives it does not (`auras::is_passive_skill`).
   - A spirit's attacks (1699xxxx) carry its summoner's class digits and have no name.
   - Names come from `src/game/data/skills.tsv`, taken from questlog.gg's skill
     database, the user's call (2026-11-24): aion2.app's had lost the Brawler's
@@ -947,7 +952,8 @@ capture, where all 17,182 records parse):
   - **Still with no name** (`aion2meter-replay --unnamed`; 40 ids in the second
     capture): permanent ones at login (4031 to 4115, 12011, 12031, 80001), short system
     marks (200 at 0.3 s with every dodge, 231, 10002 for 5 s on entering a map), and
-    some of the bosses' (1604xxxx, from skills 1604xxx).
+    some of the bosses' (1604xxxx, from skills 1604xxx). Not all of the permanent kind
+    say so: 20100 ends, some 38 days on (the map-20 and seventh captures).
   - **The position is the caster's.** In the arena capture the opponent's effects
     (on anyone) sat on the opponent's own last movement position, 0 units off in
     the median; the local player's sat a median 222 units from the opponent, a

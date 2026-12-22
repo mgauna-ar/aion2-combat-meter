@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <limits>
 #include <tuple>
+#include <utility>
 
 namespace aion2::app {
 
@@ -47,19 +48,46 @@ Micros aura_display_time(Micros snapshot_now, Micros since_arrival) noexcept {
     return snapshot_now + std::min(since_arrival, kAuraDisplayLead);
 }
 
+bool listed_by_itself(auras::AuraSort sort, uint64_t duration_ms, bool sustained, const AuraSettings& s) noexcept {
+    const bool permanent = duration_ms == 0;
+    const auto at_least = [&](float seconds) {
+        return static_cast<double>(duration_ms) >= static_cast<double>(std::max(0.0f, seconds)) * 1000.0;
+    };
+    if (s.show_all_effects || sort == auras::AuraSort::Debuff) {
+        return permanent ? s.show_permanent : at_least(s.min_duration_s);
+    }
+    switch (sort) {
+    case auras::AuraSort::Unnamed:
+    case auras::AuraSort::Proc: return false;
+    case auras::AuraSort::AlwaysOn: return s.show_permanent;
+    case auras::AuraSort::Consumable: return true;
+    case auras::AuraSort::Buff:
+    case auras::AuraSort::Debuff: break;
+    }
+    return permanent ? s.show_permanent : sustained || at_least(s.min_buff_s);
+}
+
 std::vector<const auras::AuraEntry*> shown_auras(const std::vector<auras::AuraEntry>& entries,
                                                  const AuraSettings& s, Micros now, bool self,
                                                  const std::vector<uint32_t>& pins) {
     std::vector<const auras::AuraEntry*> out;
     const auto min_ms = static_cast<uint64_t>(std::max(0.0f, s.min_duration_s) * 1000.0f);
     for (const auras::AuraEntry& e : entries) {
-        if (!running(e, now)) continue;
-        if (e.permanent ? !s.show_permanent : e.duration_ms < min_ms) continue;
-        if (self && e.hostile && !s.show_debuffs) continue;
-        // With pins, theirs are in their slots and the rest is left out; an enemy's
-        // effect keeps its own switch.
-        if (self && !pins.empty() && !e.hostile) continue;
-        if (listed(s.hidden, e.key)) continue;
+        if (!running(e, now) || listed(s.hidden, e.key)) continue;
+        if (!self) {
+            if (e.permanent ? !s.show_permanent : e.duration_ms < min_ms) continue;
+            if (e.sort == auras::AuraSort::Unnamed && !s.show_all_effects) continue;
+            out.push_back(&e);
+            continue;
+        }
+        // An enemy's effect keeps its own switch, pins or not.
+        if (e.hostile && !s.show_debuffs) continue;
+        // A pin's is in its slot, and with pins_only the rest is left out.
+        if (!e.hostile && !pins.empty() && (s.pins_only || listed(pins, e.key))) continue;
+        if (!listed_by_itself(e.sort, e.permanent ? 0 : e.duration_ms, e.sustained, s)) continue;
+        if (e.sort == auras::AuraSort::Consumable && !s.show_all_effects && e.expires_at > now + kConsumableLast) {
+            continue;
+        }
         out.push_back(&e);
     }
     return out;
@@ -71,22 +99,33 @@ bool just_ready(const auras::CooldownEntry& c, Micros now) noexcept {
 
 std::vector<const auras::CooldownEntry*> shown_cooldowns(const std::vector<auras::CooldownEntry>& entries,
                                                          const AuraSettings& s, Micros now,
-                                                         const std::vector<uint32_t>& pins) {
+                                                         const std::vector<uint32_t>& pins,
+                                                         const std::vector<uint32_t>& picks) {
     std::vector<const auras::CooldownEntry*> out;
     if (!s.show_cooldowns) return out;
     const auto min_ms = static_cast<uint64_t>(std::max(0.0f, s.min_cooldown_s) * 1000.0f);
     for (const auras::CooldownEntry& c : entries) {
         // A reset sent for a skill never seen used has no length to show.
-        if (c.duration_ms == 0 || c.duration_ms < min_ms) continue;
-        // A pinned skill's slot shows its cooldown.
-        if (std::any_of(pins.begin(), pins.end(), [&](uint32_t key) { return pin_skill(key) == c.skill; })) continue;
+        if (c.duration_ms == 0) continue;
+        if (!picks.empty()) {
+            // Picked, it shows: whatever its length, and in a pin's slot too.
+            if (!listed(picks, c.skill)) continue;
+        } else {
+            if (c.duration_ms < min_ms) continue;
+            // A pinned skill's slot shows its cooldown.
+            if (std::any_of(pins.begin(), pins.end(), [&](uint32_t key) { return pin_skill(key) == c.skill; })) continue;
+        }
         const bool ready_shown = s.show_ready && (s.icons || just_ready(c, now));
         if (c.ready_at > now || ready_shown) out.push_back(&c);
     }
     // The snapshot comes soonest ready first, which bars keep; icons keep their place.
     if (s.icons) {
-        std::sort(out.begin(), out.end(),
-                  [](const auras::CooldownEntry* a, const auras::CooldownEntry* b) { return a->skill < b->skill; });
+        const auto place = [&](const auras::CooldownEntry* c) {
+            return std::pair(std::find(picks.begin(), picks.end(), c->skill) - picks.begin(), c->skill);
+        };
+        std::sort(out.begin(), out.end(), [&](const auras::CooldownEntry* a, const auras::CooldownEntry* b) {
+            return place(a) < place(b);
+        });
     }
     return out;
 }
@@ -699,8 +738,8 @@ OverlayActions draw_auras(const AuraFrameInput& in) {
             const float pulse = 0.55f + 0.45f * static_cast<float>(std::sin(in.pulse_s * 4.0));
             const float glow = 0.5f + 0.5f * static_cast<float>(std::sin(in.pulse_s * 6.0));
             const float tile = static_cast<float>(s.icon_size) * scale;
-            // The class's pins: their slots, and once there are any, only enemies'
-            // effects besides.
+            // The class's pins: their slots, and with pins_only, once there are any, only
+            // enemies' effects besides.
             const std::vector<uint32_t>& pins = pins_for(s, auras->local_class);
             if (const auto low = low_hp_percent(*auras, s)) {
                 draw_alert("Low HP " + std::to_string(*low) + "%", scale, pulse);
@@ -761,7 +800,8 @@ OverlayActions draw_auras(const AuraFrameInput& in) {
                 draw_effects(self);
                 drew = true;
             }
-            const auto cooldowns = shown_cooldowns(auras->cooldowns, s, in.now, pins);
+            const auto cooldowns = shown_cooldowns(auras->cooldowns, s, in.now, pins,
+                                                   cooldown_picks_for(s, auras->local_class));
             if (!cooldowns.empty()) {
                 chrome::section_title("Cooldowns", scale);
                 if (s.icons) {
@@ -788,7 +828,7 @@ OverlayActions draw_auras(const AuraFrameInput& in) {
             ImGui::TextColored(rgba(colors::TextDim), "%s",
                                in.snapshot == nullptr || in.snapshot->capture == pipeline::CaptureState::Waiting
                                    ? "Waiting for the game."
-                                   : "No effects on you.");
+                                   : "Nothing to show right now.");
         }
 
         if (interactive) out.resize_grip = chrome::resize_grip(scale);

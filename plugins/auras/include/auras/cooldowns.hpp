@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/micros.hpp"
+#include "game/classes.hpp"
 
 #include <array>
 #include <cstddef>
@@ -39,6 +40,19 @@ struct SkillCooldown {
 /// How many times a cast of `code` can be used before all of it is cooling: 1, more
 /// with a "+1 consecutive use" specialty in play (Shield of Protection's).
 [[nodiscard]] uint32_t skill_charges(uint32_t code) noexcept;
+
+/// Whether `code` is a passive's: a class skill in blocks 71 to 99 of its class
+/// (Fury, 12780000), with no cooldown listed. Over seven captures no player pressed a
+/// skill of those blocks; the one with a cooldown there (16750000) is an active one.
+[[nodiscard]] bool is_passive_skill(uint32_t code) noexcept;
+
+/// The shortest listed cooldown class_cooldowns gives: Dodge's half second is none
+/// to wait for.
+inline constexpr uint32_t kMinPickedCooldownMs = 1'000;
+
+/// The skills of a class with a cooldown listed and a name, by code: what the page
+/// offers to pick. Empty for Unknown.
+[[nodiscard]] std::vector<uint32_t> class_cooldowns(game::AionClass cls);
 
 /// One of the local player's skills cooling down, as the aura overlay shows it.
 struct CooldownEntry {

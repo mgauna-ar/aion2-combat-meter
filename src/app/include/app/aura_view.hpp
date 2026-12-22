@@ -36,10 +36,26 @@ inline constexpr Micros kAuraDisplayLead = 250 * kMicrosPerMilli;
 /// after the UI got it.
 [[nodiscard]] Micros aura_display_time(Micros snapshot_now, Micros since_arrival) noexcept;
 
-/// The effects one side of the overlay lists at `now`, after the settings' filters:
-/// running, long enough, permanent only when asked, and (`self`) an enemy's only
-/// with show_debuffs. `pins` are the class's (pins_for): once there are any, `self`
-/// lists enemies' effects alone, the rest being in the pins' slots or left out.
+/// Whether the overlay lists an effect on the local player with no pin asking for it:
+/// - a buff at least min_buff_s long, or `sustained` (a mantra, 2.4 s at a time);
+/// - a consumable's, near its end (kConsumableLast, which is shown_auras' to check);
+/// - one with no end, or as good as none, with show_permanent;
+/// - never a passive's short proc, nor one no table names;
+/// - an enemy's at least min_duration_s long, and with show_all_effects any effect.
+/// `duration_ms` is its whole duration, 0 for no end.
+[[nodiscard]] bool listed_by_itself(auras::AuraSort sort, uint64_t duration_ms, bool sustained,
+                                    const AuraSettings& settings) noexcept;
+
+/// A consumable's effect is listed this long before it runs out: scrolls and food
+/// last ten minutes, and say nothing until it is time for another.
+inline constexpr Micros kConsumableLast = 60 * kMicrosPerSecond;
+
+/// The effects one side of the overlay lists at `now`, but for the hide list's.
+/// - `self`, on the local player: those listed_by_itself, an enemy's only with
+///   show_debuffs. `pins` are the class's (pins_for): theirs are in their slots, and
+///   with pins_only, once there are any, only enemies' effects are left here.
+/// - Else the local player's on their target: at least min_duration_s long, with a
+///   name, permanent only when asked.
 [[nodiscard]] std::vector<const auras::AuraEntry*> shown_auras(const std::vector<auras::AuraEntry>& entries,
                                                                const AuraSettings& settings, Micros now, bool self,
                                                                const std::vector<uint32_t>& pins = {});
@@ -50,15 +66,17 @@ inline constexpr Micros kReadyFlash = 1500 * kMicrosPerMilli;
 /// A cooldown that came back within kReadyFlash of `now`.
 [[nodiscard]] bool just_ready(const auras::CooldownEntry& cooldown, Micros now) noexcept;
 
-/// The cooldowns the overlay lists at `now`: at least min_cooldown_s long, none with
-/// show_cooldowns off, and none of a skill one of `pins` names (pinned_cooldown):
-/// its slot shows it.
+/// The cooldowns the overlay lists at `now`, none with show_cooldowns off. With no
+/// `picks` (cooldown_picks_for): those at least min_cooldown_s long, and none of a
+/// skill one of `pins` names (pinned_cooldown), whose slot shows it. With any, those
+/// picked and no other, whatever their length and wherever else they show.
 /// - Bars: those cooling, and with show_ready those just_ready, the soonest ready first.
 /// - Icons: those cooling, and with show_ready every one ready again too, by skill
-///   code, so each keeps its place as on an action bar.
+///   code (picked: in the order picked), so each keeps its place as on an action bar.
 [[nodiscard]] std::vector<const auras::CooldownEntry*> shown_cooldowns(const std::vector<auras::CooldownEntry>& entries,
                                                                        const AuraSettings& settings, Micros now,
-                                                                       const std::vector<uint32_t>& pins = {});
+                                                                       const std::vector<uint32_t>& pins = {},
+                                                                       const std::vector<uint32_t>& picks = {});
 
 /// The local player's HP, in whole percent of their max, while low_hp_alert is on
 /// and it is under low_hp_percent; nothing when their max is not known yet, or at HP

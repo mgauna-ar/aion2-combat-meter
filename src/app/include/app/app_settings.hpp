@@ -96,7 +96,13 @@ struct AuraSettings {
     bool show_target{true};
     /// Effects with no end: passive skills' and the ones a login puts on.
     bool show_permanent{false};
-    /// Effects shorter than this are left out: a dodge's mark, a cast's state.
+    /// List every effect on the local player, rather than those worth a row
+    /// (listed_by_itself).
+    bool show_all_effects{false};
+    /// Buffs shorter than this are left out, but for one kept up by renewals.
+    float min_buff_s{5.0f};
+    /// Enemies' effects shorter than this are left out, and the local player's on
+    /// their target; with show_all_effects, any effect.
     float min_duration_s{1.0f};
     /// The local player's cooldowns, estimated (auras::CooldownTracker).
     bool show_cooldowns{true};
@@ -120,10 +126,15 @@ struct AuraSettings {
     /// their target: a proc that comes and goes all fight. A list, as watch is.
     std::vector<uint32_t> hidden;
     /// Effects (game::effect_key) pinned, per class, in the order pinned: each has a
-    /// slot of its own on the overlay (pinned_slots), and once the class being played
-    /// has any, the other effects on the local player leave it, all but enemies'.
-    /// Lists, as watch is, keyed by class; none under Unknown.
+    /// slot of its own on the overlay (pinned_slots). Lists, as watch is, keyed by
+    /// class; none under Unknown.
     std::map<game::AionClass, std::vector<uint32_t>> pinned;
+    /// Once the class being played has any pin, the other effects on the local player
+    /// leave the overlay, all but enemies'.
+    bool pins_only{true};
+    /// Skills (game::skill_base) picked for the Cooldowns list, per class, in the
+    /// order picked: once the class being played has any, it lists no other.
+    std::map<game::AionClass, std::vector<uint32_t>> pinned_cooldowns;
     /// As the meter overlay's: while locked, only in a dungeon, and hidden while
     /// neither the game nor one of the meter's windows is in front.
     bool show_in_dungeons_only{false};
@@ -334,7 +345,7 @@ inline constexpr std::array<config::ConfigKey<OverlaySettings>, 28> kOverlayKeys
     config::field<OverlaySettings, &OverlaySettings::show_in_dungeons_only>("show_in_dungeons_only"),
 }};
 
-inline constexpr std::array<config::ConfigKey<AuraSettings>, 22> kAuraKeys{{
+inline constexpr std::array<config::ConfigKey<AuraSettings>, 25> kAuraKeys{{
     config::field<AuraSettings, &AuraSettings::locked>("locked"),
     config::field<AuraSettings, &AuraSettings::background_opacity>("background_opacity"),
     config::field<AuraSettings, &AuraSettings::opacity>("opacity"),
@@ -346,7 +357,10 @@ inline constexpr std::array<config::ConfigKey<AuraSettings>, 22> kAuraKeys{{
     config::field<AuraSettings, &AuraSettings::show_debuffs>("show_debuffs"),
     config::field<AuraSettings, &AuraSettings::show_target>("show_target"),
     config::field<AuraSettings, &AuraSettings::show_permanent>("show_permanent"),
+    config::field<AuraSettings, &AuraSettings::show_all_effects>("show_all_effects"),
+    config::field<AuraSettings, &AuraSettings::min_buff_s>("min_buff_s"),
     config::field<AuraSettings, &AuraSettings::min_duration_s>("min_duration_s"),
+    config::field<AuraSettings, &AuraSettings::pins_only>("pins_only"),
     config::field<AuraSettings, &AuraSettings::show_cooldowns>("show_cooldowns"),
     config::field<AuraSettings, &AuraSettings::min_cooldown_s>("min_cooldown_s"),
     config::field<AuraSettings, &AuraSettings::icons>("icons"),
@@ -418,11 +432,15 @@ inline constexpr std::array<config::ConfigKey<PvpSettings>, 15> kPvpKeys{{
 inline constexpr int kMinPingThreshold = 10;
 inline constexpr int kMaxPingThreshold = 1000;
 
-/// Most effects a watch list holds, and a hide list, and one class's pins.
+/// Most effects a watch list holds, and a hide list, and one class's pins or picked
+/// cooldowns.
 inline constexpr size_t kMaxWatchedEffects = 64;
 
 /// The effects pinned for `cls`: none for Unknown, or for a class with none.
 [[nodiscard]] const std::vector<uint32_t>& pins_for(const AuraSettings& settings, game::AionClass cls);
+/// The cooldowns picked for `cls`, the same.
+[[nodiscard]] const std::vector<uint32_t>& cooldown_picks_for(const AuraSettings& settings, game::AionClass cls);
+
 /// An aura icon's side, in pixels before the scale. The sheet's icons are 40 px, so
 /// a larger one is drawn stretched.
 inline constexpr int kMinAuraIcon = 20;

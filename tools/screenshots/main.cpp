@@ -642,7 +642,7 @@ int main(int argc, char** argv) {
     aura_settings.locked = true;
     aura_settings.watch = {15'310'000};
     ok = build_overlay_fonts(font, bold, app::kAuraBarIconPx) && ok;
-    Scene auras{"overlay-auras.png", 280.0f, 286.0f, live.snapshot};
+    Scene auras{"overlay-auras.png", 280.0f, 267.0f, live.snapshot};
     ok = render_auras(auras, aura_settings, out_dir) && ok;
     // Pinned, ten seconds on: Vaizel's Wisdom on, Arctic Armor run out and its skill
     // cooling, Wish of Concentration (watched too) missing in its slot. Her class has

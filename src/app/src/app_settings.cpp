@@ -53,10 +53,13 @@ config::JsonValue write_codes(const std::vector<uint32_t>& codes) {
     return config::JsonValue(std::move(out));
 }
 
-/// The pins, by class name ({"Templar": [12780000]}): a name game::class_from_name
-/// does not know is dropped, and each list is read as the watch list is.
-std::map<game::AionClass, std::vector<uint32_t>> read_pins(const config::JsonValue& json) {
-    std::map<game::AionClass, std::vector<uint32_t>> out;
+using ClassCodes = std::map<game::AionClass, std::vector<uint32_t>>;
+
+/// The pins, or the picked cooldowns, by class name ({"Templar": [12780000]}): a name
+/// game::class_from_name does not know is dropped, and each list is read as the watch
+/// list is.
+ClassCodes read_pins(const config::JsonValue& json) {
+    ClassCodes out;
     if (!json.is_object()) return out;
     for (const auto& [name, list] : json.as_object()) {
         const game::AionClass cls = game::class_from_name(name);
@@ -66,6 +69,35 @@ std::map<game::AionClass, std::vector<uint32_t>> read_pins(const config::JsonVal
         if (!codes.empty()) out.try_emplace(cls, std::move(codes));
     }
     return out;
+}
+
+/// The same lists, as read_pins reads them; a class with none is not written.
+config::JsonValue write_pins(const ClassCodes& pins) {
+    config::JsonValue::ObjectType out;
+    for (const auto& [cls, codes] : pins) {
+        if (cls == game::AionClass::Unknown || codes.empty()) continue;
+        out[std::string(game::class_name(cls))] = write_codes(codes);
+    }
+    return config::JsonValue(std::move(out));
+}
+
+/// Drops the classes with no code, and codes past kMaxWatchedEffects.
+void trim_pins(ClassCodes& pins) {
+    for (auto it = pins.begin(); it != pins.end();) {
+        if (it->first == game::AionClass::Unknown || it->second.empty()) {
+            it = pins.erase(it);
+            continue;
+        }
+        if (it->second.size() > kMaxWatchedEffects) it->second.resize(kMaxWatchedEffects);
+        ++it;
+    }
+}
+
+const std::vector<uint32_t>& codes_for(const ClassCodes& pins, game::AionClass cls) {
+    static const std::vector<uint32_t> kNone;
+    if (cls == game::AionClass::Unknown) return kNone;
+    const auto it = pins.find(cls);
+    return it != pins.end() ? it->second : kNone;
 }
 
 /// The Auras plugin's switch before it was a plugin: `auras.visible`, the overlay's
@@ -102,10 +134,11 @@ void read_legacy_opacity(const config::JsonValue& section, float& background, fl
 } // namespace
 
 const std::vector<uint32_t>& pins_for(const AuraSettings& settings, game::AionClass cls) {
-    static const std::vector<uint32_t> kNone;
-    if (cls == game::AionClass::Unknown) return kNone;
-    const auto it = settings.pinned.find(cls);
-    return it != settings.pinned.end() ? it->second : kNone;
+    return codes_for(settings.pinned, cls);
+}
+
+const std::vector<uint32_t>& cooldown_picks_for(const AuraSettings& settings, game::AionClass cls) {
+    return codes_for(settings.pinned_cooldowns, cls);
 }
 
 void sanitize(AppSettings& s) {
@@ -123,20 +156,15 @@ void sanitize(AppSettings& s) {
     s.auras.scale = std::clamp(s.auras.scale, 0.6f, 2.5f);
     s.auras.width = std::clamp(s.auras.width, 160, 4000);
     s.auras.height = std::clamp(s.auras.height, 90, 4000);
+    s.auras.min_buff_s = std::clamp(s.auras.min_buff_s, 0.0f, 60.0f);
     s.auras.min_duration_s = std::clamp(s.auras.min_duration_s, 0.0f, 60.0f);
     s.auras.min_cooldown_s = std::clamp(s.auras.min_cooldown_s, 0.0f, 120.0f);
     s.auras.icon_size = std::clamp(s.auras.icon_size, kMinAuraIcon, kMaxAuraIcon);
     s.auras.low_hp_percent = std::clamp(s.auras.low_hp_percent, 5, 90);
     if (s.auras.watch.size() > kMaxWatchedEffects) s.auras.watch.resize(kMaxWatchedEffects);
     if (s.auras.hidden.size() > kMaxWatchedEffects) s.auras.hidden.resize(kMaxWatchedEffects);
-    for (auto it = s.auras.pinned.begin(); it != s.auras.pinned.end();) {
-        if (it->first == game::AionClass::Unknown || it->second.empty()) {
-            it = s.auras.pinned.erase(it);
-            continue;
-        }
-        if (it->second.size() > kMaxWatchedEffects) it->second.resize(kMaxWatchedEffects);
-        ++it;
-    }
+    trim_pins(s.auras.pinned);
+    trim_pins(s.auras.pinned_cooldowns);
     s.ping.background_opacity = std::clamp(s.ping.background_opacity, 0.0f, 1.0f);
     s.ping.opacity = std::clamp(s.ping.opacity, kMinOverlayOpacity, 1.0f);
     s.ping.scale = std::clamp(s.ping.scale, 0.6f, 2.5f);
@@ -185,12 +213,8 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     config::write_keys<AuraSettings>(kAuraKeys, s.auras, auras);
     auras["watch"] = write_codes(s.auras.watch);
     auras["hidden"] = write_codes(s.auras.hidden);
-    config::JsonValue::ObjectType pinned;
-    for (const auto& [cls, codes] : s.auras.pinned) {
-        if (cls == game::AionClass::Unknown || codes.empty()) continue;
-        pinned[std::string(game::class_name(cls))] = write_codes(codes);
-    }
-    auras["pinned"] = config::JsonValue(std::move(pinned));
+    auras["pinned"] = write_pins(s.auras.pinned);
+    auras["pinned_cooldowns"] = write_pins(s.auras.pinned_cooldowns);
     root[kAuras] = std::move(auras);
     config::JsonValue ping;
     config::write_keys<PingSettings>(kPingKeys, s.ping, ping);
@@ -224,6 +248,7 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     s.auras.watch = read_watch(json[kAuras]["watch"]);
     s.auras.hidden = read_watch(json[kAuras]["hidden"]);
     s.auras.pinned = read_pins(json[kAuras]["pinned"]);
+    s.auras.pinned_cooldowns = read_pins(json[kAuras]["pinned_cooldowns"]);
     config::read_keys<PingSettings>(kPingKeys, json[kPing], s.ping);
     read_legacy_opacity(json[kPing], s.ping.background_opacity, s.ping.opacity);
     config::read_keys<PowerSettings>(kPowerKeys, json[kPower], s.power);
