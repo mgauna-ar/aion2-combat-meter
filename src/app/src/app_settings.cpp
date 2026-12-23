@@ -13,7 +13,6 @@ namespace {
 constexpr const char* kWindow = "app";
 constexpr const char* kCapture = "capture";
 constexpr const char* kOverlay = "overlay";
-constexpr const char* kAuras = aion2::plugins::AURAS.config_section;
 constexpr const char* kPing = aion2::plugins::PING.config_section;
 constexpr const char* kPower = aion2::plugins::COMBAT_POWER.config_section;
 constexpr const char* kPvp = aion2::plugins::PVP.config_section;
@@ -30,80 +29,6 @@ bool plausible_exe_name(const std::string& name) {
     });
 }
 
-/// The watch list's codes, and the hide list's: whole numbers that fit a u32, each once, at most
-/// kMaxWatchedEffects. Anything else in a hand-edited file is dropped.
-std::vector<uint32_t> read_watch(const config::JsonValue& json) {
-    std::vector<uint32_t> out;
-    if (!json.is_array()) return out;
-    for (const config::JsonValue& v : json.as_array()) {
-        if (!v.is_number()) continue;
-        const double d = v.as_double();
-        if (d < 1.0 || d > 4294967295.0 || d != static_cast<double>(static_cast<uint64_t>(d))) continue;
-        const auto code = static_cast<uint32_t>(d);
-        if (std::find(out.begin(), out.end(), code) == out.end()) out.push_back(code);
-        if (out.size() == kMaxWatchedEffects) break;
-    }
-    return out;
-}
-
-/// A list of codes, as the watch list is written.
-config::JsonValue write_codes(const std::vector<uint32_t>& codes) {
-    config::JsonValue::ArrayType out;
-    for (const uint32_t code : codes) out.emplace_back(static_cast<double>(code));
-    return config::JsonValue(std::move(out));
-}
-
-using ClassCodes = std::map<game::AionClass, std::vector<uint32_t>>;
-
-/// The pins, or the picked cooldowns, by class name ({"Templar": [12780000]}): a name
-/// game::class_from_name does not know is dropped, and each list is read as the watch
-/// list is.
-ClassCodes read_pins(const config::JsonValue& json) {
-    ClassCodes out;
-    if (!json.is_object()) return out;
-    for (const auto& [name, list] : json.as_object()) {
-        const game::AionClass cls = game::class_from_name(name);
-        if (cls == game::AionClass::Unknown) continue;
-        std::vector<uint32_t> codes = read_watch(list);
-        // "Elementalist" and the older "Spiritmaster" are one class: the first wins.
-        if (!codes.empty()) out.try_emplace(cls, std::move(codes));
-    }
-    return out;
-}
-
-/// The same lists, as read_pins reads them; a class with none is not written.
-config::JsonValue write_pins(const ClassCodes& pins) {
-    config::JsonValue::ObjectType out;
-    for (const auto& [cls, codes] : pins) {
-        if (cls == game::AionClass::Unknown || codes.empty()) continue;
-        out[std::string(game::class_name(cls))] = write_codes(codes);
-    }
-    return config::JsonValue(std::move(out));
-}
-
-/// Drops the classes with no code, and codes past kMaxWatchedEffects.
-void trim_pins(ClassCodes& pins) {
-    for (auto it = pins.begin(); it != pins.end();) {
-        if (it->first == game::AionClass::Unknown || it->second.empty()) {
-            it = pins.erase(it);
-            continue;
-        }
-        if (it->second.size() > kMaxWatchedEffects) it->second.resize(kMaxWatchedEffects);
-        ++it;
-    }
-}
-
-const std::vector<uint32_t>& codes_for(const ClassCodes& pins, game::AionClass cls) {
-    static const std::vector<uint32_t> kNone;
-    if (cls == game::AionClass::Unknown) return kNone;
-    const auto it = pins.find(cls);
-    return it != pins.end() ? it->second : kNone;
-}
-
-/// The Auras plugin's switch before it was a plugin: `auras.visible`, the overlay's
-/// own switch in 0.2.0. A file written since has `plugin_enabled` instead.
-constexpr const char* kLegacyAurasVisible = "visible";
-
 void write_switches(const aion2::plugins::PluginSwitches& on, config::JsonValue& root) {
     for (const auto& d : aion2::plugins::ALL) root[d.config_section][aion2::plugins::MASTER_SWITCH_KEY] = on.enabled(d.id);
 }
@@ -114,8 +39,6 @@ aion2::plugins::PluginSwitches read_switches(const config::JsonValue& root) {
         const config::JsonValue& section = root[d.config_section];
         if (section[aion2::plugins::MASTER_SWITCH_KEY].is_bool()) {
             on.set(d.id, section[aion2::plugins::MASTER_SWITCH_KEY].as_bool());
-        } else if (d.id == aion2::plugins::PluginId::Auras && section[kLegacyAurasVisible].is_bool()) {
-            on.set(d.id, section[kLegacyAurasVisible].as_bool());
         }
     }
     return on;
@@ -133,14 +56,6 @@ void read_legacy_opacity(const config::JsonValue& section, float& background, fl
 
 } // namespace
 
-const std::vector<uint32_t>& pins_for(const AuraSettings& settings, game::AionClass cls) {
-    return codes_for(settings.pinned, cls);
-}
-
-const std::vector<uint32_t>& cooldown_picks_for(const AuraSettings& settings, game::AionClass cls) {
-    return codes_for(settings.pinned_cooldowns, cls);
-}
-
 void sanitize(AppSettings& s) {
     s.capture.server_port = std::clamp(s.capture.server_port, 1, 65535);
     if (!plausible_exe_name(s.capture.game_process)) s.capture.game_process = CaptureSettings{}.game_process;
@@ -151,20 +66,6 @@ void sanitize(AppSettings& s) {
     s.overlay.height = std::clamp(s.overlay.height, 90, 4000);
     s.overlay.max_rows = std::clamp(s.overlay.max_rows, 1, 24);
     s.overlay.hide_after_combat_s = std::clamp(s.overlay.hide_after_combat_s, 0.0f, 600.0f);
-    s.auras.background_opacity = std::clamp(s.auras.background_opacity, 0.0f, 1.0f);
-    s.auras.opacity = std::clamp(s.auras.opacity, kMinOverlayOpacity, 1.0f);
-    s.auras.scale = std::clamp(s.auras.scale, 0.6f, 2.5f);
-    s.auras.width = std::clamp(s.auras.width, 160, 4000);
-    s.auras.height = std::clamp(s.auras.height, 90, 4000);
-    s.auras.min_buff_s = std::clamp(s.auras.min_buff_s, 0.0f, 60.0f);
-    s.auras.min_duration_s = std::clamp(s.auras.min_duration_s, 0.0f, 60.0f);
-    s.auras.min_cooldown_s = std::clamp(s.auras.min_cooldown_s, 0.0f, 120.0f);
-    s.auras.icon_size = std::clamp(s.auras.icon_size, kMinAuraIcon, kMaxAuraIcon);
-    s.auras.low_hp_percent = std::clamp(s.auras.low_hp_percent, 5, 90);
-    if (s.auras.watch.size() > kMaxWatchedEffects) s.auras.watch.resize(kMaxWatchedEffects);
-    if (s.auras.hidden.size() > kMaxWatchedEffects) s.auras.hidden.resize(kMaxWatchedEffects);
-    trim_pins(s.auras.pinned);
-    trim_pins(s.auras.pinned_cooldowns);
     s.ping.background_opacity = std::clamp(s.ping.background_opacity, 0.0f, 1.0f);
     s.ping.opacity = std::clamp(s.ping.opacity, kMinOverlayOpacity, 1.0f);
     s.ping.scale = std::clamp(s.ping.scale, 0.6f, 2.5f);
@@ -209,13 +110,6 @@ config::JsonValue settings_to_json(const AppSettings& s) {
     config::JsonValue overlay;
     config::write_keys<OverlaySettings>(kOverlayKeys, s.overlay, overlay);
     root[kOverlay] = std::move(overlay);
-    config::JsonValue auras;
-    config::write_keys<AuraSettings>(kAuraKeys, s.auras, auras);
-    auras["watch"] = write_codes(s.auras.watch);
-    auras["hidden"] = write_codes(s.auras.hidden);
-    auras["pinned"] = write_pins(s.auras.pinned);
-    auras["pinned_cooldowns"] = write_pins(s.auras.pinned_cooldowns);
-    root[kAuras] = std::move(auras);
     config::JsonValue ping;
     config::write_keys<PingSettings>(kPingKeys, s.ping, ping);
     root[kPing] = std::move(ping);
@@ -243,12 +137,6 @@ AppSettings settings_from_json(const config::JsonValue& json) {
     if (json[kCapture]["game_process"].is_string()) s.capture.game_process = json[kCapture]["game_process"].as_string();
     config::read_keys<OverlaySettings>(kOverlayKeys, json[kOverlay], s.overlay);
     read_legacy_opacity(json[kOverlay], s.overlay.background_opacity, s.overlay.opacity);
-    config::read_keys<AuraSettings>(kAuraKeys, json[kAuras], s.auras);
-    read_legacy_opacity(json[kAuras], s.auras.background_opacity, s.auras.opacity);
-    s.auras.watch = read_watch(json[kAuras]["watch"]);
-    s.auras.hidden = read_watch(json[kAuras]["hidden"]);
-    s.auras.pinned = read_pins(json[kAuras]["pinned"]);
-    s.auras.pinned_cooldowns = read_pins(json[kAuras]["pinned_cooldowns"]);
     config::read_keys<PingSettings>(kPingKeys, json[kPing], s.ping);
     read_legacy_opacity(json[kPing], s.ping.background_opacity, s.ping.opacity);
     config::read_keys<PowerSettings>(kPowerKeys, json[kPower], s.power);

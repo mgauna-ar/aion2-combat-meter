@@ -6,7 +6,7 @@
 namespace aion2::game {
 
 /**
- * @brief A feature the capture feeds: the combat meter, the auras.
+ * @brief A feature the capture feeds: the combat meter, the ping.
  *
  * The pipeline hands every plugin that is switched on each parsed event and the
  * passing capture time, on the engine thread (or the replay tool's only one). A

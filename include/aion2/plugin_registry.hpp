@@ -10,7 +10,6 @@ namespace aion2::plugins {
 
 enum class PluginId : uint8_t {
     CombatMeter,
-    Auras,
     Ping,
     CombatPower,
     Pvp,
@@ -33,14 +32,6 @@ inline constexpr PluginDescriptor COMBAT_METER{
     "Damage, healing and damage taken per player, per fight, with a saved history",
     "meter",
     true,
-};
-
-inline constexpr PluginDescriptor AURAS{
-    PluginId::Auras,
-    "Auras",
-    "Your buffs and debuffs, yours on the boss, your cooldowns and alerts, in an overlay of their own",
-    "auras",
-    false,
 };
 
 inline constexpr PluginDescriptor PING{
@@ -71,13 +62,12 @@ inline constexpr PluginDescriptor PVP{
 inline constexpr const char* MASTER_SWITCH_KEY = "plugin_enabled";
 
 /// Every plugin, in the order the app lists them.
-inline constexpr std::array ALL{COMBAT_METER, AURAS, PING, COMBAT_POWER, PVP};
+inline constexpr std::array ALL{COMBAT_METER, PING, COMBAT_POWER, PVP};
 
 /// Which plugins are switched on: the settings' master switches, and what the
 /// pipeline feeds.
 struct PluginSwitches {
     bool combat_meter{COMBAT_METER.enabled_by_default};
-    bool auras{AURAS.enabled_by_default};
     bool ping{PING.enabled_by_default};
     bool combat_power{COMBAT_POWER.enabled_by_default};
     bool pvp{PVP.enabled_by_default};
@@ -85,7 +75,6 @@ struct PluginSwitches {
     [[nodiscard]] constexpr bool enabled(PluginId id) const noexcept {
         switch (id) {
             case PluginId::CombatMeter: return combat_meter;
-            case PluginId::Auras: return auras;
             case PluginId::Ping: return ping;
             case PluginId::CombatPower: return combat_power;
             case PluginId::Pvp: return pvp;
@@ -95,7 +84,6 @@ struct PluginSwitches {
     constexpr void set(PluginId id, bool on) noexcept {
         switch (id) {
             case PluginId::CombatMeter: combat_meter = on; break;
-            case PluginId::Auras: auras = on; break;
             case PluginId::Ping: ping = on; break;
             case PluginId::CombatPower: combat_power = on; break;
             case PluginId::Pvp: pvp = on; break;
@@ -106,7 +94,7 @@ struct PluginSwitches {
 };
 
 /// Every plugin on: the replay tool's and the tests' pipeline.
-inline constexpr PluginSwitches ALL_ON{true, true, true, true, true};
+inline constexpr PluginSwitches ALL_ON{true, true, true, true};
 
 /// The descriptor for `id`.
 [[nodiscard]] constexpr const PluginDescriptor& find(PluginId id) noexcept {

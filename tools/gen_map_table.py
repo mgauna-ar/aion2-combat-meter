@@ -61,10 +61,10 @@ DUNGEON = "dungeon"
 
 # questlog.gg's difficulty, as aion2.app names the tier, by category: read off the
 # maps both sites give. A party dungeon's "hard" is aion2.app's "Stage N", which
-# questlog.gg does not number, so it has no entry here.
+# questlog.gg numbers otherwise in two dungeons, so it has no entry here.
 QUESTLOG_TIERS = {
     "party": {"easy": "Exploration", "normal": "Conquest", "advanced": "Conquest [Hard]"},
-    "raid": {"easy": "Easy", "normal": "Conquest", "advanced": "Conquest [Hard]"},
+    "raid": {"easy": "Exploration", "normal": "Conquest", "advanced": "Conquest [Hard]"},
     "awaken": {"easy": "Easy", "normal": "Normal", "hard": "Hard", "extreme": "Challenge"},
     "matching": {"easy": "Exploration", "normal": "Conquest", "hard": "Hard",
                  "extreme": "Extreme", "despair": "Despair", "hell": "Hell"},

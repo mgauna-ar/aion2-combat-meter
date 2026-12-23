@@ -48,14 +48,9 @@ struct OverlayConditions {
 /// overlay is locked: an unlocked overlay can always be found and dragged back.
 [[nodiscard]] bool overlay_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
 
-/// Whether the aura overlay shows now: the Auras plugin's master switch first, then,
-/// while it is locked, its own hide_when_game_unfocused and show_in_dungeons_only.
-/// Its effects matter out of combat too, so it has no show_in_combat_only.
-[[nodiscard]] bool auras_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
-
 /// Whether the ping overlay shows now: the Ping plugin's master switch first, then,
 /// while it is locked, its own hide_when_game_unfocused and show_in_dungeons_only.
-/// Lag matters out of combat too, so it has no show_in_combat_only either.
+/// Lag matters out of combat too, so it has no show_in_combat_only.
 [[nodiscard]] bool ping_shown(const AppSettings& settings, const OverlayConditions& now) noexcept;
 
 /// Whether the combat power overlay shows now: the Combat Power plugin's master

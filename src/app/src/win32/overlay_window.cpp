@@ -24,14 +24,11 @@ namespace {
 constexpr const wchar_t* kWindowClass = L"Aion2CombatMeterOverlay";
 constexpr int kMinWidth = 160;
 constexpr int kMinHeight = 90;
-/// The aura overlay's default spot: under the meter overlay's default one.
-constexpr int kAuraDefaultY = 440;
-/// The ping overlay's: right of the meter overlay's default one, at its top.
+/// The ping overlay's default spot: right of the meter overlay's default one, at its top.
 constexpr int kPingDefaultX = 490;
 /// The combat power overlay's: right of the ping overlay's default one.
 constexpr int kPowerDefaultX = 720;
-/// The PvP overlay's: under the ping overlay's default one, right of the aura
-/// overlay's.
+/// The PvP overlay's: under the ping overlay's default one.
 constexpr int kPvpDefaultX = 490;
 constexpr int kPvpDefaultY = 370;
 
@@ -83,19 +80,6 @@ OverlayPlacement placement_of(const OverlaySettings& s, bool plugin_enabled) {
     p.y = s.y;
     p.width = s.width;
     p.height = s.height;
-    return p;
-}
-
-OverlayPlacement placement_of(const AuraSettings& s, bool plugin_enabled) {
-    OverlayPlacement p;
-    p.locked = s.locked;
-    p.visible = plugin_enabled;
-    p.scale = s.scale;
-    p.x = s.x;
-    p.y = s.y;
-    p.width = s.width;
-    p.height = s.height;
-    p.default_y = kAuraDefaultY;
     return p;
 }
 

@@ -21,15 +21,6 @@ bool overlay_shown(const AppSettings& settings, const OverlayConditions& now) no
     return true;
 }
 
-bool auras_shown(const AppSettings& settings, const OverlayConditions& now) noexcept {
-    const AuraSettings& a = settings.auras;
-    if (!settings.plugins.auras) return false;
-    if (!a.locked) return true;
-    if (a.hide_when_game_unfocused && !now.game_in_front) return false;
-    if (a.show_in_dungeons_only && !now.in_dungeon) return false;
-    return true;
-}
-
 bool ping_shown(const AppSettings& settings, const OverlayConditions& now) noexcept {
     const PingSettings& p = settings.ping;
     if (!settings.plugins.ping) return false;

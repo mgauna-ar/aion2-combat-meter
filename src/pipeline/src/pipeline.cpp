@@ -40,7 +40,6 @@ void Pipeline::on_frame(const proto::Frame& frame) {
         } else {
             keep_for_meter(e);
         }
-        if (m_plugins.auras) m_auras.on_event(e);
         if (m_plugins.ping) m_ping.on_event(e);
         if (m_plugins.combat_power) m_power.on_event(e);
         if (m_plugins.pvp) {
@@ -104,7 +103,6 @@ void Pipeline::tick(Micros now) {
         m_engine.set_capture_counters(capture_totals());
         m_engine.tick(now);
     }
-    if (m_plugins.auras) m_auras.tick(now);
     if (m_plugins.ping) m_ping.tick(now);
     if (m_plugins.combat_power) m_power.tick(now);
     if (m_plugins.pvp) m_pvp.tick(now);
@@ -126,7 +124,6 @@ void Pipeline::set_plugins(const aion2::plugins::PluginSwitches& on, Micros now)
         // been; the rest it learns as a meter started mid-visit does.
         for (const proto::ParsedEvent& e : std::exchange(m_kept_for_meter, {})) m_engine.on_event(e);
     }
-    if (m_plugins.auras && !on.auras) m_auras.clear();
     if (m_plugins.ping && !on.ping) m_ping.clear();
     if (m_plugins.combat_power && !on.combat_power) m_power.clear();
     if (m_plugins.pvp && !on.pvp) {
@@ -175,7 +172,6 @@ LiveSnapshot Pipeline::snapshot(Micros now) const {
     s.now = now;
     s.parse = m_parser.stats();
     s.capture_totals = capture_totals();
-    if (m_plugins.auras) s.auras = m_auras.snapshot(now);
     if (m_plugins.ping) s.ping = m_ping.snapshot(now);
     if (m_plugins.combat_power) s.power = m_power.snapshot(now);
     if (m_plugins.pvp) s.pvp = m_pvp.snapshot();

@@ -12,7 +12,7 @@ player and skill, its boss, and the saved history (`HistoryStore`, `fight_json`,
 and the Combat Meter page (`src/app/src/ui/view_meter.cpp`).
 
 **What it may use:** the protocol layer and the game data (`src/game`: skill, npc and
-map names, classes). Never the Auras plugin: the two do not know of each other. When it
+map names, classes). Never another plugin: they do not know of each other. When it
 is switched off the pipeline feeds it nothing; switching it off ends its live fight
 (`EndReason::Manual`), which is saved like any other. Switched back on, it is handed
 the last map load, own 33 36 and party roster it missed, in the order they came

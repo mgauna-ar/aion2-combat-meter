@@ -16,7 +16,6 @@ namespace aion2::app::ui {
 
 void render_dashboard(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_meter_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
-void render_auras_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_ping_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_power_page(const AppFrameInput& in, AppViewState& state, AppActions& out);
 void render_pvp_page(const AppFrameInput& in, AppViewState& state, AppActions& out);

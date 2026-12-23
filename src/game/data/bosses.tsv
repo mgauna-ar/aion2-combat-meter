@@ -4,7 +4,7 @@
 # (game::map_lists_bosses); a map with no rows goes by max HP and the spawn's
 # own mark (plugins/combat_meter/AGENTS.md, Boss).
 #
-# Source, retrieved 2026-12-19: questlog.gg's dungeon records
+# Source, retrieved 2026-12-23: questlog.gg's dungeon records
 # (questlog.gg/aion-2/en/db/dungeon/<id>), their bosses (dungeonHasBossNpcs).
 # Every party dungeon's and raid's tier lists them; the Awakening, matched, seal
 # and Ascension tiers list none. Regenerate with tools/gen_boss_table.py.

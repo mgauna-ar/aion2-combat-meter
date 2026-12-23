@@ -29,8 +29,8 @@ enum class Hotkey : int {
     EndFight = 3,
 };
 
-/// Where an overlay window starts, and how: from OverlaySettings, AuraSettings,
-/// PingSettings, PowerSettings or PvpSettings.
+/// Where an overlay window starts, and how: from OverlaySettings, PingSettings,
+/// PowerSettings or PvpSettings.
 struct OverlayPlacement {
     bool locked{false};
     bool visible{true};
@@ -46,11 +46,8 @@ struct OverlayPlacement {
 };
 
 /// An overlay starts hidden while its plugin is switched off (`plugin_enabled`); after
-/// that, overlay_shown(), auras_shown(), ping_shown(), power_shown() and pvp_shown() decide
-/// each frame.
+/// that, overlay_shown(), ping_shown(), power_shown() and pvp_shown() decide each frame.
 [[nodiscard]] OverlayPlacement placement_of(const OverlaySettings& s, bool plugin_enabled);
-/// Under the meter overlay's default spot. The Auras plugin's switch is its only one.
-[[nodiscard]] OverlayPlacement placement_of(const AuraSettings& s, bool plugin_enabled);
 /// Right of the meter overlay's default spot. The Ping plugin's switch is its only one.
 [[nodiscard]] OverlayPlacement placement_of(const PingSettings& s, bool plugin_enabled);
 /// Right of the ping overlay's default spot. The Combat Power plugin's switch is its
@@ -71,7 +68,7 @@ struct OverlayPlacement {
  * HTBOTTOMRIGHT. It is a separate window: nothing is drawn inside the game, which
  * needs borderless windowed mode for the overlay to show on top of it. It has its
  * own ImGui context, made current before every message and frame, beside the app
- * window's. The meter, aura, ping and combat power overlays are four of these; the
+ * window's. The meter, ping, combat power and PvP overlays are four of these; the
  * meter's holds the global hotkeys.
  */
 class OverlayWindow {
@@ -105,8 +102,7 @@ public:
     /// for a text line. The font atlas holds them at that size, rebuilt on a change.
     void set_icon_px(float px) noexcept { m_icon_px = px; }
 
-    /// Draws one frame with `draw` (draw_overlay, draw_auras, draw_ping, draw_power or
-    /// draw_pvp),
+    /// Draws one frame with `draw` (draw_overlay, draw_ping, draw_power or draw_pvp),
     /// which gets the settings' `scale` times the monitor's DPI scale, then fades the
     /// finished frame to `opacity` (the settings' whole-overlay opacity).
     OverlayActions render(float scale, float opacity, const std::function<OverlayActions(float scale)>& draw);

@@ -67,6 +67,8 @@ its network requests.
    (`item.list` with `"searchTerm":"Theostone"`).
 3. **Check the diff.** Renamed rows are expected. A class whose codes stopped starting
    with its two digits (`class_of_skill`) is not, and means the codes were renumbered.
+   A row both sites dropped is gone from the table: unless its skill's base row says the
+   same, put it back under `# By hand`, since captures and saved fights carry its hits.
 4. **Rebuild the icons**, when an icon column changed, here or in `effects.tsv` (3b) (`make test`'s `check-icons`
    fails until they are). Download every image the sheet needs, then pack them; it
    needs Pillow with WebP (`pip install pillow`):
@@ -194,34 +196,7 @@ A patch can add monsters and NPCs. Ones the meter cannot name read "NPC #2345678
 4. **Check the diff.** New ids are expected. A known id under another name is not, and
    means the ids were renumbered.
 
-## 6. Refresh the cooldowns
-
-A patch can change a cooldown or a specialty. The Auras plugin's cooldowns start from
-`plugins/auras/data/cooldowns.tsv`; a stale row makes them run long or short until the
-plugin learns the skill's quickest reuse again.
-
-1. **Download the records.** questlog.gg's record of each skill on its list (step 3's
-   list pages) gives the cooldown and the specialties. aion2.app's pages fill in the
-   skills it has no record of; each class's list gives them (Elementalist and
-   Gladiator have a second list page at the time of writing; add one for any class
-   whose list shows 60):
-   ```bash
-   mkdir -p /tmp/cooldowns/list /tmp/cooldowns/pages
-   python3 -c 'import json,glob; [print(r["id"]) for f in glob.glob("/tmp/skills/questlog*.json") for r in json.load(open(f))["result"]["data"]["pageData"]]' | sort -u > /tmp/cooldowns/questlog-ids.txt
-   while read -r id; do curl -sSL -G -o "/tmp/cooldowns/pages/$id.json" --data-urlencode "input={\"language\":\"en\",\"id\":\"$id\"}" "https://questlog.gg/aion-2/api/database/trpc/skill.get"; sleep 0.3; done < /tmp/cooldowns/questlog-ids.txt
-   for c in Gladiator Templar Assassin Ranger Sorcerer Elementalist Cleric Chanter Fighter; do for p in 1 2; do curl -sSL -o "/tmp/cooldowns/list/$c-$p.html" "https://aion2.app/db/skills?class=$c&page=$p"; sleep 1; done; done
-   grep -oh 'href="/db/skills/[0-9]*"' /tmp/cooldowns/list/*.html | grep -oE '[0-9]{8}' | sort -u | comm -23 - /tmp/cooldowns/questlog-ids.txt > /tmp/cooldowns/aion2app-ids.txt
-   while read -r id; do curl -sSL -o "/tmp/cooldowns/pages/$id.html" "https://aion2.app/db/skills/$id"; sleep 1; done < /tmp/cooldowns/aion2app-ids.txt
-   ```
-2. **Rebuild the table.** Run `python3 tools/gen_cooldown_table.py --import-pages /tmp/cooldowns/pages`.
-   It rewrites `plugins/auras/data/cooldowns.tsv` and `cooldown_table.inc`, and says
-   how many rows each site gave.
-3. **Check the diff.** Changed cooldowns and cuts are expected. Every row turning
-   A or S, or every cut vanishing, means a record's shape moved: look at one
-   record's `type` and `specializations` (`slot`, `specialized`), or for aion2.app's
-   rows one page's specialty rows, against the importer's patterns.
-
-## 7. Check and ship
+## 6. Check and ship
 
 1. Run `make fixtures`. Re-pin any `.expected.txt` whose change you have checked against
    the ground truth.

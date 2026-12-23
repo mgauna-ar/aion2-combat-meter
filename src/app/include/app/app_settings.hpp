@@ -3,15 +3,12 @@
 #include "aion2/plugin_registry.hpp"
 #include "common/config/json.hpp"
 #include "common/config/key_table.hpp"
-#include "game/classes.hpp"
 #include "meter/meter_settings.hpp"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
-#include <map>
 #include <string>
-#include <vector>
 
 namespace aion2::app {
 
@@ -71,73 +68,6 @@ struct OverlaySettings {
     bool show_in_dungeons_only{false};
     float hide_after_combat_s{5.0f};
     /// Hidden while neither the game nor one of the meter's windows is in front.
-    bool hide_when_game_unfocused{false};
-};
-
-/// The Auras plugin's overlay: the effects on the local player, and theirs on the
-/// enemy they fight, in a window of its own (aura_view.hpp). The plugin's master
-/// switch (AppSettings::plugins) shows and hides it.
-struct AuraSettings {
-    /// Locked: click-through, and cannot be moved or resized.
-    bool locked{false};
-    /// The panel behind the text and bars.
-    float background_opacity{0.55f};
-    /// The whole overlay, its bars, icons and text too: kMinOverlayOpacity to 1.
-    float opacity{1.0f};
-    float scale{1.0f};
-    /// Screen position and size; x and y of -1 place it under the meter's default spot.
-    int x{-1};
-    int y{-1};
-    int width{280};
-    int height{300};
-    /// Enemies' effects on the local player.
-    bool show_debuffs{true};
-    /// The local player's effects on the enemy they fight (auras::Entities::target).
-    bool show_target{true};
-    /// Effects with no end: passive skills' and the ones a login puts on.
-    bool show_permanent{false};
-    /// List every effect on the local player, rather than those worth a row
-    /// (listed_by_itself).
-    bool show_all_effects{false};
-    /// Buffs shorter than this are left out, but for one kept up by renewals.
-    float min_buff_s{5.0f};
-    /// Enemies' effects shorter than this are left out, and the local player's on
-    /// their target; with show_all_effects, any effect.
-    float min_duration_s{1.0f};
-    /// The local player's cooldowns, estimated (auras::CooldownTracker).
-    bool show_cooldowns{true};
-    /// Cooldowns shorter than this are left out: Dodge's, a combo's.
-    float min_cooldown_s{3.0f};
-    /// Icons in a grid instead of bars, as the game draws its own effects.
-    bool icons{false};
-    /// An icon's side in icons mode, in pixels before the scale: 20 to 64.
-    int icon_size{36};
-    /// Light up the local player's chain skills while the server offers them (18 38).
-    bool show_chains{true};
-    /// Show a cooldown coming back: a "Ready" bar for a moment, or a lit icon.
-    bool show_ready{true};
-    /// Flag the local player's HP below low_hp_percent of their max.
-    bool low_hp_alert{true};
-    int low_hp_percent{30};
-    /// Effects (game::effect_key) to flag while they are not on the local player.
-    /// Not in the key table: a list. Read and written by hand in app_settings.cpp.
-    std::vector<uint32_t> watch;
-    /// Effects (game::effect_key) the overlay leaves out, on the local player and on
-    /// their target: a proc that comes and goes all fight. A list, as watch is.
-    std::vector<uint32_t> hidden;
-    /// Effects (game::effect_key) pinned, per class, in the order pinned: each has a
-    /// slot of its own on the overlay (pinned_slots). Lists, as watch is, keyed by
-    /// class; none under Unknown.
-    std::map<game::AionClass, std::vector<uint32_t>> pinned;
-    /// Once the class being played has any pin, the other effects on the local player
-    /// leave the overlay, all but enemies'.
-    bool pins_only{true};
-    /// Skills (game::skill_base) picked for the Cooldowns list, per class, in the
-    /// order picked: once the class being played has any, it lists no other.
-    std::map<game::AionClass, std::vector<uint32_t>> pinned_cooldowns;
-    /// As the meter overlay's: while locked, only in a dungeon, and hidden while
-    /// neither the game nor one of the meter's windows is in front.
-    bool show_in_dungeons_only{false};
     bool hide_when_game_unfocused{false};
 };
 
@@ -292,14 +222,12 @@ struct WindowSettings {
 
 struct AppSettings {
     /// Each plugin's master switch, `plugin_enabled` in its section (the descriptor's
-    /// config_section). Not in the key tables: written by hand in app_settings.cpp,
-    /// which also reads the Auras plugin's older `auras.visible`. Spelled from aion2::
-    /// for the same reason as `meter` below.
+    /// config_section). Not in the key tables: written by hand in app_settings.cpp.
+    /// Spelled from aion2:: for the same reason as `meter` below.
     aion2::plugins::PluginSwitches plugins;
     WindowSettings window;
     CaptureSettings capture;
     OverlaySettings overlay;
-    AuraSettings auras;
     PingSettings ping;
     PowerSettings power;
     PvpSettings pvp;
@@ -343,34 +271,6 @@ inline constexpr std::array<config::ConfigKey<OverlaySettings>, 28> kOverlayKeys
     config::field<OverlaySettings, &OverlaySettings::hide_after_combat_s>("hide_after_combat_s"),
     config::field<OverlaySettings, &OverlaySettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
     config::field<OverlaySettings, &OverlaySettings::show_in_dungeons_only>("show_in_dungeons_only"),
-}};
-
-inline constexpr std::array<config::ConfigKey<AuraSettings>, 25> kAuraKeys{{
-    config::field<AuraSettings, &AuraSettings::locked>("locked"),
-    config::field<AuraSettings, &AuraSettings::background_opacity>("background_opacity"),
-    config::field<AuraSettings, &AuraSettings::opacity>("opacity"),
-    config::field<AuraSettings, &AuraSettings::scale>("scale"),
-    config::field<AuraSettings, &AuraSettings::x>("x"),
-    config::field<AuraSettings, &AuraSettings::y>("y"),
-    config::field<AuraSettings, &AuraSettings::width>("width"),
-    config::field<AuraSettings, &AuraSettings::height>("height"),
-    config::field<AuraSettings, &AuraSettings::show_debuffs>("show_debuffs"),
-    config::field<AuraSettings, &AuraSettings::show_target>("show_target"),
-    config::field<AuraSettings, &AuraSettings::show_permanent>("show_permanent"),
-    config::field<AuraSettings, &AuraSettings::show_all_effects>("show_all_effects"),
-    config::field<AuraSettings, &AuraSettings::min_buff_s>("min_buff_s"),
-    config::field<AuraSettings, &AuraSettings::min_duration_s>("min_duration_s"),
-    config::field<AuraSettings, &AuraSettings::pins_only>("pins_only"),
-    config::field<AuraSettings, &AuraSettings::show_cooldowns>("show_cooldowns"),
-    config::field<AuraSettings, &AuraSettings::min_cooldown_s>("min_cooldown_s"),
-    config::field<AuraSettings, &AuraSettings::icons>("icons"),
-    config::field<AuraSettings, &AuraSettings::icon_size>("icon_size"),
-    config::field<AuraSettings, &AuraSettings::show_chains>("show_chains"),
-    config::field<AuraSettings, &AuraSettings::show_ready>("show_ready"),
-    config::field<AuraSettings, &AuraSettings::low_hp_alert>("low_hp_alert"),
-    config::field<AuraSettings, &AuraSettings::low_hp_percent>("low_hp_percent"),
-    config::field<AuraSettings, &AuraSettings::show_in_dungeons_only>("show_in_dungeons_only"),
-    config::field<AuraSettings, &AuraSettings::hide_when_game_unfocused>("hide_when_game_unfocused"),
 }};
 
 inline constexpr std::array<config::ConfigKey<PingSettings>, 14> kPingKeys{{
@@ -431,20 +331,6 @@ inline constexpr std::array<config::ConfigKey<PvpSettings>, 15> kPvpKeys{{
 /// The ping thresholds' range, in ms. The red one is never under the amber one.
 inline constexpr int kMinPingThreshold = 10;
 inline constexpr int kMaxPingThreshold = 1000;
-
-/// Most effects a watch list holds, and a hide list, and one class's pins or picked
-/// cooldowns.
-inline constexpr size_t kMaxWatchedEffects = 64;
-
-/// The effects pinned for `cls`: none for Unknown, or for a class with none.
-[[nodiscard]] const std::vector<uint32_t>& pins_for(const AuraSettings& settings, game::AionClass cls);
-/// The cooldowns picked for `cls`, the same.
-[[nodiscard]] const std::vector<uint32_t>& cooldown_picks_for(const AuraSettings& settings, game::AionClass cls);
-
-/// An aura icon's side, in pixels before the scale. The sheet's icons are 40 px, so
-/// a larger one is drawn stretched.
-inline constexpr int kMinAuraIcon = 20;
-inline constexpr int kMaxAuraIcon = 64;
 
 inline constexpr std::array<config::ConfigKey<HistorySettings>, 1> kHistoryKeys{{
     config::field<HistorySettings, &HistorySettings::max_fights>("max_fights"),

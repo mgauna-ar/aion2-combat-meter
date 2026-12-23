@@ -194,18 +194,6 @@ void hairline() {
     ImGui::Dummy(ImVec2(width, 1.0f));
 }
 
-void section_title(const std::string& title, float scale) {
-    const CaptionScope caption;
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const float width = ImGui::GetContentRegionAvail().x;
-    ImGui::TextColored(rgba(colors::TextDim), "%s", title.c_str());
-    const float x0 = ImGui::GetItemRectMax().x + 7.0f * scale;
-    const float y = std::round(p.y + ImGui::GetTextLineHeight() * 0.5f) + 1.0f;
-    if (x0 < p.x + width) {
-        ImGui::GetWindowDrawList()->AddLine(ImVec2(x0, y), ImVec2(p.x + width, y), u32(colors::Text, 0.10f), 1.0f);
-    }
-}
-
 void finish_header(const HeaderButtons& b, OverlayActions& out) {
     const float text_end_x = ImGui::GetItemRectMax().x;
     const char* app_label = ICON_SETTINGS "##app";

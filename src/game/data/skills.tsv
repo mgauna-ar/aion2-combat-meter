@@ -6,7 +6,7 @@
 # name. The third column, when there is one, names the skill's icon, which
 # tools/gen_icon_sheet.py packs for the app.
 #
-# Sources, retrieved 2026-12-17: questlog.gg's skill database
+# Sources, retrieved 2026-12-23: questlog.gg's skill database
 # (questlog.gg/aion-2/en/db/skills), English names as it lists them; and
 # aion2.app's (aion2.app/db/skills) for the skills questlog.gg does not list
 # (Dodge, the weapons, the Elementalist's spirits), which the site says it
@@ -54,7 +54,6 @@
 11130000	Armor of Balance	ICON_GL_SKILL_013
 11140000	Intimidating Roar	ICON_GL_SKILL_014
 11170000	Overhead Slam	ICON_GL_SKILL_017
-11170037	Overhead Slam	ICON_GL_SKILL_017
 11180000	Reckless Strike	ICON_GL_SKILL_018
 11190000	Leaping Slam	ICON_GL_SKILL_019
 11200000	Ankle Slice	ICON_GL_SKILL_020
@@ -72,7 +71,7 @@
 11320000	Wrath Burst	ICON_GL_SKILL_044
 11330000	Madness Blow	ICON_GL_SKILL_015
 11340000	Lifestealing Blade	ICON_GL_SKILL_034
-11350000	Wrathful Strike	ICON_GL_SKILL_019
+11350000	Wrathful Strike	ICON_GL_SKILL_022
 11360000	Rush Strike	ICON_GL_SKILL_036
 11370000	Forced Fall	ICON_GL_SKILL_016
 11380000	Tenaciousness	ICON_GL_SKILL_038
@@ -150,7 +149,6 @@
 13090000	Shadowblade Pursuit	ICON_AS_SKILL_017
 13100000	Savage Roar	ICON_AS_SKILL_009
 13110000	Savage Back Kick	ICON_AS_SKILL_010
-13120000	Savage Smash	ICON_AS_SKILL_011
 13130000	Insignia Explosion	ICON_AS_SKILL_013
 13140000	Shadowstep	ICON_AS_SKILL_014
 13150000	Frenzied Accord	ICON_AS_SKILL_015
@@ -338,7 +336,7 @@
 16257000	Use Spirit Summon Skill
 16260000	Magic Block	ICON_EL_SKILL_026
 16270000	Elemental Replenishment	ICON_TE_SKILL_003
-16280000	Continuous Impact	ICON_CL_SKILL_030
+16280000	Continuous Impact	ICON_CL_SKILL_029
 16290000	Dismiss: Fire Spirit	ICON_EL_SKILL_029
 16290001	Dismiss: Water Spirit	ICON_EL_SKILL_029
 16290002	Dismiss: Earth Spirit	ICON_EL_SKILL_029
@@ -456,13 +454,25 @@
 19050000	Cross Hook	ICON_GT_SKILL_005
 19060000	Haymaker	ICON_GT_SKILL_006
 19070000	Whirlwind	ICON_GT_SKILL_007
+19080000	Whirlwind [Rampage]	ICON_GT_SKILL_008
 19090000	Ground Smash	ICON_GT_SKILL_009
+19100000	Ground Smash [Rampage]	ICON_GT_SKILL_010
+19110000	Relentless Kick	ICON_GT_SKILL_011
+19120000	Relentless Kick [Rampage]	ICON_GT_SKILL_012
 19130000	Rampage	ICON_GT_SKILL_013
+19140000	Rampage	ICON_GT_SKILL_014
+19150000	Ascending Blow [Rampage]	ICON_GT_SKILL_015
 19160000	Ascending Blow	ICON_GT_SKILL_016
 19170000	Sweeping Kick	ICON_GT_SKILL_017
+19180000	Sweeping Kick [Rampage]	ICON_GT_SKILL_017
+19190000	Exploding Fist [Rampage]	ICON_GT_SKILL_019
 19200000	Exploding Fist	ICON_GT_SKILL_020
+19210000	Phantom Kick [Rampage]	ICON_GT_SKILL_022
+19220000	Phantom Kick [Rampage]	ICON_GT_SKILL_022
 19230000	Shoulder Tackle	ICON_GT_SKILL_023
+19240000	Shoulder Tackle [Rampage]	ICON_GT_SKILL_023
 19250000	Typhoon Flurry	ICON_GT_SKILL_025
+19260000	Typhoon Flurry [Rampage]	ICON_GT_SKILL_025
 19270000	Hurricane Kick	ICON_GT_SKILL_027
 19280000	Ferocity	ICON_GT_SKILL_028
 19290000	Surging Cleave	ICON_GT_SKILL_029
@@ -470,6 +480,7 @@
 19310000	Pulverize	ICON_GT_SKILL_031
 19320000	Sever Bloodstream	ICON_GT_SKILL_032
 19330000	Phantom	ICON_GT_SKILL_033
+19340000	Circulation [Normal]	ICON_GT_SKILL_034
 19350000	Focused Block	ICON_GT_SKILL_035
 19360000	Unstoppable	ICON_GT_SKILL_036
 19370000	Full Force	ICON_GT_SKILL_037
@@ -478,8 +489,17 @@
 19400000	Time Bomb	ICON_GT_SKILL_040
 19410000	Rewind	ICON_GT_SKILL_041
 19420000	Chain Fist	ICON_GT_SKILL_042
+19430000	Chain Fist [Rampage]	ICON_GT_SKILL_042
+19440000	Phantom Kick [Rampage]	ICON_GT_SKILL_022
 19450000	Defiance	ICON_CO_SKILL_002
 19460000	Flash Step	ICON_GT_SKILL_046
+19470000	Shadowslicer	ICON_GT_SKILL_047
+19510000	Flurry [Rampage]	ICON_GT_SKILL_001
+19520000	Torrent [Rampage]	ICON_GT_SKILL_002
+19530000	Beatdown [Rampage]	ICON_GT_SKILL_003
+19540000	Roundhouse [Rampage]	ICON_GT_SKILL_004
+19550000	Cross Hook [Rampage]	ICON_GT_SKILL_005
+19560000	Haymaker [Rampage]	ICON_GT_SKILL_006
 19710000	Hold the Line	ICON_GT_SKILL_Passive_001
 19720000	Shatter Frontline	ICON_GT_SKILL_Passive_002
 19730000	Mental Conversion	ICON_GT_SKILL_Passive_003
@@ -527,3 +547,7 @@
 3000222	Theostone: Marchutan's Justice	Icon_Item_Usable_Godstone_WP_r_016
 3000223	Theostone: Yustiel's Compassion	Icon_Item_Usable_Godstone_WP_r_017
 3000224	Theostone: Beritra's Selfishness	Icon_Item_Usable_Godstone_WP_r_018
+#
+# A skill the sites dropped with the 23 December 2026 patch. Fights saved before it,
+# and captures, still carry its hits (13120250).
+13120000	Savage Smash	ICON_AS_SKILL_011

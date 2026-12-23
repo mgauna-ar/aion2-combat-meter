@@ -35,10 +35,10 @@ std::vector<meter::FightSummary> replay(const Bytes& bytes, Pipeline& p,
     return p.take_finished();
 }
 
-PipelineOptions only(bool meter, bool auras) {
+PipelineOptions only(bool meter, bool ping) {
     PipelineOptions o;
     o.plugins.combat_meter = meter;
-    o.plugins.auras = auras;
+    o.plugins.ping = ping;
     return o;
 }
 
@@ -160,18 +160,18 @@ TEST_CASE(Pipeline, APluginSwitchedOffGetsNothing) {
     Pipeline both;
     const auto fights = replay(session.pcapng, both);
     TEST_ASSERT_EQ(fights.size(), size_t{1});
-    TEST_ASSERT(!both.snapshot(end).auras.seen.empty());
+    TEST_ASSERT(!both.snapshot(end).ping.seconds.empty());
 
     Pipeline meter_only(only(true, false));
     const auto same = replay(session.pcapng, meter_only);
     TEST_ASSERT_EQ(same.size(), size_t{1});
     TEST_ASSERT_EQ(same[0].total_damage, fights[0].total_damage);
-    TEST_ASSERT(meter_only.snapshot(end).auras == auras::AuraSnapshot{});
+    TEST_ASSERT(meter_only.snapshot(end).ping.seconds.empty());
 
-    Pipeline auras_only(only(false, true));
-    TEST_ASSERT(replay(session.pcapng, auras_only).empty());
-    TEST_ASSERT(auras_only.snapshot(end).fight.id == 0);
-    TEST_ASSERT(auras_only.snapshot(end).auras.seen == both.snapshot(end).auras.seen);
+    Pipeline ping_only(only(false, true));
+    TEST_ASSERT(replay(session.pcapng, ping_only).empty());
+    TEST_ASSERT(ping_only.snapshot(end).fight.id == 0);
+    TEST_ASSERT_EQ(ping_only.snapshot(end).ping.seconds.size(), both.snapshot(end).ping.seconds.size());
 }
 
 TEST_CASE(Pipeline, TheMapAndTheLocalNameDoNotHangOnTheMeter) {
@@ -180,8 +180,8 @@ TEST_CASE(Pipeline, TheMapAndTheLocalNameDoNotHangOnTheMeter) {
     const Micros in_dungeon = kStartMs * kMicrosPerMilli + 30 * kMicrosPerSecond;
     const Micros end = kStartMs * kMicrosPerMilli + 80 * kMicrosPerSecond;
     PipelineOptions none = only(false, false);
-    none.plugins.ping = false;
     none.plugins.combat_power = false;
+    none.plugins.pvp = false;
     Pipeline p(none);
     uint32_t map_then = 0;
     (void)replay(session.pcapng, p, [&](Micros ts) {
@@ -192,7 +192,7 @@ TEST_CASE(Pipeline, TheMapAndTheLocalNameDoNotHangOnTheMeter) {
     TEST_ASSERT_EQ(p.snapshot(end).local_name, std::string("Ariel"));
 }
 
-TEST_CASE(Pipeline, SwitchingTheMeterOffEndsItsFightAndTheAurasForget) {
+TEST_CASE(Pipeline, SwitchingTheMeterOffEndsItsFightAndThePingForgets) {
     const Session session = boss_session();
     const Micros cut = kStartMs * kMicrosPerMilli + from_seconds(session.truth.first_hit_s + 1.0);
     Pipeline p;
@@ -201,9 +201,9 @@ TEST_CASE(Pipeline, SwitchingTheMeterOffEndsItsFightAndTheAurasForget) {
         if (switched || ts < cut) return;
         switched = true;
         TEST_ASSERT(p.snapshot(ts).fight.live);
-        TEST_ASSERT(!p.snapshot(ts).auras.seen.empty());
+        TEST_ASSERT(!p.snapshot(ts).ping.seconds.empty());
         p.set_plugins(aion2::plugins::PluginSwitches{false, false}, ts);
-        TEST_ASSERT(p.snapshot(ts).auras == auras::AuraSnapshot{});
+        TEST_ASSERT(p.ping_plugin().snapshot(ts).seconds.empty());
     });
     TEST_ASSERT(switched);
     TEST_ASSERT_EQ(fights.size(), size_t{1});
@@ -428,25 +428,4 @@ TEST_CASE(Pipeline, AClosedConnectionIsNoStallForThePing) {
         TEST_ASSERT(ended.seconds.back().late_ms < 1.0f);
         TEST_ASSERT_FALSE(ended.has_jitter);
     }
-}
-
-TEST_CASE(Pipeline, TheAurasSeeTheLocalPlayersHpAndChainSkills) {
-    const Session session = boss_session();
-    const Micros scene = kStartMs * kMicrosPerMilli + 30 * kMicrosPerSecond;
-    const Micros later = kStartMs * kMicrosPerMilli + 45 * kMicrosPerSecond;
-    Pipeline p;
-    auras::AuraSnapshot at_scene;
-    auras::AuraSnapshot after;
-    (void)replay(session.pcapng, p, [&](Micros ts) {
-        if (ts >= scene && at_scene.max_hp == 0) at_scene = p.snapshot(ts).auras;
-        if (ts >= later && after.max_hp == 0) after = p.snapshot(ts).auras;
-    });
-    // At 30 s: her max from her login, her HP after the hit, and the chain on offer.
-    TEST_ASSERT_EQ(at_scene.max_hp, kMeMaxHp);
-    TEST_ASSERT_EQ(at_scene.hp, uint64_t{6'100});
-    TEST_ASSERT_EQ(at_scene.chains.size(), size_t{1});
-    TEST_ASSERT_EQ(at_scene.chains[0].label, std::string("Burst"));
-    // By 45 s both offers were withdrawn, and her HP is full again.
-    TEST_ASSERT(after.chains.empty());
-    TEST_ASSERT_EQ(after.hp, kMeMaxHp);
 }

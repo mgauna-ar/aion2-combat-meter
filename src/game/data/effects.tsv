@@ -6,7 +6,7 @@
 # tools/gen_icon_sheet.py packs for the app.
 #
 # Source: questlog.gg's status-effect database
-# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-17. English names as
+# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-23. English names as
 # the site lists them. Regenerate with tools/gen_effect_table.py.
 100	Stun	other
 101	Trigger Activation	other

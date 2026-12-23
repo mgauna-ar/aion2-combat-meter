@@ -8,8 +8,6 @@ Each feature is a plugin with rules of its own, next to it. Read them before tou
 a plugin:
 - [`plugins/combat_meter/AGENTS.md`](plugins/combat_meter/AGENTS.md): fights, sides,
   the boss, the history;
-- [`plugins/auras/AGENTS.md`](plugins/auras/AGENTS.md): effects, the target, the
-  cooldown estimates;
 - [`plugins/ping/AGENTS.md`](plugins/ping/AGENTS.md): the ping off the game's own
   pong, the jitter, the counter offset;
 - [`plugins/combat_power/AGENTS.md`](plugins/combat_power/AGENTS.md): other players'
@@ -156,8 +154,9 @@ src/game/        aion2::game   what the game is, for every plugin
     data/effects.tsv → effect_table.inc first),
     map_names (data/maps.tsv → map_table.inc), npc_names (data/npcs.tsv → npc_table.inc),
     bosses (data/bosses.tsv → boss_table.inc: each dungeon's bosses, by npc code),
-    effect_book (the protocol's rules for effects: each plugin that reads them keeps one),
-    server_clock (the heartbeats' clock, for the ends effects state: the two books'),
+    effect_book (the protocol's rules for effects: the Combat Meter's uptimes keep one),
+    server_clock (the heartbeats' clock, for the ends effects state: this book's and the
+    next's),
     player_book (who is on the map, who of them is an enemy and who is transformed, by
     the same rule: the Combat Power and PvP plugins keep one each), abyss_ranks (the
     season's 19 ranks)
@@ -165,10 +164,6 @@ plugins/combat_meter/  aion2::meter (include prefix meter/; its AGENTS.md and RE
     types, combatant_registry, encounter_engine, meter_settings, fight_json,
     history_store, pull_grouping, fight_detail (what a fight keeps beyond its totals),
     timeline, death_log, effect_uptime
-plugins/auras/   aion2::auras (include prefix auras/; its AGENTS.md and README.md)
-    aura_plugin, entities (who is who, and the local player's HP), aura_tracker (effects
-    on everyone in view), cooldowns (data/cooldowns.tsv → cooldown_table.inc, and the
-    local player's tracker), chains (their chain skills on offer)
 plugins/ping/    aion2::ping (include prefix ping/; its AGENTS.md and README.md)
     ping_plugin, ping_tracker (the pong's round trip, the heartbeats' jitter and
     lateness, the graph's seconds)
@@ -183,10 +178,9 @@ src/pipeline/    aion2::pipeline   stream_demux (flows -> frames), pipeline (par
                  each plugin switched on)
 src/app/         aion2::app
     app_settings, app_runtime (threads, history, recording), display_format,
-    overlay_view (the Combat Meter's overlay), aura_view (the Auras'), ping_view
-    (the Ping's), power_view (the Combat Power's) and pvp_view (the PvP's; ImGui,
-    behind HAVE_IMGUI),
-    overlay_chrome (what the five share, so they stay one look: the fonts, the frame,
+    overlay_view (the Combat Meter's overlay), ping_view (the Ping's), power_view (the
+    Combat Power's) and pvp_view (the PvP's; ImGui, behind HAVE_IMGUI),
+    overlay_chrome (what the four share, so they stay one look: the fonts, the frame,
     the header's buttons, the grip, the bars),
     overlay_visibility, app_frame (the app window's contents),
     update_check (release parsing, versions, the update balloon) and updater (check,
@@ -197,8 +191,7 @@ src/app/         aion2::app
     app_mark.inc at the sidebar chip's), timeline_chart (the Timeline tab's
     lines as numbers, no ImGui), history_list (the Combat Meter page's list of
     saved fights as data: what is selected, the day headers, the runs' titles, what
-    a delete asks; no ImGui), aura_list (the Auras page's buffs and cooldowns to pick
-    from, grouped and searched, as data; no ImGui)
+    a delete asks; no ImGui)
     src/ui/      the app window's pages (a page per plugin, opened by plugin_page's
                  header and master switch), theme, widgets, table (the tables of the
                  meter's, the combat power's and the PvP's pages) and Lucide icons
@@ -220,7 +213,8 @@ tools/gen_skill_table.py         questlog.gg's skill list, and aion2.app's for t
                                  leaves out → skills.tsv → skill_table.inc (`make test`
                                  checks they agree);
                                  the TSV's third column names each skill's icon, and its
-                                 `# By hand` section (the Theostones) outlives an import
+                                 `# By hand` section (the Theostones, a skill the sites
+                                 dropped) outlives an import
 tools/gen_icon_sheet.py          aion2.app's class emblems, skill icons and item icons →
                                  game_icon_sheet.inc (`make test` checks its index against
                                  skills.tsv and effects.tsv)
@@ -232,9 +226,6 @@ tools/gen_npc_table.py           questlog.gg's NPC list, and aion2.app's monster
                                  pages for the ids it leaves out → npcs.tsv → npc_table.inc
 tools/gen_boss_table.py          questlog.gg's dungeon records (gen_map_table's), their
                                  bosses → bosses.tsv → boss_table.inc (the same)
-tools/gen_cooldown_table.py      questlog.gg's skill records, and aion2.app's skill pages for
-                                 the skills it has none of → cooldowns.tsv →
-                                 cooldown_table.inc (the same)
 tests/           TEST_CASE framework (ported), one test_<concern>.cpp per area
 ```
 
@@ -253,7 +244,7 @@ plugin; capture + the plugins ← pipeline ← app. No plugin depends on another
 | Capture (one per Npcap adapter, or the FileSource thread) | its pcap handle | `BoundedQueue<OwnedPacket>` (8192), `try_push` only. A full queue drops and counts, and the drop shows up as a TCP gap. Each Npcap thread also samples the capture clock against the performance counter (`ClockOffsetEstimator`, under its own mutex), which the engine reads before each packet and each tick. |
 | Npcap watcher | the loopback filter text | a mutex plus an atomic generation counter. Each capture thread applies a new filter itself between `pcap_next_ex` calls, because a pcap handle is not shared. |
 | Engine (`AppRuntime::run`) | `Pipeline`, `HistoryStore` writes, the recorder | publishes `LiveSnapshot` into a `SnapshotSlot` every 200 ms of capture time, and whenever the queue runs dry. Its clock is the packets' time; with the queue empty, the latest packet's plus the source's clock elapsed since it was dequeued (One clock). A fight's `FightDetail` is shared, never copied: a snapshot holds a pointer to it. Stopped (Exit, Update & restart), it drains the closed queue, ends the live fight (`Manual`, at the last packet's time) and saves it before it returns. |
-| UI (`wWinMain`) | the six windows (the app window and the meter, aura, ping, combat power and PvP overlays, each with its own ImGui context), the tray, `AppSettings`, the `Updater` | reads snapshots and the history index (copied under a mutex). Requests go to the engine as atomics: end fight, recording on/off, clear history, start the PvP session over. New meter and history settings and the plugin switches go through `AppRuntime::update_settings`, under the mutex, and so do the saved fights to delete or keep (`request_delete_fights`, `request_keep_fights`); the engine applies them on its next pass. |
+| UI (`wWinMain`) | the five windows (the app window and the meter, ping, combat power and PvP overlays, each with its own ImGui context), the tray, `AppSettings`, the `Updater` | reads snapshots and the history index (copied under a mutex). Requests go to the engine as atomics: end fight, recording on/off, clear history, start the PvP session over. New meter and history settings and the plugin switches go through `AppRuntime::update_settings`, under the mutex, and so do the saved fights to delete or keep (`request_delete_fights`, `request_keep_fights`); the engine applies them on its next pass. |
 | Updater worker (one at a time) | the check or the download | `Updater::status()`, copied under its mutex, which the UI reads each frame. Staged files are moved into place on the UI thread (`apply_staged`). `stop()` cancels a download and joins, before the engine stops. |
 
 `make tsan` runs the suite under ThreadSanitizer. The `AppRuntime` tests drive real
@@ -417,14 +408,16 @@ below), and HP, now in the damage's units (Damage, Scale).
     the dungeon capture's Dodge 15000101 named the Sorcerer's weapon.
   - **Blocks 71 to 99 are a class's passives** (`XX71xxxx` on: Fury 12780000, Insulting
     Roar), which go off unpressed. Over seven captures no player pressed one. One active
-    skill sits among them, the Elementalist's 16750000, which `cooldowns.tsv` lists and
-    the passives it does not (`auras::is_passive_skill`).
+    skill sits among them, the Elementalist's 16750000: questlog.gg's record of it has a
+    cooldown, and the passives' have none.
   - A spirit's attacks (1699xxxx) carry its summoner's class digits and have no name.
   - Names come from `src/game/data/skills.tsv`, taken from questlog.gg's skill
     database, the user's call (2026-11-24): aion2.app's had lost the Brawler's
     names and specialties. The two named all 364 skills both list alike.
     aion2.app's adds what questlog.gg's leaves out: Dodge, each class's weapon, the
-    Elementalist's spirits, skills no class's tree shows. Checked against the first
+    Elementalist's spirits, skills no class's tree shows, the Brawler's [Rampage]
+    ones (since 2026-12-23). A skill both sites drop goes by hand while saved fights
+    carry it (13120000, Savage Smash). Checked against the first
     capture: every Templar and Elementalist code resolved to that class.
   - **7-digit codes are no class's,** and neither site lists them: monsters' skills
     (Ludra's 1801xxx), potions (2011101, whose effect 20,111,011 is the Life
@@ -688,9 +681,8 @@ below), and HP, now in the damage's units (Damage, Scale).
       Abyssal Wings Ketu and 2,920,702, unnamed) named the boss as owner, each with the boss's own max
       HP (85,640,625). An Elementalist's spirit (2,920,107, Fire Spirit) is a 1F owned by a player,
       so the kind alone does not tell. Every 5F seen had a player for owner.
-      A summon an NPC owns is an enemy of its own to the plugins: the meter books
-      no hit on it, nor its death, to the boss, and the Auras' target stays on the
-      boss (plugins/combat_meter/AGENTS.md, Sides; plugins/auras/AGENTS.md, The target).
+      A summon an NPC owns is an enemy of its own to the meter, which books no hit on
+      it, nor its death, to the boss (plugins/combat_meter/AGENTS.md, Sides).
   - **Aimed at a player:** bit 0 of the mask's third byte (`1C 00 01`, also on kinds
     14 and 54) puts a name before the npc code: length u8, then the name of the
     party member the mechanic is aimed at. All 57 such spawns in the second capture
@@ -868,7 +860,7 @@ below), and HP, now in the damage's units (Damage, Scale).
       (`tools/gen_map_table.py`): aion2.app's dungeon pages give each tier's name,
       and questlog.gg's dungeon records (`dungeon.get`) each instance's map id, a
       name for every map aion2.app's pages do not give, and a difficulty for its
-      tier. 459 rows, 2026-12-17.
+      tier. 459 rows, 2026-12-23.
     - **A row neither site gives any more is kept.** questlog.gg's Season 2 update
       replaced the Abyss Corridor's 16 records (503001 to 504010) with two (504013,
       504014), and whether the game still loads the old ids is not known.
@@ -885,17 +877,20 @@ below), and HP, now in the damage's units (Damage, Scale).
       Krao Cave's Conquest [Hard] is 600004, skipping 600003, which Season 2 gave a
       stage tier (questlog.gg's "hard", 2026-12-16). A raid's normal tier is
       the site's Conquest (Abyssal Forge: Ludra 600082, its Hard tier 600083).
-    - **aion2.app's pages leave tiers out:** Fire Temple's and Ferocious Horn Den's
-      Hard tiers (600023, 600093) and Ludra's Easy tier (600081) are on questlog.gg
-      alone, and the Lv.99 Awakening tiers (Insane, Hell, Doom), Ascension, Abyss
-      Corridor, Growth, Daily, the Legion airships, the battlefields, Chaotic
-      Reshanta and the arenas have pages with no tier ids. questlog.gg names them
-      all. Its difficulty is named as aion2.app names the tier, by category
-      (`QUESTLOG_TIERS`: a party dungeon's "advanced" is Conquest [Hard]), except a
-      party dungeon's "hard", aion2.app's "Stage N", which questlog.gg numbers
-      apart (its `stage` is 17 where aion2.app's is Stage 1 of Submerged Life
-      Temple): those come from aion2.app alone, and the 32 Season 2 added, which
-      aion2.app's pages do not give yet (2026-12-17), read as the bare name.
+    - **aion2.app's pages leave tiers out:** the Lv.99 Awakening tiers (Insane,
+      Hell, Doom), Ascension, Abyss Corridor, Growth, Daily, the Legion airships,
+      the battlefields, Chaotic Reshanta and the arenas have pages with no tier
+      ids. questlog.gg names them all. Its difficulty is named as aion2.app names
+      the tier, by category (`QUESTLOG_TIERS`: a party dungeon's "advanced" is
+      Conquest [Hard], a raid's "easy" Exploration), except a party dungeon's
+      "hard", aion2.app's "Stage N": in two dungeons questlog.gg numbers those
+      apart (its `stage` is 9 where aion2.app's is Stage 1 of Deus Research Base).
+      So they come from aion2.app alone, and the 34 its pages do not give
+      (2026-12-23) read as the bare name.
+    - **aion2.app's stages of Submerged Life Temple and Mirror of Scarlet Desire
+      were one too high** until 2026-12-23: Stage 1 to 4 on 610010 to 610013 and
+      610020 to 610023, now 1 to 3 on the last three of each, as questlog.gg
+      numbers them. A fight keeps its map's id, so older ones show the new name.
     - Left out: questlog.gg's phasing layers of the open world ("World L A Layer
       01") and story instances ("G Daeva D1 02"), 323 records named as the game
       names them inside.
@@ -919,8 +914,10 @@ below), and HP, now in the damage's units (Damage, Scale).
       (the same four on all three maps of the second capture), and their current HP
       (564 records) never went above it. Others got a stat 7 twice.
 
-**Effects, skill uses and cooldowns** (the Auras plugin's; checked on the second
-capture, where all 17,182 records parse):
+**Effects, skill uses and cooldowns** (checked on the second capture, where all 17,182
+records parse). The effects feed the Combat Meter's uptimes and `game::PlayerBook`. No
+plugin reads skill uses, cooldowns or chain skills since the Auras plugin went (Plugins,
+below): they are decoded for `aion2meter-replay --auras`, to check a capture by:
 - **Effect put on `2a 38` / renewed `2b 38`:** target varint, (2a 38 only: a byte, 01
   in all 4,008), kind u8, instance varint, effect u32, duration u64 (ms; all ones for no
   end), end u64 (the server's Unix ms, as the heartbeat's), caster varint, level u8,
@@ -939,7 +936,7 @@ capture, where all 17,182 records parse):
     Gladiator effect's id pointed at Ruinous Blow while its record named Leaping Slam.
   - **An effect's own name** comes from `src/game/data/effects.tsv`, before its
     skill's: questlog.gg's status-effect database lists 2,803 effects by this id
-    (2026-12-17), with the icon that tells an item's from a skill's. An item effect's row names that icon
+    (2026-12-23), with the icon that tells an item's from a skill's. An item effect's row names that icon
     (the fourth column), and the icon sheet packs it: a scroll's effect shows the scroll. Checked on the second capture:
     120,900,001, which Punishment puts on for 20 s, is "Executor"; 22,101,031 and
     22,101,051, which a player put on themself for 300 s, are "Speed Scroll" and
@@ -1119,11 +1116,9 @@ the three captures read as a point on their map):
   cut picked) came back after 8.85 s, which needs 11.5% or more, while Warding Strike's
   exact 47 38 figures (25 s after its cut, done in 23.1 s) allow about 7.6%. Those
   were Season 1's figures; Season 2's balance pass made them 7 s and 40 s. Which
-  `4a 36` stat is Illusion is unknown. The Auras plugin learns each skill's figure
-  instead (plugins/auras/AGENTS.md, Cooldowns);
+  `4a 36` stat is Illusion is unknown. Nothing in the meter needs it now;
 - whether a skill with a second use ("+1 consecutive use") recharges each use on its
-  own, as the Auras plugin assumes, or both at once; and which use a 47 38 for it
-  speaks of (the plugin takes the one cooling that is back soonest, never a ready one);
+  own or both at once, and which use a 47 38 for it speaks of;
 - what a wipe looks like on the wire. The whole party at HP 0 is not one: in the second
   capture's last boss fight they all were, for 1.2 s, and got up again and won
   (plugins/combat_meter/AGENTS.md, Fight end). `wipe_detection` stays off until then.
@@ -1276,6 +1271,11 @@ the three captures read as a point on their map):
   War Mode switch; their families' other opcodes kept theirs), and whether the rank
   list (Abyss rank, above) is still Season 1's. A capture in the Abyss with a kill,
   and one of War Mode switched, would settle them.
+- **The 23 December 2026 patch** (a sixth stigma slot, PvP damage halved, skill changes
+  for six classes, Dying Dramata's Nest opened, the Combat Info Tracker): no capture
+  since. Its client is a new build, so whether an opcode or a layout moved is not known.
+  The dungeon's three tiers (maps 600041, 600042 and 610044) and their bosses were
+  already in the tables.
 
 **The client's own files cannot fill in names.** They were checked on the Steam install
 in 2026-10.
@@ -1297,7 +1297,6 @@ capture, one tray and one updater, around them.
 | Plugin | Directory | What | Default |
 |---|---|---|---|
 | Combat Meter | `plugins/combat_meter` | fights: damage, healing, damage taken, the boss, the history; the meter overlay | on |
-| Auras | `plugins/auras` | effects on the local player and theirs on their target, their cooldowns; the aura overlay | off |
 | Ping | `plugins/ping` | the latency to the game server off the game's own pong, the heartbeats' jitter, a graph; the ping overlay | off |
 | Combat Power | `plugins/combat_power` | other players' combat power as the game sends it, with their Abyss rank and gear score: the target's, and the strongest in view (all of an arena's or a dungeon's), or the nearest, enemies first and in red (the other faction, in War Mode outside the Abyss and the instances, the other Abyss side, whoever fights the local player or their party), the transformed marked and a transformed enemy near warned of; the combat power overlay | off |
 | PvP | `plugins/pvp` | the local player's kills, deaths and assists against other players this session, off the game's notice of each death, with the ranking points and Abyss Points each earned or cost, the damage traded, and each opponent's rank, gear score, combat power and whether they were transformed; the PvP overlay | off |
@@ -1306,8 +1305,8 @@ capture, one tray and one updater, around them.
   name, description, config section and default switch; the sidebar, the dashboard,
   the plugin pages and `config.json` read them there and nowhere else.
 - **A plugin is a `game::Plugin`.** It takes parsed events and capture-time ticks on
-  the engine thread, and keeps its own record of whatever it needs (the Auras plugin
-  its own `Entities`, not the meter's registry). It depends on `src/protocol` and
+  the engine thread, and keeps its own record of whatever it needs (the PvP plugin
+  its own `game::PlayerBook`, not the meter's registry). It depends on `src/protocol` and
   `src/game` only, never on another plugin, which the include roots enforce. Shared
   game knowledge (names, classes) goes in `src/game`, and so does a rule two plugins
   need alike, as a book each keeps its own of (`game::EffectBook`,
@@ -1317,8 +1316,8 @@ capture, one tray and one updater, around them.
   only the panel that turns it back on (`render_plugin_disabled_gate`). Off means the
   pipeline feeds it no events and no ticks, and its overlay hides. Switching it off
   takes effect on the engine thread through `AppRuntime::update_settings`
-  (`Pipeline::set_plugins`): the meter ends its live fight, the auras, the ping, the
-  combat power and the PvP forget everything.
+  (`Pipeline::set_plugins`): the meter ends its live fight, the ping, the combat
+  power and the PvP forget everything.
   - **The meter switched back on is handed where it is.** While it is off the
     pipeline keeps the last map load, the last own `33 36` and the last party roster
     (`keep_for_meter`), and hands them over, in the order they came, as it comes back
@@ -1342,6 +1341,11 @@ capture, one tray and one updater, around them.
   Makefile's `layer_inc` and in CMake, its include directory in the Makefile's
   `HEADERS` (the header check), its member in `Pipeline`, its page, and its keys in
   its own config section.
+- **There was an Auras plugin** (buffs, debuffs, cooldowns and alerts in an overlay, 0.2.0
+  to 1.20.0). The game's 23 December 2026 patch added its own Combat Info Tracker, which
+  the user found better, and the plugin was removed the same day. Its code and rules are
+  in the history (`git show v1.20.0:plugins/auras/AGENTS.md`). An older `config.json`'s
+  `auras` section is ignored, and the next save drops it.
 
 ---
 

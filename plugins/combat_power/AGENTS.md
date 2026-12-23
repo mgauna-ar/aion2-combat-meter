@@ -22,8 +22,7 @@ lists. A change to the book's rules is a change to both plugins.
 The app draws it: the combat power overlay (`src/app/src/power_view.cpp`) and the
 Combat Power page (`src/app/src/ui/view_power.cpp`).
 
-**What it may use:** the protocol and game layers. Never another plugin: the auras'
-`Entities::target` picks monsters, and is out of reach anyway. Switched off, the
+**What it may use:** the protocol and game layers. Never another plugin. Switched off, the
 pipeline feeds it nothing and clears it.
 
 ---
@@ -90,7 +89,7 @@ carried no figure shows "-".
   - **The effect says which, and until when** (`on_effect`, `note_transform`): one
     listed in their record, or a `2a 38` or `2b 38` of one on them, sets the tier,
     the effect, the instance and its end, the server's clock taken to the capture's
-    by the heartbeats (`game::ServerClock`, the Auras' rule: a listed end is the
+    by the heartbeats (`game::ServerClock`, `game::EffectBook`'s rule: a listed end is the
     truth, a live one within `kExpirySlack`). A permanent one has no end. A listed
     one already over, or a marker of no length, clears it, when its instance is the
     one running.
