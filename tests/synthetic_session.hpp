@@ -179,7 +179,7 @@ inline Session boss_session() {
     for (int i = 1; i < 6; ++i) effect(5.0 + 10.0 * i, boss, kMe, 1, 15'320'001, 10'000, true);
     // Items, as the wire carries them: the effect's own id, the item's code (the id
     // over ten) for its skill. Lumiel and Zikel ate and read before the pull (Ariel
-    // did not, so her aura overlay stays as it was); Lumiel's outlast her death.
+    // did not); Lumiel's outlast her death.
     const auto item = [&](double t, uint64_t target, uint64_t caster, uint32_t instance, uint32_t buff_id,
                           int64_t duration_ms) {
         BuffSpec e;
@@ -202,14 +202,13 @@ inline Session boss_session() {
     item(35.0, kAlly, kAlly, 14, 20'111'011, 10'000);  // Life Potion, once up again
     // Lumiel's Theostone going off on the boss.
     for (int i = 0; i < 3; ++i) item(12.0 + 12.0 * i, boss, kAlly, 20 + static_cast<uint32_t>(i), 30'010'131, 5'000);
-    // Ariel's skill uses, whose cooldowns the aura overlay estimates, and one the
-    // server cuts and so states.
+    // Ariel's skill uses, and a cooldown the server cuts and so states.
     script.emplace_back(12.0, opcode_frame(proto::opcode::SkillUse, skill_use_body(15'060'230)));   // Hellfire, 45 s
     script.emplace_back(22.0, opcode_frame(proto::opcode::SkillUse, skill_use_body(15'230'010)));   // Arctic Armor, 90 s
     script.emplace_back(25.0, opcode_frame(proto::opcode::CooldownSet, cooldown_body(15'060'000, 22'000)));
     script.emplace_back(28.8, opcode_frame(proto::opcode::SkillUse, skill_use_body(15'040'030)));   // Firestorm, 5 s
-    // Ariel's HP: her max with her login, then a hit taking her to 24% just before
-    // the overlay's scene at 30 s, back to full at 32 s.
+    // Ariel's HP: her max with her login, then a hit taking her to 24% at 29.5 s,
+    // back to full at 32 s.
     script.emplace_back(0.008, opcode_frame(proto::opcode::RemainingHp, both_values_body(kMe, kMeMaxHp, kMeMaxHp)));
     script.emplace_back(29.0, opcode_frame(proto::opcode::RemainingHp, hp_body(kMe, 9'100)));
     script.emplace_back(29.5, opcode_frame(proto::opcode::RemainingHp, hp_body(kMe, 6'100)));

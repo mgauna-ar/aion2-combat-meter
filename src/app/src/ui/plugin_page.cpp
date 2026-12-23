@@ -37,7 +37,6 @@ float header_action_width() { return ImGui::CalcTextSize("Disabled").x + m(8.0f)
 const char* plugin_icon(plugins::PluginId id) noexcept {
     switch (id) {
         case plugins::PluginId::CombatMeter: return ICON_SWORDS;
-        case plugins::PluginId::Auras: return ICON_SPARKLE;
         case plugins::PluginId::Ping: return ICON_ACTIVITY;
         case plugins::PluginId::CombatPower: return ICON_CROSSHAIR;
         case plugins::PluginId::Pvp: return ICON_SKULL;
@@ -48,7 +47,6 @@ const char* plugin_icon(plugins::PluginId id) noexcept {
 AppPage plugin_page(plugins::PluginId id) noexcept {
     switch (id) {
         case plugins::PluginId::CombatMeter: return AppPage::Meter;
-        case plugins::PluginId::Auras: return AppPage::Auras;
         case plugins::PluginId::Ping: return AppPage::Ping;
         case plugins::PluginId::CombatPower: return AppPage::Power;
         case plugins::PluginId::Pvp: return AppPage::Pvp;

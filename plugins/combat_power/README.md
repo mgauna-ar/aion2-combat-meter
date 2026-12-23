@@ -2,8 +2,8 @@
 
 **The combat power of the player you are fighting, and of the strongest players on the
 map with you, with their Abyss rank and gear score, in an overlay of their own.** One
-of the meter's five plugins (the others are the [Combat Meter](../combat_meter/README.md),
-[Auras](../auras/README.md), [Ping](../ping/README.md) and [PvP](../pvp/README.md)).
+of the meter's four plugins (the others are the [Combat Meter](../combat_meter/README.md),
+[Ping](../ping/README.md) and [PvP](../pvp/README.md)).
 Off until you switch it on, at the top right of the app window's **Combat Power**
 page; switching it on shows its overlay.
 

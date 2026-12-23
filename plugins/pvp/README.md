@@ -2,8 +2,8 @@
 
 **Your kills, deaths and assists against other players, the ranking points and Abyss
 Points each one earned or cost, and the damage you traded, in an overlay of their
-own.** One of the meter's five plugins (the others are the
-[Combat Meter](../combat_meter/README.md), [Auras](../auras/README.md),
+own.** One of the meter's four plugins (the others are the
+[Combat Meter](../combat_meter/README.md),
 [Ping](../ping/README.md) and [Combat Power](../combat_power/README.md)). Off until you
 switch it on, at the top right of the app window's **PvP** page; switching it on shows
 its overlay.

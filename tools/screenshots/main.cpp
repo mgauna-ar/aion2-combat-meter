@@ -18,7 +18,6 @@
 
 #include "app/app_frame.hpp"
 #include "app/app_settings.hpp"
-#include "app/aura_view.hpp"
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
 #include "app/pvp_view.hpp"
@@ -97,8 +96,7 @@ std::unique_ptr<shots::Texture> atlas_texture() {
 }
 
 /// The overlay's fonts and icons, as overlay_window.cpp's rebuild_fonts builds them:
-/// icons at `icon_px` before the scale (the meter's emblems, or the aura overlay's
-/// bar icons or tiles).
+/// icons at `icon_px` before the scale (the meter's emblems).
 bool build_overlay_fonts(const std::string& font, const std::string& bold, float icon_px) {
     if (!app::chrome::build_overlay_fonts(font, bold, kBaseFontSize * kScale, std::round(icon_px * kScale))) {
         std::fprintf(stderr, "cannot load font %s\n", font.c_str());
@@ -427,38 +425,6 @@ pvp::PvpSnapshot pvp_demo(Micros now) {
     return p;
 }
 
-/// The aura overlay over the same backdrop, at the scene's own capture time.
-bool render_auras(Scene& scene, const app::AuraSettings& settings, const std::filesystem::path& out_dir) {
-    ImGuiIO& io = ImGui::GetIO();
-    const int w = static_cast<int>(std::lround(scene.width * kScale));
-    const int h = static_cast<int>(std::lround(scene.height * kScale));
-    app::AuraFrameInput input;
-    input.snapshot = &scene.snapshot;
-    input.settings = &settings;
-    input.scale = kScale;
-    input.now = scene.snapshot.now;
-    input.pulse_s = 0.4;  // a missing effect near its brightest
-    for (int frame = 0; frame < 3; ++frame) {
-        io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
-        io.DeltaTime = 1.0f / 60.0f;
-        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
-        ImGui::NewFrame();
-        (void)app::draw_auras(input);
-        ImGui::Render();
-    }
-    shots::Canvas overlay(w, h, shots::Rgba{0, 0, 0, 0});
-    overlay.draw(*ImGui::GetDrawData());
-    shots::Canvas picture = shots::make_backdrop(w + 2 * kMargin, h + 2 * kMargin);
-    picture.paste(overlay, kMargin, kMargin);
-    const std::filesystem::path path = out_dir / scene.file;
-    if (!picture.write_png(path.string())) {
-        std::fprintf(stderr, "cannot write %s\n", path.string().c_str());
-        return false;
-    }
-    std::printf("wrote %s\n", path.string().c_str());
-    return true;
-}
-
 /// The app window's context, as app_window.cpp sets it up: the fonts and the theme.
 ImGuiContext* setup_app_imgui(const std::string& font, const std::string& bold) {
     ImGuiContext* ctx = ImGui::CreateContext();
@@ -636,37 +602,6 @@ int main(int argc, char** argv) {
         Scene scene{"overlay-live-unlocked.png", 430.0f, 215.0f, live.snapshot};
         ok = render(scene, unlocked, out_dir) && ok;
     }
-    // Ariel's buffs, cooldowns and curse on the boss mid-fight, a buff she watches for
-    // missing (Wish of Concentration), a chain skill on offer, and her HP low.
-    app::AuraSettings aura_settings;
-    aura_settings.locked = true;
-    aura_settings.watch = {15'310'000};
-    ok = build_overlay_fonts(font, bold, app::kAuraBarIconPx) && ok;
-    Scene auras{"overlay-auras.png", 280.0f, 267.0f, live.snapshot};
-    ok = render_auras(auras, aura_settings, out_dir) && ok;
-    // Pinned, ten seconds on: Vaizel's Wisdom on, Arctic Armor run out and its skill
-    // cooling, Wish of Concentration (watched too) missing in its slot. Her class has
-    // pins, so her ally's Spirit Communion is left out.
-    app::AuraSettings pinned_settings = aura_settings;
-    pinned_settings.pinned[game::AionClass::Sorcerer] = {15'180'000, 15'230'000, 15'310'000};
-    const pipeline::LiveSnapshot pinned_snapshot = replay_until(session, 40.0, nullptr);
-    if (all) {
-        app::AuraSettings unlocked = aura_settings;
-        unlocked.locked = false;
-        Scene scene{"overlay-auras-unlocked.png", 280.0f, 320.0f, live.snapshot};
-        ok = render_auras(scene, unlocked, out_dir) && ok;
-        Scene pinned_bars{"overlay-auras-pinned-bars.png", 280.0f, 200.0f, pinned_snapshot};
-        ok = render_auras(pinned_bars, pinned_settings, out_dir) && ok;
-    }
-    // The same as icons, the atlas holding them at that size as the overlay's does.
-    app::AuraSettings icon_settings = aura_settings;
-    icon_settings.icons = true;
-    ok = build_overlay_fonts(font, bold, static_cast<float>(icon_settings.icon_size)) && ok;
-    Scene aura_icons{"overlay-auras-icons.png", 280.0f, 236.0f, live.snapshot};
-    ok = render_auras(aura_icons, icon_settings, out_dir) && ok;
-    pinned_settings.icons = true;
-    Scene aura_pins{"overlay-auras-pinned.png", 280.0f, 170.0f, pinned_snapshot};
-    ok = render_auras(aura_pins, pinned_settings, out_dir) && ok;
     ok = build_overlay_fonts(font, bold, kBaseFontSize) && ok;
     // The ping overlay, locked: its figures, the graph and the range under it.
     app::PingSettings ping_settings;
@@ -819,21 +754,6 @@ int main(int argc, char** argv) {
     casts.view.open_meter_tab = app::MeterTab::Casts;
     casts.view.casts_player = static_cast<meter::EntityId>(test::synthetic::kMe);
     ok = render_app(casts, app_settings, out_dir) && ok;
-    // The Auras plugin's page, switched on, with the overlay's settings above.
-    AppScene auras_page{"app-auras.png", done.snapshot, damage.history, {}};
-    auras_page.view.page = app::AppPage::Auras;
-    app::AppSettings auras_settings = app_settings;
-    auras_settings.plugins.auras = true;
-    auras_settings.auras = aura_settings;
-    auras_settings.auras.pinned[game::AionClass::Sorcerer] = {15'180'000, 15'230'000};
-    ok = render_app(auras_page, auras_settings, out_dir) && ok;
-    if (all) {
-        // The whole page: the effects seen on Ariel, with their Pin, Watch and Hide.
-        AppScene whole = auras_page;
-        whole.file = "app-auras-whole.png";
-        whole.height = 1500.0f;
-        ok = render_app(whole, auras_settings, out_dir) && ok;
-    }
     // The Ping plugin's page, switched on.
     pipeline::LiveSnapshot ping_page_snapshot = done.snapshot;
     ping_page_snapshot.ping = ping_demo(ping_page_snapshot.now);

@@ -4,8 +4,6 @@
 
 #include "app/app_runtime.hpp"
 #include "app/app_settings.hpp"
-#include "app/aura_list.hpp"
-#include "app/aura_view.hpp"
 #include "app/overlay_visibility.hpp"
 #include "app/display_format.hpp"
 #include "app/history_list.hpp"
@@ -124,155 +122,28 @@ TEST_CASE(AppSettings, RoundTripAndSanitize) {
     TEST_ASSERT_EQ(settings_from_json(bad).window.fight_list_width, 0);
 }
 
-TEST_CASE(AppSettings, AurasRoundTripWithTheirWatchList) {
-    AppSettings s;
-    s.plugins.auras = true;
-    s.auras.locked = true;
-    s.auras.hide_when_game_unfocused = true;
-    s.auras.x = 300;
-    s.auras.min_duration_s = 2.5f;
-    s.auras.min_buff_s = 8.0f;
-    s.auras.show_all_effects = true;
-    s.auras.pins_only = false;
-    s.auras.watch = {18'190'000, 3'539'981'065u};
-    s.auras.hidden = {12'240'000};
-    s.auras.icons = true;
-    s.auras.icon_size = 48;
-    s.auras.show_chains = false;
-    s.auras.show_ready = false;
-    s.auras.low_hp_alert = false;
-    s.auras.low_hp_percent = 45;
-    const AppSettings back = settings_from_json(settings_to_json(s));
-    TEST_ASSERT(back.plugins.auras);
-    TEST_ASSERT(back.auras.locked);
-    TEST_ASSERT(back.auras.hide_when_game_unfocused);
-    TEST_ASSERT_FALSE(back.auras.show_in_dungeons_only);
-    TEST_ASSERT_EQ(back.auras.x, 300);
-    TEST_ASSERT_NEAR(back.auras.min_duration_s, 2.5f, 1e-6f);
-    TEST_ASSERT_NEAR(back.auras.min_buff_s, 8.0f, 1e-6f);
-    TEST_ASSERT(back.auras.show_all_effects);
-    TEST_ASSERT_FALSE(back.auras.pins_only);
-    TEST_ASSERT_EQ(back.auras.watch.size(), size_t{2});
-    TEST_ASSERT_EQ(back.auras.watch[1], uint32_t{3'539'981'065u});
-    TEST_ASSERT(back.auras.hidden == std::vector<uint32_t>{12'240'000});
-    TEST_ASSERT(back.auras.icons);
-    TEST_ASSERT_EQ(back.auras.icon_size, 48);
-    TEST_ASSERT_FALSE(back.auras.show_chains);
-    TEST_ASSERT_FALSE(back.auras.show_ready);
-    TEST_ASSERT_FALSE(back.auras.low_hp_alert);
-    TEST_ASSERT_EQ(back.auras.low_hp_percent, 45);
-
-    // A hand-edited list keeps only whole u32 codes, each once.
-    config::JsonValue bad = settings_to_json(s);
-    config::JsonValue::ArrayType watch;
-    for (const config::JsonValue& v : {config::JsonValue(18'190'000), config::JsonValue(18'190'000),
-                                       config::JsonValue(-4), config::JsonValue(1.5), config::JsonValue("x"),
-                                       config::JsonValue(5e12)}) {
-        watch.push_back(v);
-    }
-    bad["auras"]["watch"] = config::JsonValue(std::move(watch));
-    bad["auras"]["min_duration_s"] = 1000.0;
-    bad["auras"]["icon_size"] = 500.0;
-    bad["auras"]["low_hp_percent"] = 0.0;
-    const AppSettings clean = settings_from_json(bad);
-    TEST_ASSERT_EQ(clean.auras.watch.size(), size_t{1});
-    TEST_ASSERT_NEAR(clean.auras.min_duration_s, 60.0f, 1e-6f);
-    TEST_ASSERT_EQ(clean.auras.icon_size, kMaxAuraIcon);
-    TEST_ASSERT_EQ(clean.auras.low_hp_percent, 5);
-
-    TEST_ASSERT_FALSE(AppSettings{}.plugins.auras);
-}
-
-TEST_CASE(AppSettings, AuraPinsAreKeptPerClass) {
-    AppSettings s;
-    s.auras.pinned[game::AionClass::Templar] = {12'780'000, 22'101'031};
-    s.auras.pinned[game::AionClass::Spiritmaster] = {16'770'000};
-    s.auras.pinned[game::AionClass::Chanter] = {};  // its last pin taken off: not written
-    const config::JsonValue json = settings_to_json(s);
-    TEST_ASSERT(json["auras"]["pinned"]["Templar"].is_array());
-    TEST_ASSERT(json["auras"]["pinned"].contains("Elementalist"));
-    TEST_ASSERT_FALSE(json["auras"]["pinned"].contains("Chanter"));
-    const AppSettings back = settings_from_json(json);
-    TEST_ASSERT_EQ(back.auras.pinned.size(), size_t{2});
-    TEST_ASSERT(pins_for(back.auras, game::AionClass::Templar) == (std::vector<uint32_t>{12'780'000, 22'101'031}));
-    TEST_ASSERT(pins_for(back.auras, game::AionClass::Spiritmaster) == std::vector<uint32_t>{16'770'000});
-    TEST_ASSERT(pins_for(back.auras, game::AionClass::Chanter).empty());
-    TEST_ASSERT(pins_for(back.auras, game::AionClass::Unknown).empty());
-
-    // A hand-edited file: the Elementalist by its older name, a class there is not,
-    // codes twice or not codes at all, and too many.
-    config::JsonValue bad = settings_to_json(s);
-    config::JsonValue::ObjectType pinned;
-    pinned["Chanter"] = config::JsonValue(config::JsonValue::ArrayType{
-        config::JsonValue(18'190'000), config::JsonValue(18'190'000), config::JsonValue(-3), config::JsonValue("x")});
-    pinned["Spiritmaster"] = config::JsonValue(config::JsonValue::ArrayType{config::JsonValue(16'770'000)});
-    pinned["Bard"] = config::JsonValue(config::JsonValue::ArrayType{config::JsonValue(1)});
-    config::JsonValue::ArrayType many;
-    for (size_t i = 1; i <= kMaxWatchedEffects + 5; ++i) many.emplace_back(static_cast<double>(i));
-    pinned["Templar"] = config::JsonValue(std::move(many));
-    bad["auras"]["pinned"] = config::JsonValue(std::move(pinned));
-    const AppSettings clean = settings_from_json(bad);
-    TEST_ASSERT_EQ(clean.auras.pinned.size(), size_t{3});
-    TEST_ASSERT(pins_for(clean.auras, game::AionClass::Chanter) == std::vector<uint32_t>{18'190'000});
-    TEST_ASSERT(pins_for(clean.auras, game::AionClass::Spiritmaster) == std::vector<uint32_t>{16'770'000});
-    TEST_ASSERT_EQ(pins_for(clean.auras, game::AionClass::Templar).size(), kMaxWatchedEffects);
-    // Not an object at all: no pins.
-    bad["auras"]["pinned"] = config::JsonValue(config::JsonValue::ArrayType{config::JsonValue(1)});
-    TEST_ASSERT(settings_from_json(bad).auras.pinned.empty());
-}
-
-TEST_CASE(AppSettings, PickedCooldownsAreKeptPerClassAndAnOlderFileHasNone) {
-    AppSettings s;
-    s.auras.pinned_cooldowns[game::AionClass::Templar] = {12'350'000, 12'230'000};
-    s.auras.pinned_cooldowns[game::AionClass::Cleric] = {};
-    config::JsonValue json = settings_to_json(s);
-    TEST_ASSERT_FALSE(json["auras"]["pinned_cooldowns"].contains("Cleric"));
-    const AppSettings back = settings_from_json(json);
-    TEST_ASSERT(cooldown_picks_for(back.auras, game::AionClass::Templar) ==
-                (std::vector<uint32_t>{12'350'000, 12'230'000}));
-    TEST_ASSERT(cooldown_picks_for(back.auras, game::AionClass::Cleric).empty());
-    TEST_ASSERT(cooldown_picks_for(back.auras, game::AionClass::Unknown).empty());
-    // Apart from the buffs' pins.
-    TEST_ASSERT(back.auras.pinned.empty());
-
-    // A file from before 1.20 names none of the new keys: the short list, pins as
-    // they were, every cooldown.
-    config::JsonValue older;
-    older["auras"]["min_duration_s"] = 1.0;
-    const AuraSettings fresh = settings_from_json(older).auras;
-    TEST_ASSERT_FALSE(fresh.show_all_effects);
-    TEST_ASSERT(fresh.pins_only);
-    TEST_ASSERT_NEAR(fresh.min_buff_s, 5.0f, 1e-6f);
-    TEST_ASSERT(fresh.pinned_cooldowns.empty());
-}
-
 TEST_CASE(AppSettings, EachPluginsSwitchLivesInItsSection) {
     AppSettings s;
     TEST_ASSERT(s.plugins.combat_meter);
     s.plugins.combat_meter = false;
-    s.plugins.auras = true;
+    s.plugins.ping = true;
     const config::JsonValue json = settings_to_json(s);
     TEST_ASSERT_FALSE(json["meter"]["plugin_enabled"].as_bool(true));
-    TEST_ASSERT(json["auras"]["plugin_enabled"].as_bool(false));
-    // The aura overlay's old switch is no longer written.
-    TEST_ASSERT_FALSE(json["auras"].contains("visible"));
+    TEST_ASSERT(json["ping"]["plugin_enabled"].as_bool(false));
     const AppSettings back = settings_from_json(json);
     TEST_ASSERT_FALSE(back.plugins.combat_meter);
-    TEST_ASSERT(back.plugins.auras);
+    TEST_ASSERT(back.plugins.ping);
 }
 
 TEST_CASE(AppSettings, OpacityInAnOlderFileIsTheBackgrounds) {
     // Before 1.13 `opacity` was the background's alone, and the overlay was drawn whole.
     config::JsonValue old_file;
     old_file["overlay"]["opacity"] = 0.4;
-    old_file["auras"]["opacity"] = 0.3;
     old_file["ping"]["opacity"] = 0.2;
     old_file["combat_power"]["opacity"] = 0.1;
     const AppSettings old = settings_from_json(old_file);
     TEST_ASSERT_NEAR(old.overlay.background_opacity, 0.4f, 1e-6f);
     TEST_ASSERT_NEAR(old.overlay.opacity, 1.0f, 1e-6f);
-    TEST_ASSERT_NEAR(old.auras.background_opacity, 0.3f, 1e-6f);
-    TEST_ASSERT_NEAR(old.auras.opacity, 1.0f, 1e-6f);
     TEST_ASSERT_NEAR(old.ping.background_opacity, 0.2f, 1e-6f);
     TEST_ASSERT_NEAR(old.ping.opacity, 1.0f, 1e-6f);
     TEST_ASSERT_NEAR(old.power.background_opacity, 0.1f, 1e-6f);
@@ -292,582 +163,19 @@ TEST_CASE(AppSettings, OpacityInAnOlderFileIsTheBackgrounds) {
     TEST_ASSERT_NEAR(fresh.overlay.opacity, 1.0f, 1e-6f);
 }
 
-TEST_CASE(AppSettings, AuraOverlayOnInAnOlderFileTurnsThePluginOn) {
-    // 0.2.0 wrote auras.visible, the overlay's switch, and no plugin_enabled.
+TEST_CASE(AppSettings, AnOlderFilesAurasSectionIsLeftOut) {
+    // The Auras plugin is gone (AGENTS.md, Plugins): a file that still holds its section
+    // reads as any other, and the next save writes it without.
     config::JsonValue old_file;
-    old_file["auras"]["visible"] = true;
-    TEST_ASSERT(settings_from_json(old_file).plugins.auras);
-    old_file["auras"]["visible"] = false;
-    TEST_ASSERT_FALSE(settings_from_json(old_file).plugins.auras);
-    // plugin_enabled, once written, wins.
-    old_file["auras"]["visible"] = true;
-    old_file["auras"]["plugin_enabled"] = false;
-    TEST_ASSERT_FALSE(settings_from_json(old_file).plugins.auras);
-    // Nothing at all: the meter on, the auras off.
-    const AppSettings fresh = settings_from_json(config::JsonValue{});
-    TEST_ASSERT(fresh.plugins.combat_meter);
-    TEST_ASSERT_FALSE(fresh.plugins.auras);
-}
-
-TEST_CASE(AuraView, FiltersAndTheMissingWatchList) {
-    const Micros now = 1'792'152'000'000'000ULL;
-    auras::AuraSnapshot a;
-    auras::AuraEntry mantra;
-    mantra.key = 18'190'000;
-    mantra.label = "Undefeated Mantra";
-    mantra.duration_ms = 2400;
-    mantra.expires_at = now + 1'500'000;
-    mantra.sustained = true;  // renewed each second
-    auras::AuraEntry mark = mantra;
-    mark.key = 200;
-    mark.sustained = false;
-    mark.duration_ms = 300;
-    mark.expires_at = now + 200'000;
-    auras::AuraEntry passive = mantra;
-    passive.key = 12'710'000;
-    passive.permanent = true;
-    passive.expires_at = 0;
-    auras::AuraEntry debuff = mantra;
-    debuff.key = 20'111'011;
-    debuff.hostile = true;
-    debuff.duration_ms = 180'000;
-    debuff.expires_at = now + 100'000'000;
-    a.on_self = {mark, mantra, debuff, passive};
-    a.seen = {auras::SeenEffect{18'190'000, "Undefeated Mantra"}, auras::SeenEffect{12'000'000, "Dodge"}};
-
-    AuraSettings s;
-    TEST_ASSERT_EQ(shown_auras(a.on_self, s, now, true).size(), size_t{2});  // not the mark, not the passive
-    s.show_permanent = true;
-    s.show_debuffs = false;
-    const auto shown = shown_auras(a.on_self, s, now, true);
-    TEST_ASSERT_EQ(shown.size(), size_t{2});
-    TEST_ASSERT_EQ(shown[1]->key, uint32_t{12'710'000});
-    // An enemy's effect on the boss side is not the local player's to hide.
-    TEST_ASSERT_EQ(shown_auras({debuff}, s, now, false).size(), size_t{1});
-    // The hide list leaves an effect out wherever it is.
-    s.hidden = {20'111'011, 12'710'000};
-    TEST_ASSERT_EQ(shown_auras(a.on_self, s, now, true).size(), size_t{1});
-    TEST_ASSERT(shown_auras({debuff}, s, now, false).empty());
-
-    // Watched: the mantra is on; Dodge's and an unknown effect are missing.
-    const auto missing = missing_effects(a, {18'190'000, 12'000'000, 777}, now);
-    TEST_ASSERT_EQ(missing.size(), size_t{2});
-    TEST_ASSERT_EQ(missing[0].label, std::string("Dodge"));
-    TEST_ASSERT_EQ(missing[1].label, std::string("Effect 777"));
-    // Once its time is up between snapshots, the mantra counts as missing too.
-    TEST_ASSERT_EQ(missing_effects(a, {18'190'000}, now + 2'000'000).size(), size_t{1});
-
-    TEST_ASSERT_EQ(aura_display_time(now, 100'000), now + 100'000);
-    TEST_ASSERT_EQ(aura_display_time(now, 5'000'000), now + kAuraDisplayLead);
-    TEST_ASSERT_EQ(format_time_left(125 * kMicrosPerSecond), std::string("2m05"));
-    TEST_ASSERT_EQ(format_time_left(12'700'000), std::string("12"));
-    TEST_ASSERT_EQ(format_time_left(4'560'000), std::string("4.5"));
-}
-
-namespace {
-
-/// An entry of a sort, on the local player, `left_s` before its end.
-auras::AuraEntry sorted_entry(uint32_t key, auras::AuraSort sort, uint64_t duration_ms, Micros now, double left_s) {
-    auras::AuraEntry e;
-    e.key = key;
-    e.sort = sort;
-    e.duration_ms = duration_ms;
-    e.expires_at = now + static_cast<Micros>(left_s * 1e6);
-    return e;
-}
-
-} // namespace
-
-TEST_CASE(AuraView, ByItselfTheOverlayListsOnlyWhatIsWorthARow) {
-    using auras::AuraSort;
-    const Micros now = 1'792'152'000'000'000ULL;
-    const auras::AuraEntry fury = sorted_entry(12'780'000, AuraSort::Buff, 20'000, now, 12);
-    const auras::AuraEntry judgment = sorted_entry(12'240'000, AuraSort::Buff, 3'000, now, 2);
-    const auras::AuraEntry roar = sorted_entry(12'770'000, AuraSort::Proc, 5'000, now, 4);
-    const auras::AuraEntry unnamed = sorted_entry(20'100, AuraSort::Unnamed, 3'340'238'060, now, 3e6);
-    const auras::AuraEntry scroll = sorted_entry(22'101'031, AuraSort::Consumable, 600'000, now, 61);
-    const std::vector<auras::AuraEntry> on = {fury, judgment, roar, unnamed, scroll};
-    AuraSettings s;
-    auto shown = shown_auras(on, s, now, true);
-    TEST_ASSERT_EQ(shown.size(), size_t{1});
-    TEST_ASSERT_EQ(shown[0]->key, uint32_t{12'780'000});
-    // Two seconds on, the scroll is in its last minute, and Judgment is gone.
-    shown = shown_auras(on, s, now + 2'000'000, true);
-    TEST_ASSERT_EQ(shown.size(), size_t{2});
-    TEST_ASSERT_EQ(shown[1]->key, uint32_t{22'101'031});
-    // The threshold is the player's.
-    s.min_buff_s = 3.0f;
-    TEST_ASSERT_EQ(shown_auras(on, s, now, true).size(), size_t{2});
-    // Every effect, as before 1.20: at least min_duration_s long.
-    s = AuraSettings{};
-    s.show_all_effects = true;
-    TEST_ASSERT_EQ(shown_auras(on, s, now, true).size(), on.size());
-    s.min_duration_s = 4.0f;
-    TEST_ASSERT_EQ(shown_auras(on, s, now, true).size(), on.size() - 1);
-
-    // Always on, by its length alone, goes with the permanent ones.
-    s = AuraSettings{};
-    const std::vector<auras::AuraEntry> weeks = {sorted_entry(777, AuraSort::AlwaysOn, 3'340'238'060, now, 3e6)};
-    TEST_ASSERT(shown_auras(weeks, s, now, true).empty());
-    s.show_permanent = true;
-    TEST_ASSERT_EQ(shown_auras(weeks, s, now, true).size(), size_t{1});
-
-    // On the target, only the effects with no name go.
-    s = AuraSettings{};
-    shown = shown_auras(on, s, now, false);
-    TEST_ASSERT_EQ(shown.size(), on.size() - 1);
-    TEST_ASSERT(std::none_of(shown.begin(), shown.end(), [](const auto* e) { return e->key == 20'100; }));
-}
-
-TEST_CASE(AuraView, PinsCanStandBesideTheRest) {
-    using auras::AuraSort;
-    const Micros now = 1'792'152'000'000'000ULL;
-    const std::vector<auras::AuraEntry> on = {sorted_entry(12'780'000, AuraSort::Buff, 20'000, now, 12),
-                                              sorted_entry(12'090'000, AuraSort::Buff, 20'000, now, 8),
-                                              sorted_entry(12'770'000, AuraSort::Proc, 5'000, now, 4)};
-    AuraSettings s;
-    const std::vector<uint32_t> pins = {12'780'000};
-    TEST_ASSERT(shown_auras(on, s, now, true, pins).empty());
-    // Fury is in its slot: not listed twice.
-    s.pins_only = false;
-    const auto shown = shown_auras(on, s, now, true, pins);
-    TEST_ASSERT_EQ(shown.size(), size_t{1});
-    TEST_ASSERT_EQ(shown[0]->key, uint32_t{12'090'000});
-}
-
-TEST_CASE(AuraView, PickedCooldownsAloneShow) {
-    const Micros now = 1'792'152'000'000'000ULL;
-    std::vector<auras::CooldownEntry> c(3);
-    c[0].skill = 12'040'000;  // Pummel, 2 s
-    c[0].duration_ms = 2'000;
-    c[0].ready_at = now + 1'000'000;
-    c[1].skill = 12'100'000;  // Shield Smite
-    c[1].duration_ms = 7'000;
-    c[1].ready_at = now + 5'000'000;
-    c[2].skill = 12'350'000;  // Warding Strike
-    c[2].duration_ms = 40'000;
-    c[2].ready_at = now + 30'000'000;
-    AuraSettings s;
-    TEST_ASSERT_EQ(shown_cooldowns(c, s, now).size(), size_t{2});  // not Pummel's, under 3 s
-    // Picked, Pummel's shows whatever its length, and nothing unpicked does.
-    const std::vector<uint32_t> picks = {12'350'000, 12'040'000};
-    auto shown = shown_cooldowns(c, s, now, {}, picks);
-    TEST_ASSERT_EQ(shown.size(), size_t{2});
-    TEST_ASSERT(shown[0] == &c[0] && shown[1] == &c[2]);  // bars: the soonest first
-    s.icons = true;
-    shown = shown_cooldowns(c, s, now, {}, picks);
-    TEST_ASSERT(shown[0] == &c[2] && shown[1] == &c[0]);  // icons: as picked
-    // A pin's slot shows Warding Strike's too; picked, it stays here as well.
-    TEST_ASSERT_EQ(shown_cooldowns(c, s, now, {12'350'000}, picks).size(), size_t{2});
-    s.show_cooldowns = false;
-    TEST_ASSERT(shown_cooldowns(c, s, now, {}, picks).empty());
-}
-
-TEST_CASE(AuraList, EffectsAreGroupedAndTheNoiseIsLeftOut) {
-    using auras::AuraSort;
-    auras::AuraSnapshot a;
-    a.local_class = game::AionClass::Templar;
-    const auto seen = [&](uint32_t key, const char* label, AuraSort sort, uint64_t duration_ms, bool mine) {
-        auras::SeenEffect e;
-        e.key = key;
-        e.label = label;
-        e.sort = sort;
-        e.duration_ms = duration_ms;
-        e.mine = mine;
-        e.hostile = sort == AuraSort::Debuff;
-        a.seen.push_back(e);
-    };
-    seen(12'090'000, "Executor", AuraSort::Buff, 20'000, true);
-    seen(12'780'000, "Fury", AuraSort::Buff, 20'000, true);
-    seen(12'770'000, "Insulting Roar", AuraSort::Proc, 5'000, true);
-    seen(12'240'000, "Judgment", AuraSort::Buff, 3'000, true);
-    seen(18'190'000, "Undefeated Mantra", AuraSort::Buff, 2'400, false);
-    a.seen.back().sustained = true;
-    seen(22'101'031, "Speed Scroll", AuraSort::Consumable, 600'000, true);
-    seen(12'000'121, "Burn", AuraSort::Debuff, 20'000, false);
-    seen(4031, "Effect 4031", AuraSort::Unnamed, 0, true);
-    AuraSettings s;
-    s.pinned[game::AionClass::Templar] = {12'800'000, 12'780'000};  // Block Pain, not seen yet, then Fury
-    s.watch = {12'770'000};
-    s.hidden = {12'090'000};
-
-    const auto list = aura_choices(a, s);
-    std::vector<std::pair<uint32_t, AuraGroup>> got;
-    for (const AuraChoice& c : list) got.emplace_back(c.key, c.group);
-    const std::vector<std::pair<uint32_t, AuraGroup>> want = {
-        {12'800'000, AuraGroup::Pinned},       // in the order pinned
-        {12'780'000, AuraGroup::Pinned},
-        {12'090'000, AuraGroup::Yours},        // hidden: it keeps its place
-        {12'770'000, AuraGroup::Yours},        // a proc, but watched
-        {18'190'000, AuraGroup::Allies},       // short, but kept up
-        {22'101'031, AuraGroup::Consumables},
-        {12'000'121, AuraGroup::Debuffs},
-        {12'240'000, AuraGroup::LeftOut},      // 3 s
-        {4031, AuraGroup::LeftOut},            // no name: after the named ones
-    };
-    TEST_ASSERT(got == want);
-    TEST_ASSERT_EQ(list[0].label, std::string("Block Pain"));
-    TEST_ASSERT(list[0].icon != kNoIcon);
-    TEST_ASSERT(list[2].hidden && list[3].watched && list[6].hostile);
-    TEST_ASSERT(list[7].named && !list[8].named);
-    TEST_ASSERT(list[5].item);
-
-    // By part of a name, whatever the case, or of a number; the left out ones too.
-    TEST_ASSERT_EQ(aura_choices(a, s, "FURY").size(), size_t{1});
-    TEST_ASSERT_EQ(aura_choices(a, s, "403")[0].key, uint32_t{4031});
-    TEST_ASSERT(aura_choices(a, s, "nothing").empty());
-
-    // With every effect listed, only what never ends is left out.
-    s.show_all_effects = true;
-    const auto all = aura_choices(a, s);
-    TEST_ASSERT_EQ(std::count_if(all.begin(), all.end(), [](const AuraChoice& c) { return c.group == AuraGroup::LeftOut; }),
-                   std::ptrdiff_t{1});
-}
-
-TEST_CASE(AuraList, ANewSessionStillListsWhatWasAskedFor) {
-    // After a restart, in town: nothing seen, and the class not known yet.
-    auras::AuraSnapshot a;
-    AuraSettings s;
-    s.watch = {22'101'031};
-    s.hidden = {4031};
-    s.pinned[game::AionClass::Templar] = {12'780'000};
-    auto list = aura_choices(a, s);
-    TEST_ASSERT_EQ(list.size(), size_t{2});
-    TEST_ASSERT(list[0].key == 22'101'031 && list[0].group == AuraGroup::Consumables && list[0].watched);
-    TEST_ASSERT_EQ(list[0].label, std::string("Speed Scroll"));
-    TEST_ASSERT(list[1].key == 4031 && list[1].group == AuraGroup::LeftOut);
-    a.local_class = game::AionClass::Templar;
-    list = aura_choices(a, s);
-    TEST_ASSERT_EQ(list.size(), size_t{3});
-    TEST_ASSERT(list[0].pinned && list[0].group == AuraGroup::Pinned);
-    TEST_ASSERT_EQ(list[0].label, std::string("Fury"));
-}
-
-TEST_CASE(AuraList, CooldownsToPickAreTheClassesTheUsedFirst) {
-    auras::AuraSnapshot a;
-    AuraSettings s;
-    TEST_ASSERT(cooldown_choices(a, s).empty());  // no class yet
-    a.local_class = game::AionClass::Templar;
-    auras::CooldownEntry warding;
-    warding.skill = 12'350'000;
-    a.cooldowns = {warding};
-    s.pinned_cooldowns[game::AionClass::Templar] = {12'230'000};  // Noble Armor
-    const auto list = cooldown_choices(a, s);
-    TEST_ASSERT(list.size() > 10);
-    TEST_ASSERT(list[0].skill == 12'350'000 && list[0].used && !list[0].picked);
-    TEST_ASSERT_EQ(list[0].label, std::string("Warding Strike"));
-    // Picking moves nothing: the rest is by code.
-    TEST_ASSERT(std::is_sorted(list.begin() + 1, list.end(),
-                               [](const CooldownChoice& x, const CooldownChoice& y) { return x.skill < y.skill; }));
-    for (const CooldownChoice& c : list) {
-        TEST_ASSERT(game::class_of_skill(c.skill) == game::AionClass::Templar);
-        TEST_ASSERT_EQ(c.picked, c.skill == 12'230'000);
-        TEST_ASSERT(c.skill != 12'000'100);  // Dodge
-        TEST_ASSERT_FALSE(c.label.empty());
-    }
-}
-
-TEST_CASE(AuraView, AWatchedEffectNotSeenYetIsNamedAndDrawnByItsKey) {
-    // After a restart, before the scroll is on: it read "Effect 22101031", with no
-    // tile as icons, though effects.tsv names it and the sheet has the scroll. A
-    // monster's Burn read as the skill its ten thousands point to, Dodge.
-    const auras::AuraSnapshot none;
-    const auto missing = missing_effects(none, {22'101'031, 12'000'121, 12'350'000, 777}, 1'000'000);
-    TEST_ASSERT_EQ(missing.size(), size_t{4});
-    TEST_ASSERT_EQ(missing[0].label, std::string("Speed Scroll"));
-    TEST_ASSERT(missing[0].icon != kNoIcon);
-    TEST_ASSERT_EQ(missing[0].icon, effect_icon(22'101'031));
-    TEST_ASSERT_EQ(missing[1].label, std::string("Burn"));
-    TEST_ASSERT_EQ(missing[2].label, std::string("Warding Strike"));
-    TEST_ASSERT(missing[2].icon != kNoIcon);
-    TEST_ASSERT_EQ(missing[2].icon, skill_icon(12'350'000));
-    TEST_ASSERT_EQ(missing[3].label, std::string("Effect 777"));
-    TEST_ASSERT_EQ(missing[3].icon, kNoIcon);
-}
-
-TEST_CASE(AuraView, CooldownsLongEnoughAndRunning) {
-    const Micros now = 1'792'152'000'000'000ULL;
-    std::vector<auras::CooldownEntry> c(3);
-    c[0].label = "Dodge";
-    c[0].duration_ms = 500;
-    c[0].ready_at = now + 300'000;
-    c[1].label = "Warding Strike";
-    c[1].duration_ms = 23'100;
-    c[1].ready_at = now + 12'000'000;
-    c[2].label = "Shield Smite";
-    c[2].duration_ms = 8'850;
-    c[2].ready_at = now - kReadyFlash;  // ready, and no longer new
-    AuraSettings s;
-    const auto shown = shown_cooldowns(c, s, now);
-    TEST_ASSERT_EQ(shown.size(), size_t{1});
-    TEST_ASSERT_EQ(shown[0]->label, std::string("Warding Strike"));
-    s.min_cooldown_s = 0.0f;
-    TEST_ASSERT_EQ(shown_cooldowns(c, s, now).size(), size_t{2});
-    s.show_cooldowns = false;
-    TEST_ASSERT(shown_cooldowns(c, s, now).empty());
-}
-
-TEST_CASE(AuraView, ACooldownComingBackShowsReady) {
-    const Micros now = 1'792'152'000'000'000ULL;
-    std::vector<auras::CooldownEntry> c(3);
-    c[0].skill = 12'350'000;  // back a moment ago
-    c[0].duration_ms = 23'100;
-    c[0].ready_at = now - 400'000;
-    c[1].skill = 12'100'000;  // cooling
-    c[1].duration_ms = 8'850;
-    c[1].ready_at = now + 2'000'000;
-    c[2].skill = 12'040'000;  // back long ago
-    c[2].duration_ms = 12'000;
-    c[2].ready_at = now - 60'000'000;
-    TEST_ASSERT(just_ready(c[0], now));
-    TEST_ASSERT_FALSE(just_ready(c[1], now));
-    TEST_ASSERT_FALSE(just_ready(c[2], now));
-    TEST_ASSERT_FALSE(just_ready(c[0], now - 500'000));  // not back yet
-
-    // Bars: the cooling one, and the one just back, in the snapshot's order.
-    AuraSettings s;
-    auto shown = shown_cooldowns(c, s, now);
-    TEST_ASSERT_EQ(shown.size(), size_t{2});
-    TEST_ASSERT(shown[0] == &c[0] && shown[1] == &c[1]);
-    s.show_ready = false;
-    TEST_ASSERT_EQ(shown_cooldowns(c, s, now).size(), size_t{1});
-
-    // Icons: every one, ready or not, by skill code, so each keeps its place.
-    s.icons = true;
-    s.show_ready = true;
-    shown = shown_cooldowns(c, s, now);
-    TEST_ASSERT_EQ(shown.size(), size_t{3});
-    TEST_ASSERT(shown[0] == &c[2] && shown[1] == &c[1] && shown[2] == &c[0]);
-    s.show_ready = false;
-    TEST_ASSERT_EQ(shown_cooldowns(c, s, now).size(), size_t{1});
-}
-
-TEST_CASE(AuraView, LowHpUnderTheThresholdOnly) {
-    AuraSettings s;  // 30%
-    auras::AuraSnapshot a;
-    a.hp = 6'000;
-    TEST_ASSERT(!low_hp_percent(a, s).has_value());  // max not known yet
-    a.max_hp = 25'373;
-    TEST_ASSERT_EQ(low_hp_percent(a, s).value_or(-1), 23);
-    a.hp = 7'612;  // 30.0%: not under
-    TEST_ASSERT(!low_hp_percent(a, s).has_value());
-    a.hp = 10;
-    TEST_ASSERT_EQ(low_hp_percent(a, s).value_or(-1), 1);  // never reads 0 while alive
-    a.hp = 0;
-    TEST_ASSERT(!low_hp_percent(a, s).has_value());  // dead: nothing to warn of
-    a.hp = 6'000;
-    s.low_hp_percent = 20;
-    TEST_ASSERT(!low_hp_percent(a, s).has_value());
-    s.low_hp_percent = 30;
-    s.low_hp_alert = false;
-    TEST_ASSERT(!low_hp_percent(a, s).has_value());
-}
-
-TEST_CASE(AuraView, TilesWrapAcrossTheWindow) {
-    TEST_ASSERT(tile_layout(264.0f, 36.0f, 4.0f, 7) == (TileLayout{6, 2}));  // 6 * 36 + 5 * 4 = 236
-    TEST_ASSERT(tile_layout(276.0f, 36.0f, 4.0f, 7) == (TileLayout{7, 1}));  // exactly 7
-    TEST_ASSERT(tile_layout(20.0f, 36.0f, 4.0f, 3) == (TileLayout{1, 3}));   // narrower than one
-    TEST_ASSERT(tile_layout(264.0f, 36.0f, 4.0f, 0) == (TileLayout{6, 0}));
-    TEST_ASSERT_EQ(tile_initials("Delayed Explosion"), std::string("DE"));
-    TEST_ASSERT_EQ(tile_initials("poison"), std::string("Po"));
-    // An effect with no name: the "E" of "Effect" would say nothing.
-    TEST_ASSERT_EQ(tile_initials("Effect 2920107"), std::string("?"));
-    TEST_ASSERT_EQ(tile_initials("NPC #777"), std::string("?"));
-    TEST_ASSERT_EQ(tile_initials("Effect of Light"), std::string("Eo"));
-    TEST_ASSERT_EQ(tile_initials(""), std::string("?"));
-    // An icon has room for less than a bar.
-    TEST_ASSERT_EQ(format_tile_time(82 * kMicrosPerSecond), std::string("1m"));
-    TEST_ASSERT_EQ(format_tile_time(17'400'000), std::string("17"));
-    TEST_ASSERT_EQ(format_tile_time(3'850'000), std::string("3.8"));
-}
-
-TEST_CASE(AuraView, APinLightsOnlyWhileItsEffectRuns) {
-    const Micros now = 1'792'152'000'000'000ULL;
-    auras::AuraSnapshot a;
-    a.local_class = game::AionClass::Templar;
-    // Fury between blocks: its passive's always-on half, which names no skill.
-    auras::AuraEntry fury;
-    fury.key = 12'780'000;
-    fury.buff_id = 127'800'001;
-    fury.label = "Fury";
-    fury.permanent = true;
-    fury.mine = true;
-    a.on_self = {fury};
-    a.seen = {auras::SeenEffect{12'780'000, "Fury"}};
-    AuraSettings s;
-    s.pinned[game::AionClass::Templar] = {12'780'000};
-
-    auto slots = pinned_slots(a, s, now);
-    TEST_ASSERT_EQ(slots.size(), size_t{1});
-    TEST_ASSERT(slots[0].state == PinState::Off);
-    TEST_ASSERT(slots[0].effect == nullptr && slots[0].cooldown == nullptr);
-    TEST_ASSERT_EQ(slots[0].label, std::string("Fury"));
-    TEST_ASSERT(slots[0].icon != kNoIcon);
-    TEST_ASSERT_FALSE(slots[0].missing);
-
-    // A block: the entry is the 20 s proc's, which lights the slot.
-    a.on_self[0].permanent = false;
-    a.on_self[0].buff_id = 127'800'011;
-    a.on_self[0].source_skill = 12'780'001;
-    a.on_self[0].duration_ms = 20'000;
-    a.on_self[0].expires_at = now + 12'000'000;
-    slots = pinned_slots(a, s, now);
-    TEST_ASSERT(slots[0].state == PinState::Active);
-    TEST_ASSERT(slots[0].effect == &a.on_self[0]);
-    // Run out between snapshots: off again.
-    TEST_ASSERT(pinned_slots(a, s, now + 13'000'000)[0].state == PinState::Off);
-
-    // Another Templar's Fury on them too, ending later: the local player's own comes
-    // first, the ally's once that has run out.
-    auras::AuraEntry ally = a.on_self[0];
-    ally.mine = false;
-    ally.caster = 300;
-    ally.expires_at = now + 19'000'000;
-    a.on_self.push_back(ally);
-    TEST_ASSERT(pinned_slots(a, s, now)[0].effect == &a.on_self[0]);
-    slots = pinned_slots(a, s, now + 15'000'000);
-    TEST_ASSERT(slots[0].state == PinState::Active && slots[0].effect == &a.on_self[1]);
-
-    // An enemy's effect under the key lights nothing.
-    a.on_self = {ally};
-    a.on_self[0].hostile = true;
-    TEST_ASSERT(pinned_slots(a, s, now)[0].state == PinState::Off);
-
-    // A Chanter's mantra is a toggle: permanent, and naming its skill. On, it lights.
-    a.local_class = game::AionClass::Chanter;
-    s.pinned[game::AionClass::Chanter] = {18'190'000};
-    auras::AuraEntry mantra;
-    mantra.key = 18'190'000;
-    mantra.buff_id = 181'900'201;
-    mantra.source_skill = 18'190'020;
-    mantra.label = "Undefeated Mantra";
-    mantra.permanent = true;
-    mantra.mine = true;
-    a.on_self = {mantra};
-    slots = pinned_slots(a, s, now);
-    TEST_ASSERT_EQ(slots.size(), size_t{1});  // the Templar's pins are not the Chanter's
-    TEST_ASSERT(slots[0].state == PinState::Active);
-    TEST_ASSERT_EQ(slots[0].label, std::string("Undefeated Mantra"));
-
-    // Before the class is known, no pins apply.
-    a.local_class = game::AionClass::Unknown;
-    TEST_ASSERT(pinned_slots(a, s, now).empty());
-}
-
-TEST_CASE(AuraView, APinnedSkillsSlotShowsItsCooldownWhileItsBuffIsOff) {
-    // Arctic Armor (15230000): its buff ran out, and its 90 s cooldown runs on.
-    const Micros now = 1'792'152'000'000'000ULL;
-    auras::AuraSnapshot a;
-    a.local_class = game::AionClass::Sorcerer;
-    a.cooldowns.resize(2);
-    a.cooldowns[0].skill = 15'230'000;
-    a.cooldowns[0].label = "Arctic Armor";
-    a.cooldowns[0].duration_ms = 90'000;
-    a.cooldowns[0].ready_at = now + 72'000'000;
-    a.cooldowns[1].skill = 15'060'000;  // Hellfire, not pinned
-    a.cooldowns[1].label = "Hellfire";
-    a.cooldowns[1].duration_ms = 45'000;
-    a.cooldowns[1].ready_at = now + 7'000'000;
-    AuraSettings s;
-    s.pinned[game::AionClass::Sorcerer] = {15'230'000, 22'101'031};  // and a Speed Scroll
-
-    auto slots = pinned_slots(a, s, now);
-    TEST_ASSERT_EQ(slots.size(), size_t{2});
-    TEST_ASSERT(slots[0].state == PinState::Cooling);
-    TEST_ASSERT(slots[0].cooldown == &a.cooldowns[0]);
-    TEST_ASSERT_EQ(slots[0].label, std::string("Arctic Armor"));  // by its key: not seen this session
-    // An item's has no cooldown to show.
-    TEST_ASSERT(slots[1].state == PinState::Off);
-    TEST_ASSERT_EQ(slots[1].label, std::string("Speed Scroll"));
-    TEST_ASSERT_EQ(slots[1].icon, effect_icon(22'101'031));
-    // Its cooldown is in its slot, not in the Cooldowns list.
-    const auto shown = shown_cooldowns(a.cooldowns, s, now, pins_for(s, a.local_class));
-    TEST_ASSERT_EQ(shown.size(), size_t{1});
-    TEST_ASSERT(shown[0] == &a.cooldowns[1]);
-
-    // Back: Ready, or only off without show_ready.
-    const Micros later = now + 80'000'000;
-    TEST_ASSERT(pinned_slots(a, s, later)[0].state == PinState::Ready);
-    s.show_ready = false;
-    slots = pinned_slots(a, s, later);
-    TEST_ASSERT(slots[0].state == PinState::Off && slots[0].cooldown == nullptr);
-}
-
-TEST_CASE(AuraView, OnceTheClassHasPinsOnlyPinsAndDebuffsShow) {
-    const Micros now = 1'792'152'000'000'000ULL;
-    auras::AuraSnapshot a;
-    a.local_class = game::AionClass::Templar;
-    auras::AuraEntry roar;  // Insulting Roar: not pinned
-    roar.key = 12'770'000;
-    roar.label = "Insulting Roar";
-    roar.duration_ms = 5'000;
-    roar.expires_at = now + 3'000'000;
-    roar.mine = true;
-    auras::AuraEntry burn = roar;  // a monster's
-    burn.key = 12'000'121;
-    burn.label = "Burn";
-    burn.mine = false;
-    burn.hostile = true;
-    a.on_self = {roar, burn};
-    AuraSettings s;
-    s.watch = {12'780'000, 22'101'031};  // Fury and a Speed Scroll, neither on
-
-    // No pins yet: everything, as before.
-    TEST_ASSERT_EQ(shown_auras(a.on_self, s, now, true, pins_for(s, a.local_class)).size(), size_t{2});
-    TEST_ASSERT_EQ(missing_effects(a, s.watch, now, pins_for(s, a.local_class)).size(), size_t{2});
-
-    s.pinned[game::AionClass::Templar] = {12'780'000};
-    const std::vector<uint32_t>& pins = pins_for(s, a.local_class);
-    auto shown = shown_auras(a.on_self, s, now, true, pins);
-    TEST_ASSERT_EQ(shown.size(), size_t{1});
-    TEST_ASSERT_EQ(shown[0]->label, std::string("Burn"));
-    s.show_debuffs = false;
-    TEST_ASSERT(shown_auras(a.on_self, s, now, true, pins).empty());
-    // The target's side is not the local player's to pin.
-    TEST_ASSERT_EQ(shown_auras(a.on_self, s, now, false, pins).size(), size_t{2});
-    // The watched pin is missing in its slot, not among the alerts.
-    const auto missing = missing_effects(a, s.watch, now, pins);
-    TEST_ASSERT_EQ(missing.size(), size_t{1});
-    TEST_ASSERT_EQ(missing[0].key, uint32_t{22'101'031});
-    const auto slots = pinned_slots(a, s, now);
-    TEST_ASSERT(slots[0].state == PinState::Off && slots[0].missing);
-
-    // Another class, with no pins of its own: as before.
-    a.local_class = game::AionClass::Chanter;
-    s.show_debuffs = true;
-    TEST_ASSERT_EQ(shown_auras(a.on_self, s, now, true, pins_for(s, a.local_class)).size(), size_t{2});
-    TEST_ASSERT(pinned_slots(a, s, now).empty());
-}
-
-TEST_CASE(OverlayVisibility, AurasFollowTheirPluginAndTheirOwnConditions) {
-    AppSettings s;
-    AuraSettings& a = s.auras;
-    OverlayConditions now;
-    TEST_ASSERT_FALSE(auras_shown(s, now));
-    s.plugins.auras = true;
-    TEST_ASSERT(auras_shown(s, now));
-    // The meter overlay's conditions are the meter's.
-    s.overlay.hide_when_game_unfocused = true;
-    s.overlay.show_in_combat_only = true;
-    s.overlay.locked = true;
-    a.locked = true;
-    now.game_in_front = false;
-    TEST_ASSERT(auras_shown(s, now));
-    a.hide_when_game_unfocused = true;
-    TEST_ASSERT_FALSE(auras_shown(s, now));
-    a.locked = false;
-    TEST_ASSERT(auras_shown(s, now));  // unlocked: always findable
-    a.locked = true;
-    now.game_in_front = true;
-    TEST_ASSERT(auras_shown(s, now));
-    a.show_in_dungeons_only = true;
-    TEST_ASSERT_FALSE(auras_shown(s, now));
-    now.in_dungeon = true;
-    TEST_ASSERT(auras_shown(s, now));
-    // The meter switched off leaves the auras alone, and the other way round.
-    s.plugins.combat_meter = false;
-    TEST_ASSERT(auras_shown(s, now));
-    TEST_ASSERT_FALSE(overlay_shown(s, now));
+    old_file["auras"]["plugin_enabled"] = true;
+    old_file["auras"]["scale"] = 1.4;
+    old_file["ping"]["plugin_enabled"] = true;
+    old_file["ping"]["scale"] = 1.2;
+    const AppSettings s = settings_from_json(old_file);
+    TEST_ASSERT(s.plugins.combat_meter);
+    TEST_ASSERT(s.plugins.ping);
+    TEST_ASSERT_NEAR(s.ping.scale, 1.2f, 1e-6f);
+    TEST_ASSERT_FALSE(settings_to_json(s).contains("auras"));
 }
 
 TEST_CASE(AppSettings, PingRoundTripsAndKeepsItsThresholdsInOrder) {
@@ -897,7 +205,7 @@ TEST_CASE(AppSettings, PingRoundTripsAndKeepsItsThresholdsInOrder) {
     TEST_ASSERT_FALSE(back.ping.hide_when_game_unfocused);
     // The other plugins' switches are their own.
     TEST_ASSERT(back.plugins.combat_meter);
-    TEST_ASSERT_FALSE(back.plugins.auras);
+    TEST_ASSERT_FALSE(back.plugins.combat_power);
 
     config::JsonValue bad = json;
     bad["ping"]["warn_ms"] = 400.0;
@@ -925,8 +233,8 @@ TEST_CASE(OverlayVisibility, PingFollowsItsPluginAndItsOwnConditions) {
     // The other overlays' conditions are theirs.
     s.overlay.locked = true;
     s.overlay.show_in_combat_only = true;
-    s.auras.locked = true;
-    s.auras.hide_when_game_unfocused = true;
+    s.power.locked = true;
+    s.power.hide_when_game_unfocused = true;
     p.locked = true;
     now.game_in_front = false;
     TEST_ASSERT(ping_shown(s, now));
@@ -1125,7 +433,7 @@ TEST_CASE(OverlayVisibility, PvpFollowsItsPluginAndItsOwnConditions) {
 }
 
 TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
-    aion2::plugins::PluginSwitches on{false, false, false, false, false};
+    aion2::plugins::PluginSwitches on{false, false, false, false};
     for (const auto& d : aion2::plugins::ALL) {
         TEST_ASSERT_FALSE(on.enabled(d.id));
         on.set(d.id, true);
@@ -1133,7 +441,7 @@ TEST_CASE(Plugins, EverySwitchIsReachedByItsId) {
         TEST_ASSERT(aion2::plugins::find(d.id).id == d.id);
     }
     TEST_ASSERT(on == aion2::plugins::ALL_ON);
-    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{5});
+    TEST_ASSERT_EQ(aion2::plugins::ALL.size(), size_t{4});
 }
 
 TEST_CASE(AppSettings, MissingFileGivesDefaults) {

@@ -42,8 +42,8 @@ struct EffectSpan {
  * @brief How long each effect was on each party member and enemy during a fight.
  *
  * It reads every effect record, fight or not, through its own game::EffectBook
- * (plugins never read each other: the Auras plugin keeps one too), so a fight
- * that starts knows what is already running. During a fight each instance on a
+ * (plugins never read each other), so a fight that starts knows what is already
+ * running. During a fight each instance on a
  * target the engine tracks is a span: put on, renewed while it runs (the span
  * goes on), and ended by its stated end, a 1a 92, a death or a map load. Permanent
  * effects (passives) are left out.

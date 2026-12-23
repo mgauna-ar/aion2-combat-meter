@@ -3,7 +3,7 @@
 # `dungeon` is one below it (game::is_dungeon). Every instance is marked but
 # Chaotic Reshanta's, the open world's events' and the housing's.
 #
-# Sources, retrieved 2026-12-17: aion2.app's dungeon pages
+# Sources, retrieved 2026-12-23: aion2.app's dungeon pages
 # (aion2.app/db/dungeons/<name>), one row per difficulty tier with its tier's
 # name; and questlog.gg's dungeon records (questlog.gg/aion-2/en/db/dungeon/<id>),
 # which give each instance's map id and name every map aion2.app's pages do
@@ -387,7 +387,7 @@
 600071	Vakron Sky Island (Exploration)	dungeon
 600072	Vakron Sky Island (Conquest)	dungeon
 600073	Vakron Sky Island (Conquest [Hard])	dungeon
-600081	Abyssal Forge: Ludra (Easy)	dungeon
+600081	Abyssal Forge: Ludra (Exploration)	dungeon
 600082	Abyssal Forge: Ludra (Conquest)	dungeon
 600083	Abyssal Forge: Ludra (Conquest [Hard])	dungeon
 600091	Ferocious Horn Den (Exploration)	dungeon
@@ -405,20 +405,20 @@
 600144	Citadel of the Fallen Daeva (Exploration)	dungeon
 600145	Citadel of the Fallen Daeva (Conquest)	dungeon
 600146	Citadel of the Fallen Daeva (Conquest [Hard])	dungeon
-610010	Submerged Life Temple (Stage 1)	dungeon
-610011	Submerged Life Temple (Stage 2)	dungeon
-610012	Submerged Life Temple (Stage 3)	dungeon
-610013	Submerged Life Temple (Stage 4)	dungeon
+610010	Submerged Life Temple	dungeon
+610011	Submerged Life Temple (Stage 1)	dungeon
+610012	Submerged Life Temple (Stage 2)	dungeon
+610013	Submerged Life Temple (Stage 3)	dungeon
 610014	Submerged Life Temple	dungeon
 610015	Submerged Life Temple	dungeon
 610016	Submerged Life Temple	dungeon
 610017	Submerged Life Temple	dungeon
 610018	Submerged Life Temple	dungeon
 610019	Submerged Life Temple	dungeon
-610020	Mirror of Scarlet Desire (Stage 1)	dungeon
-610021	Mirror of Scarlet Desire (Stage 2)	dungeon
-610022	Mirror of Scarlet Desire (Stage 3)	dungeon
-610023	Mirror of Scarlet Desire (Stage 4)	dungeon
+610020	Mirror of Scarlet Desire	dungeon
+610021	Mirror of Scarlet Desire (Stage 1)	dungeon
+610022	Mirror of Scarlet Desire (Stage 2)	dungeon
+610023	Mirror of Scarlet Desire (Stage 3)	dungeon
 610041	Dying Dramata's Nest	dungeon
 610042	Dying Dramata's Nest	dungeon
 610043	Dying Dramata's Nest	dungeon

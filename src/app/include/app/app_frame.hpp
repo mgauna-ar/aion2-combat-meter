@@ -23,7 +23,7 @@
 
 namespace aion2::app {
 
-enum class AppPage : uint8_t { Dashboard, Meter, Auras, Ping, Power, Pvp, Settings };
+enum class AppPage : uint8_t { Dashboard, Meter, Ping, Power, Pvp, Settings };
 
 /// The Combat Meter page's tabs, in their order.
 enum class MeterTab : int { Damage, Healing, Taken, Buffs, Casts, Timeline, Deaths, Settings };
@@ -64,9 +64,6 @@ struct AppViewState {
     /// Draw the Timeline tab as if the mouse were this far across its plot, 0..1;
     /// below 0 for the real mouse. The screenshots show the hover readout with it.
     float timeline_hover_at{-1.0f};
-    /// The Auras page's search over the effects seen on the local player: part of a
-    /// name, or of a number.
-    std::string aura_search;
 };
 
 /// One frame's inputs. Pointers may be null before the first snapshot.
@@ -114,7 +111,6 @@ struct AppActions {
     std::vector<std::string> keep_files;
     std::vector<std::string> unkeep_files;
     bool reset_overlay_position{false};
-    bool reset_aura_position{false};
     bool reset_ping_position{false};
     bool reset_power_position{false};
     bool reset_pvp_position{false};

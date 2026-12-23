@@ -8,7 +8,6 @@
 #include "aion2/version.hpp"
 #include "app/app_runtime.hpp"
 #include "app/app_settings.hpp"
-#include "app/aura_view.hpp"
 #include "app/overlay_visibility.hpp"
 #include "app/ping_view.hpp"
 #include "app/power_view.hpp"
@@ -168,29 +167,22 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         runtime.stop();
         return 1;
     }
-    // The Auras plugin's overlay is another window like it, without the hotkeys; the
+    // The Ping plugin's overlay is another window like it, without the hotkeys; the
     // meter runs on without it. Each shows only while its plugin is switched on.
-    app::win32::OverlayWindow aura_window;
-    std::string aura_error;
-    const bool have_auras =
-        aura_window.create(app::win32::placement_of(settings.auras, settings.plugins.auras), L"AION 2 Combat Meter Auras",
-                           false, aura_error);
-    if (!have_auras) os::Logger::error(aura_error);
-    // The Ping plugin's, a third one on the same terms.
     app::win32::OverlayWindow ping_window;
     std::string ping_error;
     const bool have_ping =
         ping_window.create(app::win32::placement_of(settings.ping, settings.plugins.ping), L"AION 2 Combat Meter Ping",
                            false, ping_error);
     if (!have_ping) os::Logger::error(ping_error);
-    // The Combat Power plugin's, a fourth.
+    // The Combat Power plugin's, a third.
     app::win32::OverlayWindow power_window;
     std::string power_error;
     const bool have_power =
         power_window.create(app::win32::placement_of(settings.power, settings.plugins.combat_power),
                             L"AION 2 Combat Meter Combat Power", false, power_error);
     if (!have_power) os::Logger::error(power_error);
-    // The PvP plugin's, a fifth, its atlas holding the class emblems at its rows' size.
+    // The PvP plugin's, a fourth, its atlas holding the class emblems at its rows' size.
     app::win32::OverlayWindow pvp_window;
     pvp_window.set_icon_px(app::kPvpEmblemPx);
     std::string pvp_error;
@@ -217,8 +209,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     const auto set_locked = [&](bool locked) {
         settings.overlay.locked = locked;
         window.set_locked(locked);
-        settings.auras.locked = locked;
-        if (have_auras) aura_window.set_locked(locked);
         settings.ping.locked = locked;
         if (have_ping) ping_window.set_locked(locked);
         settings.power.locked = locked;
@@ -265,7 +255,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // whether it shows is decided each frame.
     const auto apply_overlay = [&] {
         if (window.locked() != settings.overlay.locked) window.set_locked(settings.overlay.locked);
-        if (have_auras && aura_window.locked() != settings.auras.locked) aura_window.set_locked(settings.auras.locked);
         if (have_ping && ping_window.locked() != settings.ping.locked) ping_window.set_locked(settings.ping.locked);
         if (have_power && power_window.locked() != settings.power.locked) power_window.set_locked(settings.power.locked);
         if (have_pvp && pvp_window.locked() != settings.pvp.locked) pvp_window.set_locked(settings.pvp.locked);
@@ -284,14 +273,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         settings.overlay.y = r.top;
         settings.overlay.width = r.right - r.left;
         settings.overlay.height = r.bottom - r.top;
-        settings_dirty = true;
-    };
-    aura_window.on_geometry_changed = [&] {
-        const RECT r = aura_window.screen_rect();
-        settings.auras.x = r.left;
-        settings.auras.y = r.top;
-        settings.auras.width = r.right - r.left;
-        settings.auras.height = r.bottom - r.top;
         settings_dirty = true;
     };
     ping_window.on_geometry_changed = [&] {
@@ -393,10 +374,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     uint64_t history_revision = 0;
     bool was_recording = false;
     auto last_housekeeping = Clock::now();
-    // When the snapshot on view arrived: the aura bars count down from it.
-    const pipeline::LiveSnapshot* aura_snapshot = nullptr;
-    auto aura_snapshot_at = Clock::now();
-    const auto started = Clock::now();
 
     while (running) {
         MSG msg;
@@ -477,12 +454,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 settings.overlay.y = -1;
                 save_now();
             }
-            if (actions.reset_aura_position && have_auras) {
-                aura_window.reset_position();
-                settings.auras.x = -1;
-                settings.auras.y = -1;
-                save_now();
-            }
             if (actions.reset_ping_position && have_ping) {
                 ping_window.reset_position();
                 settings.ping.x = -1;
@@ -550,40 +521,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 settings_dirty = true;
             }
             if (actions.open_app) open_app();
-        }
-
-        if (have_auras) {
-            if (const bool shown = app::auras_shown(settings, conditions);
-                shown != aura_window.visible()) {
-                aura_window.set_visible(shown);
-            }
-            if (snapshot.get() != aura_snapshot) {
-                aura_snapshot = snapshot.get();
-                aura_snapshot_at = Clock::now();
-            }
-            if (aura_window.visible()) {
-                app::AuraFrameInput input;
-                input.snapshot = snapshot.get();
-                input.settings = &settings.auras;
-                if (snapshot != nullptr) {
-                    const auto since = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - aura_snapshot_at);
-                    input.now = app::aura_display_time(snapshot->now, static_cast<Micros>(since.count()));
-                }
-                input.pulse_s = std::chrono::duration<double>(Clock::now() - started).count();
-                aura_window.set_icon_px(settings.auras.icons ? static_cast<float>(settings.auras.icon_size)
-                                                             : app::kAuraBarIconPx);
-                const app::OverlayActions actions =
-                    aura_window.render(settings.auras.scale, settings.auras.opacity, [&](float scale) {
-                        input.scale = scale;
-                        return app::draw_auras(input);
-                    });
-                if (actions.lock) {
-                    settings.auras.locked = true;
-                    aura_window.set_locked(true);
-                    settings_dirty = true;
-                }
-                if (actions.open_app) open_app();
-            }
         }
 
         if (have_ping) {
@@ -655,13 +592,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (Clock::now() - last_housekeeping >= kHousekeeping) {
             last_housekeeping = Clock::now();
             window.keep_on_top();
-            if (have_auras) aura_window.keep_on_top();
             if (have_ping) ping_window.keep_on_top();
             if (have_power) power_window.keep_on_top();
             if (have_pvp) pvp_window.keep_on_top();
-            if (settings.overlay.hide_when_game_unfocused || settings.auras.hide_when_game_unfocused ||
-                settings.ping.hide_when_game_unfocused || settings.power.hide_when_game_unfocused ||
-                settings.pvp.hide_when_game_unfocused) {
+            if (settings.overlay.hide_when_game_unfocused || settings.ping.hide_when_game_unfocused ||
+                settings.power.hide_when_game_unfocused || settings.pvp.hide_when_game_unfocused) {
                 game_pids = capture::game_process_ids(settings.capture.game_process);
             }
             std::string tip = "AION 2 Combat Meter";
@@ -674,9 +609,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (settings_dirty) save_now();
         }
 
-        const bool drawing = window.visible() || (have_auras && aura_window.visible()) ||
-                             (have_ping && ping_window.visible()) || (have_power && power_window.visible()) ||
-                             (have_pvp && pvp_window.visible()) || (have_app && app_window.visible());
+        const bool drawing = window.visible() || (have_ping && ping_window.visible()) ||
+                             (have_power && power_window.visible()) || (have_pvp && pvp_window.visible()) ||
+                             (have_app && app_window.visible());
         const auto budget = drawing ? kVisibleFrame : kHiddenFrame;
         const auto spent = Clock::now() - frame_start;
         if (spent < budget) std::this_thread::sleep_for(budget - spent);
@@ -689,7 +624,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     pvp_window.destroy();
     power_window.destroy();
     ping_window.destroy();
-    aura_window.destroy();
     window.destroy();
     tray.destroy();
     os::Logger::info("exit");

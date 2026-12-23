@@ -7,7 +7,7 @@
 #include <span>
 #include <string>
 
-// What the meter, aura, ping and combat power overlays share, so they stay one look:
+// What the meter, ping, combat power and PvP overlays share, so they stay one look:
 // the fonts, the window's frame, the header and its buttons, the resize grip, and the
 // bars. All of it draws, so all of it is ImGui's: nothing here exists where ImGui is
 // not built (HAVE_IMGUI unset), as nothing there calls it.
@@ -47,7 +47,7 @@ public:
     BoldScope& operator=(const BoldScope&) = delete;
 };
 
-/// Caption text for as long as it lives: column headers and section titles.
+/// Caption text for as long as it lives: column headers.
 class CaptionScope {
 public:
     CaptionScope();
@@ -107,8 +107,6 @@ void end();
 void dot(Rgb color, float scale, float alpha = 1.0f);
 /// A one-pixel rule across the content width.
 void hairline();
-/// A dim caption, in the caption font, with a rule running from it to the right edge.
-void section_title(const std::string& title, float scale);
 
 /// The header's buttons, after the caller drew its title on the current line: the
 /// app and lock icons at the right edge, left out when the title leaves no room. Sets

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "aion2/plugin_registry.hpp"
-#include "auras/aura_plugin.hpp"
 #include "combat_power/power_plugin.hpp"
 #include "common/micros.hpp"
 #include "meter/encounter_engine.hpp"
@@ -64,9 +63,6 @@ struct LiveSnapshot {
     Micros now{0};
     proto::ParseStats parse;
     meter::CaptureQuality capture_totals;
-    /// The Auras plugin's: effects on the local player, and theirs on the enemy they
-    /// fight. Empty while the plugin is off.
-    aion2::auras::AuraSnapshot auras;
     /// The Ping plugin's: the latency, its jitter and the graph's seconds. Empty
     /// while the plugin is off.
     aion2::ping::PingSnapshot ping;
@@ -80,8 +76,7 @@ struct LiveSnapshot {
 
 /**
  * @brief Captured packets to the plugins: demux, frame decoder, parser, then each
- * plugin switched on (the combat meter's engine, the auras, the ping, the combat power,
- * the PvP).
+ * plugin switched on (the combat meter's engine, the ping, the combat power, the PvP).
  *
  * One instance runs on one thread: the live engine thread, or the replay tool.
  * Both drive it the same way, on the capture clock, so a replay of a recording
@@ -109,8 +104,8 @@ public:
     /// the source, like the dropped count: the pipeline still reads no clock.
     void set_counter_offset(std::optional<Micros> offset) noexcept { m_ping.set_counter_offset(offset); }
     /// Switches plugins on and off at capture time `now`. The meter switched off ends
-    /// its live fight first; the auras, the ping, the combat power and the PvP switched
-    /// off forget what they knew, since they will miss what happens meanwhile. The
+    /// its live fight first; the ping, the combat power and the PvP switched off
+    /// forget what they knew, since they will miss what happens meanwhile. The
     /// meter switched back on is handed where it is (keep_for_meter), and the PvP
     /// where it is and the local player's totals (keep_for_pvp).
     void set_plugins(const aion2::plugins::PluginSwitches& on, Micros now);
@@ -132,7 +127,6 @@ public:
     [[nodiscard]] const StreamDemux& demux() const noexcept { return m_demux; }
     [[nodiscard]] const proto::PacketParser& parser() const noexcept { return m_parser; }
     [[nodiscard]] const meter::EncounterEngine& engine() const noexcept { return m_engine; }
-    [[nodiscard]] const aion2::auras::AuraPlugin& aura_plugin() const noexcept { return m_auras; }
     [[nodiscard]] const aion2::ping::PingPlugin& ping_plugin() const noexcept { return m_ping; }
     [[nodiscard]] const aion2::combat_power::PowerPlugin& power_plugin() const noexcept { return m_power; }
     [[nodiscard]] const aion2::pvp::PvpPlugin& pvp_plugin() const noexcept { return m_pvp; }
@@ -156,7 +150,6 @@ private:
     StreamDemux m_demux;
     proto::PacketParser m_parser;
     meter::EncounterEngine m_engine;
-    aion2::auras::AuraPlugin m_auras;
     aion2::ping::PingPlugin m_ping;
     aion2::combat_power::PowerPlugin m_power;
     aion2::pvp::PvpPlugin m_pvp;
