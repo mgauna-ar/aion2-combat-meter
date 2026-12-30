@@ -1,7 +1,7 @@
 # AION 2 monster and NPC names by npc code, the u32 a spawn (41 36) carries
 # after its mask. Every mob spawn in the first capture carried one of these.
 #
-# Sources, retrieved 2026-12-17: questlog.gg's NPC database
+# Sources, retrieved 2026-12-30: questlog.gg's NPC database
 # (questlog.gg/aion-2/en/db/npcs), every difficulty's id of a boss and the
 # mechanics and summons among them; and aion2.app's monster and NPC lists
 # (aion2.app/db/monsters, aion2.app/db/npcs) for the ids questlog.gg does not
@@ -11960,7 +11960,6 @@
 2989551	Research Team Member
 2989552	Research Team Member
 2989553	Research Team Member
-2989661	Halloween Pumpkin Coin Trader
 2989664	Koh
 2989666	Bing
 2989685	Strange Old Man

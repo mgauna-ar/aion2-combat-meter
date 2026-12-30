@@ -6,7 +6,7 @@
 # tools/gen_icon_sheet.py packs for the app.
 #
 # Source: questlog.gg's status-effect database
-# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-23. English names as
+# (questlog.gg/aion-2/en/db/status-effects), retrieved 2026-12-30. English names as
 # the site lists them. Regenerate with tools/gen_effect_table.py.
 100	Stun	other
 101	Trigger Activation	other
@@ -2453,16 +2453,18 @@
 161900003	Spirit's Benediction	skill
 161900004	Spirit's Benediction	skill
 162100002	Fear	skill
-162200001	Cursed Cloud	skill
-162200002	Cursed Cloud	skill
-162200003	Cursed Cloud	skill
-162200004	Cursed Cloud	skill
-162200005	Cursed Cloud	skill
-162200006	Cursed Cloud	skill
-162200007	Cursed Cloud	skill
-162200008	Cursed Cloud	skill
-162200009	Cursed Cloud	skill
-162200010	Cursed Cloud	skill
+162200001	Cursed Cloud [Player]	skill
+162200002	Cursed Cloud [Player]	skill
+162200003	Cursed Cloud [Player]	skill
+162200004	Cursed Cloud [Player]	skill
+162200005	Cursed Cloud [Player]	skill
+162200006	Cursed Cloud [NPC]	skill
+162200007	Cursed Cloud [NPC]	skill
+162200008	Cursed Cloud [NPC]	skill
+162200009	Cursed Cloud [Player]	skill
+162200010	Cursed Cloud [NPC]	skill
+162200011	Cursed Cloud [NPC]	skill
+162200012	Cursed Cloud [NPC]	skill
 162600001	Magic Block	skill
 162600002	Magic Block	skill
 163000002	Four Elements	skill

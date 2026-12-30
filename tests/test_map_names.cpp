@@ -91,6 +91,18 @@ TEST_CASE(MapNames, OnlyTheDungeonsIdsKeepStrangersOut) {
     TEST_ASSERT_FALSE(is_party_instance(0));
 }
 
+TEST_CASE(MapNames, OnlyAbyssOutlandIsAFreeForAll) {
+    TEST_ASSERT(is_free_for_all(190));
+    TEST_ASSERT_EQ(map_name(kAbyssOutlandMapId), std::string_view("Abyss Outland"));
+    // The Abyss's other maps have sides, an arena and a battlefield teams.
+    TEST_ASSERT_FALSE(is_free_for_all(20));
+    TEST_ASSERT_FALSE(is_free_for_all(22));
+    TEST_ASSERT_FALSE(is_free_for_all(61));
+    TEST_ASSERT_FALSE(is_free_for_all(63));
+    TEST_ASSERT_FALSE(is_free_for_all(600072));
+    TEST_ASSERT_FALSE(is_free_for_all(0));
+}
+
 TEST_CASE(MapNames, AnUnnamedDungeonSaysItIsOne) {
     TEST_ASSERT_EQ(map_label(600009), std::string("Dungeon 600009"));
     TEST_ASSERT_EQ(map_label(910099), std::string("Dungeon 910099"));

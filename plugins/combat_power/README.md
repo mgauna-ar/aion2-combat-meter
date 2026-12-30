@@ -132,16 +132,19 @@ A fourth window you place like the meter's (unlock with Ctrl+Alt+L, drag, resize
   enemy from the moment they come into view, and one on yours is not, whatever
   their faction. In one such match the only player of the other side turned red two
   seconds before their first skill landed on you.
+- **In Abyss Outland, everyone.** It is a solo battle royale, so every other player
+  there is an enemy, your own faction and party included. No recording has caught a
+  match yet: that the meter sees its players as it does elsewhere is assumed.
 - **Anyone who fights you or your party.** A skill they use on you or a member of
   your party, or you or a member on them, marks them, whatever their faction, until
   you change map: an arena opponent of your own faction, for one. The game sends
   heals and buffs as cast on the healer, never aimed at another player, so a skill
   aimed at a player is taken for an attack. A passive going off, or a skill between
   two others, marks no one.
-- **Never your party, and not by faction in a dungeon.** A member of your party is
-  never marked, whatever their faction or side. Dungeon parties mix both factions,
-  so the faction marks no one there. An arena or a battlefield is no such dungeon:
-  the other faction there is marked.
+- **Never your party, and not by faction in a dungeon.** Outside Abyss Outland, a
+  member of your party is never marked, whatever their faction or side. Dungeon
+  parties mix both factions, so the faction marks no one there. An arena or a
+  battlefield is no such dungeon: the other faction there is marked.
 - **War Mode, as the game says it.** A player's War Mode is in the record the game
   sends as they come into view, and in the Spacetime Guardian effect it puts on them
   in the open world. Your own faction's War Mode was checked against both in town.

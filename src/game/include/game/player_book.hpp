@@ -18,6 +18,9 @@ using EntityId = proto::EntityId;
 /// Why a player is an enemy (PlayerBook, An enemy), in the order it is asked.
 enum class EnemyBy : uint8_t {
     None,
+    /// The map is a free-for-all (game::is_free_for_all, Abyss Outland): everyone
+    /// else on it is one, the local player's faction and party included.
+    FreeForAll,
     /// A skill was pressed between them and the local player or their party on
     /// this map, either way.
     Fight,
@@ -121,6 +124,9 @@ struct BookChange {
  *   values (00 8D) when that was missed. Their faction is the character's and
  *   outlasts the map; their Abyss side is the map's.
  * - **An enemy**, asked in this order:
+ *   - on a free-for-all map (game::is_free_for_all) everyone is, whatever else is
+ *     said of them: no one has a side there, and the last roster is of a party from
+ *     before the match;
  *   - a member of the local player's party (02 97) never is;
  *   - one who fought the local player or their party on this map is: a skill
  *     pressed (02 38, mode 2) by either on the other. In every capture a press
