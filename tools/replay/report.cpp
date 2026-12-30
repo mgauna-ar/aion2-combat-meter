@@ -170,6 +170,7 @@ void Report::note_enemies(const proto::ParsedEvent& pe) {
         const auto [side, faction] = known != m_side_faction.end() ? known->second : std::pair<uint8_t, uint8_t>{};
         std::string why;
         switch (row.enemy_by) {
+            case combat_power::EnemyBy::FreeForAll: why = "free for all"; break;
             case combat_power::EnemyBy::Fight: why = "fought"; break;
             case combat_power::EnemyBy::Side: why = "side " + std::to_string(side); break;
             case combat_power::EnemyBy::Faction: why = "faction " + std::to_string(faction); break;

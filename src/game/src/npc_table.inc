@@ -11950,7 +11950,6 @@
 {2989551u, "Research Team Member"},
 {2989552u, "Research Team Member"},
 {2989553u, "Research Team Member"},
-{2989661u, "Halloween Pumpkin Coin Trader"},
 {2989664u, "Koh"},
 {2989666u, "Bing"},
 {2989685u, "Strange Old Man"},

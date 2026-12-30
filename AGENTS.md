@@ -699,8 +699,8 @@ below), and HP, now in the damage's units (Damage, Scale).
     - Read as the code, the name's first bytes made "NPC #1818840325" and the like.
   - **Npc code:** the u32 after the mask, or after the name (since Season 2, after two
     bytes more, below). Names come from `src/game/data/npcs.tsv`
-    (questlog.gg's 13,632 NPCs, 12,714 of them named, less 16 it misnames, and one
-    more of aion2.app's; metabot.gg agrees on the bosses compared): seven digits,
+    (questlog.gg's 13,632 NPCs, 12,714 of them named, less 16 it misnames,
+    2026-12-30; metabot.gg agrees on the bosses compared): seven digits,
     2,000,000 to 2,990,928, one id per level or difficulty.
     - **questlog.gg's list, the user's call (2026-11-24).** aion2.app's lists (11,281)
       give one id per boss, mostly its Conquest tier's: Ludra's Easy tier (2301030
@@ -843,7 +843,7 @@ below), and HP, now in the damage's units (Damage, Scale).
       airships 901 to 905, Pantheon 50, Chaotic Reshanta 20 to 23, the open world's
       events 111002 to 510048 and Season 2's Abyss Outland 190, the housing 501 and
       550. The one open-world id seen is the town's, 1010.
-    - **Two rules, in `game`'s map_names, the one place that says either:**
+    - **Three rules, in `game`'s map_names, the one place that says any:**
       - `is_dungeon`, for the overlays' `show_in_dungeons_only` and
         `save_only_dungeons`: 600000 or more, or a row `maps.tsv` marks `dungeon`.
         The import marks every instance below but Chaotic Reshanta (the Abyss's
@@ -855,6 +855,9 @@ below), and HP, now in the damage's units (Damage, Scale).
         there, so the meter counts everyone in view as party with no roster, and the
         Combat Power plugin marks no one of the other faction as an enemy. An arena
         or battlefield has the other side inside, and stays out.
+      - `is_free_for_all`, where everyone else is an enemy: Abyss Outland alone
+        (190), a solo battle royale. It is no dungeon to the first rule, being an
+        event to questlog.gg.
     - Names come from `src/game/data/maps.tsv`, one row per difficulty, such as
       Krao Cave 600002 (Exploration) and 600001 (Conquest). Two sources fill it
       (`tools/gen_map_table.py`): aion2.app's dungeon pages give each tier's name,
@@ -935,9 +938,9 @@ below): they are decoded for `aion2meter-replay --auras`, to check a capture by:
     effects (12011, 80001). A skill's code names the effect better than the id: one
     Gladiator effect's id pointed at Ruinous Blow while its record named Leaping Slam.
   - **An effect's own name** comes from `src/game/data/effects.tsv`, before its
-    skill's: questlog.gg's status-effect database lists 2,803 effects by this id
-    (2026-12-23), with the icon that tells an item's from a skill's. An item effect's row names that icon
-    (the fourth column), and the icon sheet packs it: a scroll's effect shows the scroll. Checked on the second capture:
+    skill's: questlog.gg's status-effect database lists 2,805 effects by this id
+    (2026-12-30), with the icon that tells an item's from a skill's. An item effect's
+    row names that icon (the fourth column), and the icon sheet packs it: a scroll's effect shows the scroll. Checked on the second capture:
     120,900,001, which Punishment puts on for 20 s, is "Executor"; 22,101,031 and
     22,101,051, which a player put on themself for 300 s, are "Speed Scroll" and
     "Courage Scroll"; 20,111,011 (10 s, 31 times) is "Life Potion"; the bosses' 12,000,161
@@ -1208,6 +1211,16 @@ the three captures read as a point on their map):
   factions as allies. The Combat Meter uses none of these yet: to it they are
   players like the party, so a PvP fight starts nothing and a hit on them counts
   for nothing (plugins/combat_meter/AGENTS.md, Party and Healing);
+- **Abyss Outland** (map 190; the solo battle royale the 30 December 2026 patch
+  opened): no capture has it. Its id is questlog.gg's. The Combat Power and PvP
+  plugins take everyone there for an enemy (`game::is_free_for_all`), since NCSOFT's
+  notes call it solo, about 100 players fighting until one is left. Not known:
+  - **whether its records name the players.** Guides to the Korean version say
+    everyone shows there as a nameless challenger. If the server sends that in 45 36,
+    one name for all would leave the book one row (one row a character), and a name
+    with a space or none would leave it none. The client may put it there instead;
+  - what a record there carries as combat power, rank and side, everyone starting at
+    level 1 with the same stats, and who the kill notice names;
 - **other players' War Mode in a rift.** In a rift, a player of the other faction
   with War Mode off can neither attack nor be attacked (the user). Their record's
   bit says it, and in the open world the effect it lists (Identity, the mask; War
@@ -1276,6 +1289,10 @@ the three captures read as a point on their map):
   since. Its client is a new build, so whether an opcode or a layout moved is not known.
   The dungeon's three tiers (maps 600041, 600042 and 610044) and their bosses were
   already in the tables.
+- **The 30 December 2026 patch** (Abyss Outland and the Middle Abyss opened, no skill's
+  damage changed): no capture since, and a new build again, so the same holds. Both
+  maps (190 and 22, Chaotic Middle Reshanta) were already in the table. The Middle
+  Abyss is taken to send a side as the Lower and Outer do (Identity, above): not seen.
 
 **The client's own files cannot fill in names.** They were checked on the Steam install
 in 2026-10.

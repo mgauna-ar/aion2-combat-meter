@@ -142,6 +142,8 @@ const MapPlayer* PlayerBook::find(EntityId id) const {
 }
 
 EnemyBy PlayerBook::enemy_by(const MapPlayer& player) const {
+    // Everyone fights alone there: a roster is one from before the match.
+    if (is_free_for_all(m_map_id)) return EnemyBy::FreeForAll;
     // The party fights alongside, whatever else is said of them.
     if (m_party.contains(player.name)) return EnemyBy::None;
     // A press between players was an attack in every capture, a dungeon's too

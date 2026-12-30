@@ -13,6 +13,10 @@ namespace aion2::game {
 /// is the town's, 1010.
 inline constexpr uint32_t kFirstInstanceMapId = 600000;
 
+/// Abyss Outland's map: the solo battle royale the 30 December 2026 patch opened
+/// (is_free_for_all). questlog.gg's id for it; no capture has it yet.
+inline constexpr uint32_t kAbyssOutlandMapId = 190;
+
 /// The map's English name, from src/game/data/maps.tsv, by the map id 21 36 carries
 /// ("Krao Cave (Conquest)", "Impetusium Arena"). Empty for an id not listed, which
 /// today is every open-world zone.
@@ -37,5 +41,10 @@ inline constexpr uint32_t kFirstInstanceMapId = 600000;
 /// party here when it has no roster, and the Combat Power plugin marks no one as an
 /// enemy, a dungeon's party mixing both factions.
 [[nodiscard]] bool is_party_instance(uint32_t map_id) noexcept;
+
+/// Whether everyone on the map fights everyone else, with no team, faction or party:
+/// Abyss Outland, where some 100 players fight until one is left. PlayerBook takes
+/// every other player there for an enemy.
+[[nodiscard]] bool is_free_for_all(uint32_t map_id) noexcept;
 
 } // namespace aion2::game

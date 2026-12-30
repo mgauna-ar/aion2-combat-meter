@@ -40,9 +40,9 @@ score is the item level the record carries (`Identity::item_level`).
 - **The book's rules are the Combat Power plugin's,** moved into `src/game` so each
   plugin keeps one, as with `game::EffectBook`: players from `45 36`, one row a
   character (name and server), the local player, ids belong to a map, leaving view,
-  dead from HP, who is transformed, who is in War Mode, and who is an enemy (a party
-  member never; then a fight, the Abyss side, the faction outside
-  `is_party_instance`, and on an open map only in War Mode). They are written
+  dead from HP, who is transformed, who is in War Mode, and who is an enemy (everyone
+  on a free-for-all map; else a party member never; then a fight, the Abyss side, the
+  faction outside `is_party_instance`, and on an open map only in War Mode). They are written
   down once, in [`plugins/combat_power/AGENTS.md`](../combat_power/AGENTS.md) (Who is
   on the map, Transformed, War Mode, Enemies).
 - **What the plugin keeps by id follows the book** (`follow_book`, from each

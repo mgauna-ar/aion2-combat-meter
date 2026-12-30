@@ -39,6 +39,8 @@ bool is_dungeon(uint32_t map_id) noexcept {
 
 bool is_party_instance(uint32_t map_id) noexcept { return map_id >= kFirstInstanceMapId; }
 
+bool is_free_for_all(uint32_t map_id) noexcept { return map_id == kAbyssOutlandMapId; }
+
 std::string map_label(uint32_t map_id) {
     if (map_id == 0) return "Unknown map";
     const std::string_view name = map_name(map_id);

@@ -1,6 +1,7 @@
 #include "test_framework.hpp"
 
 #include "game/abyss_ranks.hpp"
+#include "game/map_names.hpp"
 #include "game/player_book.hpp"
 #include "protocol/identity.hpp"
 
@@ -323,6 +324,36 @@ TEST_CASE(PlayerBook, TheAbyssSideComesBeforeTheFaction) {
     friend_.side = 2;
     book.on_identity(friend_, 2, at(2));
     TEST_ASSERT(book.enemy_by(228) == EnemyBy::None);
+}
+
+TEST_CASE(PlayerBook, InAbyssOutlandEveryoneIsAnEnemy) {
+    // A solo battle royale: one's own faction, one with War Mode off, one a record
+    // puts on the local player's side, and a party member from before the match.
+    PlayerBook book;
+    book.on_map_load(proto::MapLoad{1, game::kAbyssOutlandMapId}, 2, at(0));
+    proto::PartyRoster party;
+    party.members.push_back(proto::PartyMember{"Triniel"});
+    book.on_party(party);
+    book.on_identity(own(kMe, 1), 2, at(1));
+    proto::Identity same_side = player(229, "Lumiel", 1);
+    same_side.side = 1;
+    book.on_identity(player(227, "Nezekan", 1), 2, at(2));
+    book.on_identity(flagged(228, "Zikel", 2, false), 2, at(2));
+    book.on_identity(same_side, 2, at(2));
+    book.on_identity(player(230, "Triniel", 1), 2, at(2));
+    for (const proto::EntityId id : {227u, 228u, 229u, 230u}) {
+        TEST_ASSERT(book.enemy_by(id) == EnemyBy::FreeForAll);
+    }
+    // Never the local player, nor an id the book holds no one by.
+    TEST_ASSERT(book.enemy_by(kMe) == EnemyBy::None);
+    TEST_ASSERT(book.enemy_by(999) == EnemyBy::None);
+    // A fight adds nothing to it, and the next map starts over.
+    book.on_cast(press(227, kMe), 2);
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::FreeForAll);
+    book.on_map_load(proto::MapLoad{2, 1010}, 2, at(3));
+    TEST_ASSERT(book.contains(227));
+    TEST_ASSERT(book.enemy_by(227) == EnemyBy::None);
+    TEST_ASSERT(book.enemy_by(230) == EnemyBy::None);
 }
 
 TEST_CASE(PlayerBook, AFightIsTheCharactersUntilAnotherMap) {

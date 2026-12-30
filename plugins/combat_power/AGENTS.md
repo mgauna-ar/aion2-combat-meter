@@ -226,7 +226,8 @@ carried no figure shows "-".
 ## ⚔️ Enemies (`enemies_first`)
 
 - **Hostile** (`PowerRow::hostile`; why in `PowerRow::enemy_by`) is asked in this
-  order (`game::PlayerBook::enemy_by`, which the PvP plugin asks too):
+  order (`game::PlayerBook::enemy_by`, which the PvP plugin asks too), but on a
+  free-for-all map (`EnemyBy::FreeForAll`, below), where everyone is:
   1. **A member of the local player's party** (the last `02 97`, by name) never is,
      whatever else is said of them.
   2. **Fought** (`EnemyBy::Fight`): a skill pressed (`02 38`, mode 2) by the local
@@ -244,6 +245,12 @@ carried no figure shows "-".
   5. **War Mode** (`EnemyBy::WarMode`): on an open map, anywhere else (the open
      world, a rift, a map not known yet), one of the other faction only while in War
      Mode (`MapPlayer::war_mode`; `PlayerBook::war_mode_decides`).
+- **A free-for-all** (`game::is_free_for_all`: Abyss Outland, map 190) comes before
+  all of these, the party too: some 100 players each fight alone until one is left
+  (NCSOFT's 30 December 2026 notes), so no faction or side is an ally there, and a
+  roster is of a party from before the match. By the other rules it was an open map,
+  and marked only the other faction in War Mode. No capture has it yet (the
+  repository's Unknowns).
 - **Why the side:** the Abyss pairs servers, and can pair a faction against itself.
   The user was matched Elyos against Elyos (2026-11-27), and the faction marked no
   one. In that capture all 22 records read faction 1; 21 read side 2, the local
